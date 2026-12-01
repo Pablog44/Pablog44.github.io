@@ -622,8 +622,9 @@ body.nogl #fatal{max-width:none}
       <dt>R</dt><dd>Recargar</dd>
       <dt>I</dt><dd>Inspeccionar la Breda 30</dd>
       <dt>1, 2 o Q</dt><dd>Cambiar entre arma larga y pistola</dd>
-      <dt>G</dt><dd>Lanzar granada (estalla al chocar)</dd>
-      <dt>E</dt><dd>Subir a un camión, un carro o un caza de tu base, o bajar de él. También sirve para ponerte a una ametralladora antiaérea: el ratón la apunta y el clic izquierdo dispara.</dd>
+      <dt>4</dt><dd>Sacar y ver la granada en mano (clic izquierdo para quitar el seguro y lanzar)</dd>
+      <dt>G</dt><dd>Lanzamiento rápido de granada (estalla al chocar)</dd>
+      <dt>E</dt><dd>Recoger armas o granadas del suelo, subir a un camión, carro o caza, o ponerte a una ametralladora antiaérea.</dd>
       <dt>Camión y carro</dt><dd>W y S aceleran y frenan, A y D giran. En el carro, el ratón apunta la torre, también bastante hacia arriba y hacia abajo. La cruz del centro es el punto al que apuntas; el círculo marca dónde caería el disparo con la pieza como está y, cuando alcanza la cruz, se pone amarillo. El cañón corrige solo la caída del proyectil, así que el disparo cae donde marca la cruz; debajo se lee la distancia. Clic izquierdo dispara el cañón y el derecho la ametralladora (en el Panzer I, los dos disparan las ametralladoras).</dd>
       <dt>Caza</dt><dd>W y S suben y bajan el motor. A y D (o el ratón a los lados) inclinan las alas: el avión vira hacia el lado al que se inclina. Las flechas ↓ y ↑ (o el ratón adelante y atrás) mueven el morro; por defecto, hacia atrás sube. Z y C son el timón y Espacio los frenos. Para despegar, da motor y, a unos 80 o 95 km/h según el avión, tira hacia atrás. Si subes demasiado el morro o te quedas sin velocidad entras en pérdida: el morro cae y el avión se hunde; bájalo y da motor. Para aterrizar, llega despacio, con las alas niveladas y sin caer a plomo. Clic izquierdo dispara y G suelta una bomba.</dd>
       <dt>V en la Mosca</dt><dd>Alternar entre cámara exterior y cabina. En el móvil, toca «Cámara».</dd>
@@ -2119,7 +2120,10 @@ const TPM = {
   lewis: { file: 'lewis.json', tex: 'lewis', M: null, P: null, busy: false, err: '' },
   dp27: { file: 'dp27.json', tex: 'dp27', M: null, P: null, busy: false, err: '' },
   mauser93: { file: 'mauser93.json', tex: 'mauser93', hd: true, bolt: true, lift: 0.5, M: null, P: null, busy: false, err: '' },
-  mosin: { file: 'mosin.json', tex: 'mosin', hd: true, bolt: true, lift: 0.5, M: null, P: null, busy: false, err: '' }
+  mosin: { file: 'mosin.json', tex: 'mosin', hd: true, bolt: true, lift: 0.5, M: null, P: null, busy: false, err: '' },
+  tigre: { file: 'tigre.json', tex: 'tigre', M: null, P: null, busy: false, err: '' },
+  lafitte: { file: 'lafitte.json', tex: 'lafitte', M: null, P: null, busy: false, err: '' },
+  m24: { file: 'm24.json', tex: 'm24', M: null, P: null, busy: false, err: '' }
 };
 const LEWIS_TP = TPM.lewis;
 const POST = { fb: null, tex: null, rb: null, w: 0, h: 0, prog: null, buf: null, U: {} };
@@ -2376,8 +2380,8 @@ const RS = {
 const RS_BOLT = (p, k) => [[0.15 * k, 'click', 2300 * p], [0.25 * k, 'slide', 1700 * p, 1000 * p, 0.15], [0.40 * k, 'clank', 1300 * p]];
 const RS_SHUT = (p, t) => [[t, 'slide', 1000 * p, 1800 * p, 0.15], [t + 0.16, 'clank', 1600 * p], [t + 0.28, 'click', 2200 * p]];
 const RS_STRIP = (p) => [[0.75, 'rustle', 0.3], [1.15, 'click', 3200 * p], [1.30, 'rattle', 2800 * p, 5, 0.09], [1.85, 'click', 2600 * p]];
-const RS_SMG = (p) => [[0.55, 'click', 2400 * p], [0.60, 'slide', 1600 * p, 1000 * p, 0.22], [1.25, 'rustle', 0.3], [1.35, 'thud', 300 * p], [1.95, 'slide', 1000 * p, 1700 * p, 0.15], [2.12, 'clank', 1100 * p], [2.13, 'thud', 260 * p],
-  [2.32, 'slide', 1500 * p, 900 * p, 0.1], [2.43, 'clank', 1300 * p], [2.52, 'clank', 1800 * p]];
+const RS_SMG = (p) => [[0.45, 'click', 2500 * p], [0.50, 'slide', 1750 * p, 1050 * p, 0.24], [0.92, 'thud', 240 * p], [1.04, 'rustle', 0.28], [1.60, 'slide', 1050 * p, 1850 * p, 0.22], [1.88, 'clank', 1180 * p], [1.89, 'thud', 260 * p],
+  [2.20, 'slide', 1650 * p, 950 * p, 0.14], [2.35, 'clank', 1420 * p], [2.46, 'clank', 1850 * p]];
 const RS_PAN = (p) => [[0.45, 'click', 2000 * p], [0.55, 'slide', 500 * p, 350 * p, 0.35], [1.4, 'rustle', 0.4], [2.3, 'slide', 400 * p, 550 * p, 0.3], [2.65, 'thud', 200 * p], [2.66, 'clank', 700 * p],
   [3.3, 'slide', 1400 * p, 800 * p, 0.15], [3.48, 'clank', 1100 * p], [3.75, 'clank', 1500 * p]];
 const RELOAD_SND = {
@@ -2391,9 +2395,9 @@ const RELOAD_SND = {
   /* carabina de palanca: tres cartuchos por la portilla, cada uno con su roce y su chasquido */
   tigre: { D: 3.3, ev: [[0.45, 'rustle', 0.3], [0.95, 'slide', 2800, 2100, 0.12], [1.08, 'click', 3400], [1.08, 'clank', 2500], [1.3, 'rustle', 0.25], [1.80, 'slide', 2800, 2100, 0.12], [1.93, 'click', 3400], [1.93, 'clank', 2500],
     [2.15, 'rustle', 0.25], [2.65, 'slide', 2800, 2100, 0.12], [2.78, 'click', 3400], [2.78, 'clank', 2500]] },
-  /* subfusiles de cargador lateral: retén, cargador fuera (cae al suelo), otro del correaje, dentro, y montar */
-  mp28: { D: 3.0, ev: RS_SMG(1) },
-  naranjero: { D: 3.0, ev: RS_SMG(1) },       // el mismo modelo y la misma recarga que el MP 28
+  /* subfusiles de cargador lateral: retén, cargador fuera, otro del correaje, golpe seco y cerrojo (2,80 s) */
+  mp28: { D: 2.8, ev: RS_SMG(1) },
+  naranjero: { D: 2.8, ev: RS_SMG(1.03) },       // el mismo modelo y la misma recarga sincronizada que el MP 28
   /* Thompson: tambor fuera, otro dentro con un golpe y cerrojo */
   thompson: { D: 3.6, ev: [[0.40, 'click', 2200], [0.50, 'slide', 900, 600, 0.25], [1.10, 'rustle', 0.3], [1.70, 'slide', 600, 900, 0.22], [1.95, 'clank', 800], [1.96, 'thud', 220],
     [2.55, 'slide', 1500, 900, 0.12], [2.70, 'clank', 1200], [3.05, 'clank', 1700]] },
@@ -2468,9 +2472,9 @@ const WEAPONS = {
     origin: 'Italia', cal: '6,5 × 52 mm', feed: 'Peine de 6 cartuchos que entra entero en el depósito, cerrojo', note: 'El mosquetón de caballería del Carcano, de 91 cm, con la bayoneta de espiga plegada bajo el cañón. Mussolini lo envió en gran número. El peine entra entero en el depósito y, al disparar el último cartucho, cae vacío por debajo.' },
   tigre: { name: 'Carabina «El Tigre»', kind: 'rifle', leg: 'rifle', mag: 10, reserve: 50, dmg: 62, rate: 0.6, reload: 3.3, auto: false, hip: 0.032, ads: 0.0011, kick: 0.027, zoom: 0.6, len: 0.96, botAcc: 0.6, botRange: 105,
     origin: 'España (Éibar)', cal: '.44-40 (11 mm)', feed: 'Depósito tubular bajo el cañón, de palanca', note: 'Copia española del Winchester 1892 que fabricaban en Éibar Garate, Anitua y Cía. Era el arma de la Guardia Civil y de los Carabineros, y en la guerra la usaron los dos bandos. La palanca deja disparar más deprisa que un cerrojo.' },
-  naranjero: { name: 'Subfusil «Naranjero»', kind: 'smg', leg: 'mp', mag: 32, reserve: 128, dmg: 27, rate: 0.105, reload: 2.5, auto: true, hip: 0.04, ads: 0.014, kick: 0.011, zoom: 0.8, len: 0.81, botAcc: 0.55, botRange: 46,
+  naranjero: { name: 'Subfusil «Naranjero»', kind: 'smg', leg: 'mp', mag: 32, reserve: 128, dmg: 27, rate: 0.105, reload: 2.8, auto: true, hip: 0.04, ads: 0.014, kick: 0.009, zoom: 0.8, len: 0.81, botAcc: 0.55, botRange: 46,
     origin: 'España (Valencia)', cal: '9 mm Largo', feed: 'Cargador lateral, fuego automático', note: 'Copia del MP28 alemán fabricada en Valencia. El apodo alude a las naranjas de la región. Demoledor de cerca, inútil de lejos.' },
-  mp28: { name: 'Subfusil MP 28/II', kind: 'smg', leg: 'mp', mag: 32, reserve: 128, dmg: 28, rate: 0.108, reload: 3.0, auto: true, hip: 0.04, ads: 0.009, kick: 0.011, zoom: 0.7, len: 0.81, botAcc: 0.55, botRange: 46,
+  mp28: { name: 'Subfusil MP 28/II', kind: 'smg', leg: 'mp', mag: 32, reserve: 128, dmg: 28, rate: 0.108, reload: 2.8, auto: true, hip: 0.04, ads: 0.009, kick: 0.009, zoom: 0.7, len: 0.81, botAcc: 0.55, botRange: 46,
     origin: 'Alemania (Bergmann)', cal: '9 mm', feed: 'Cargador lateral de 32, fuego automático', note: 'El subfusil de Hugo Schmeisser para Bergmann, con camisa perforada sobre el cañón y el cargador clavado en el costado izquierdo. Llegaron a España por compras en el extranjero y lo usaron los dos bandos; en la zona republicana se copió en Valencia como «Naranjero».' },
   thompson: { name: 'Subfusil Thompson M1928', kind: 'smg', leg: 'thompson', mag: 50, reserve: 150, dmg: 30, rate: 0.09, reload: 3.6, auto: true, hip: 0.042, ads: 0.0095, kick: 0.012, zoom: 0.8, len: 0.86, botAcc: 0.55, botRange: 48,
     origin: 'Estados Unidos', cal: '.45 ACP', feed: 'Tambor de 50 cartuchos, fuego automático', note: 'El subfusil de los gánsteres de Chicago, pesado y de tambor. A España llegaron pocos, por compras sueltas en el extranjero, y los que se capturaban cambiaban de bando.' },
@@ -2484,6 +2488,12 @@ const WEAPONS = {
     origin: 'España (Gernika)', cal: '9 mm Largo', feed: 'Cargador de 8 cartuchos', note: 'Pistola reglamentaria del ejército español desde 1921, usada por ambos bandos.' }
 };
 const GRENADE = { name: 'Granada Lafitte M1921', note: 'Granada española de impacto: una cinta se desenrolla en vuelo y libera el seguro, de modo que estalla al chocar. La usaron los dos bandos.' };
+const GREN_TYPES = {
+  lafitte: { id: 'lafitte', name: 'Granada Lafitte M1921', note: 'Granada española de impacto: al tirar de la anilla, su cinta de lona se desenrolla en vuelo y libera el percutor.' },
+  m24: { id: 'm24', name: 'Granada de palo M24', note: 'Stielhandgranate alemana de mango de haya y cabeza explosiva de acero gris campaña, usada por el bando sublevado.' }
+};
+const grenIdFor = s => (s && s.nadeType) || (s && s.team === NAT ? 'm24' : 'lafitte');
+const GREN_RH_M4 = new Float32Array([-0.08386, -0.08373, 0.99295, 0, -0.94684, 0.31728, -0.05321, 0, -0.31059, -0.94463, -0.10589, 0, -0.01112, 0.07166, -0.02708, 1]);
 
 const CLASSES = [
   [ { id: 'fus', name: 'Fusilero', w: 'mosin' }, { id: 'asa', name: 'Asalto', w: 'naranjero' }, { id: 'ame', name: 'Ametrallador', w: 'dp27' }, { id: 'tir', name: 'Tirador', w: 'mauser93' } ],
@@ -2982,8 +2992,7 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
     };
     const dw = kind === 'bodega' ? 2.4 : 1.6, dh = kind === 'bodega' ? 3.2 : Math.min(2.45, H1 - 0.4);
     const dlx = big ? 0 : (Q() < 0.5 ? -1 : 1) * Wi * 0.2, sd = dlx > 0 ? 1 : dlx < 0 ? -1 : (Q() < 0.5 ? -1 : 1);     // sd: lado del portal (y del pie de la escalera)
-    const shutCol = wd(hex(pk([0x3b5241, 0x4b5c69, 0x61442c, 0x524234, 0x3e4b3a])));       // color de contraventanas distinto en cada casa
-    const winTheme = (Q() * 4) | 0;       // 0: altas con contraventanas, 1: anchas con parteluz, 2: rústicas con viga de madera, 3: variadas con antepecho/contraventanas
+    const winTheme = (Q() * 4) | 0;       // 0: altas con marco de madera, 1: anchas con parteluz, 2: rústicas con viga de madera, 3: variadas con antepecho
     op('F', dlx, dw, 0, dh, 'door', { timber: winTheme === 2 && Q() < 0.6 });
     /* escalera de madera, exenta: paralela a la pared del fondo pero apartada de ella (45 cm) y de la del portal (1 m); sube desde el
        lado del portal hacia el otro, y arriba desembarca a 1,4 m por lo menos de la pared de enfrente */
@@ -3001,19 +3010,19 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
     } else if (!two) {
       const LWn = (face, a) => {
         const ww = q(0.74, 1.05), y0w = q(0.92, 1.12), y1w = Math.min(h - 0.55, y0w + q(0.92, 1.18));
-        op(face, a, ww, y0w, y1w, 'w1', { bars: Q() < 0.22, shut: Q() < 0.55, mull: Q() < 0.45, timber: winTheme === 2 || Q() < 0.3, pot: Q() < 0.35 });
+        op(face, a, ww, y0w, y1w, 'w1', { bars: Q() < 0.22, mull: Q() < 0.45, timber: winTheme === 2 || Q() < 0.3, pot: Q() < 0.35 });
       };
       LWn('F', -sd * (hW - 1.15)); LWn('P', -hD * 0.1); LWn('B', -sd * hW * 0.3);
       mzWin = hz + 1.6 <= hD - 0.7 ? hz + 1.6 : null; if (mzWin !== null) LWn('M', mzWin);
     } else {
-      /* abajo: huecos variados (solo ~35 % llevan reja; el resto marco de madera, contraventanas o hueco sencillo) */
+      /* abajo: huecos variados (solo ~35 % llevan reja; el resto marco de madera, parteluz o hueco sencillo) */
       const GW = (face, a) => {
         const tall = Q() < 0.42, ww = tall ? q(0.72, 0.94) : q(0.56, 0.72);
         const y0w = tall ? q(1.12, 1.32) : q(1.45, 1.65), y1w = Math.min(H1 - 0.45, y0w + (tall ? q(0.88, 1.06) : q(0.58, 0.72)));
         const hasBars = Q() < 0.35;
-        op(face, a, ww, y0w, y1w, 'w0', { bars: hasBars, barStyle: Q() < 0.5 ? 0 : 1, shut: !hasBars && Q() < 0.45, mull: !hasBars && Q() < 0.4, timber: winTheme === 2 || Q() < 0.25 });
+        op(face, a, ww, y0w, y1w, 'w0', { bars: hasBars, barStyle: Q() < 0.5 ? 0 : 1, mull: !hasBars && Q() < 0.4, timber: winTheme === 2 || Q() < 0.25 });
       };
-      /* arriba: ventanas distintas según estilo de cada casa (tamaño, altura, contraventanas, parteluz, antepecho, macetas y dintel) */
+      /* arriba: ventanas distintas según estilo de cada casa (tamaño, altura, parteluz, antepecho, macetas y dintel) */
       const UW = (face, a, maxW) => {
         const st = Q() < 0.75 ? winTheme : ((Q() * 4) | 0);
         let ww = st === 1 ? q(1.06, 1.28) : st === 2 ? q(0.68, 0.86) : q(0.86, 1.08);
@@ -3021,8 +3030,7 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
         const y0w = H1 + (st === 3 ? q(0.66, 0.82) : st === 2 ? q(0.92, 1.04) : q(0.76, 0.92));
         const y1w = Math.min(h - 0.45, y0w + (st === 2 ? q(0.88, 1.04) : st === 3 ? q(1.24, 1.44) : q(1.08, 1.32)));
         const rail = st === 3 && y0w < H1 + 0.80 && Q() < 0.55;
-        const shut = !rail && (st === 0 ? Q() < 0.82 : st === 2 ? Q() < 0.35 : Q() < 0.5);
-        op(face, a, ww, y0w, y1w, 'w1', { shut, shutOne: st === 2 && Q() < 0.5, mull: st === 1 || Q() < 0.45, timber: st === 2 || Q() < 0.22, rail, pot: !rail && Q() < 0.32 });
+        op(face, a, ww, y0w, y1w, 'w1', { mull: st === 1 || Q() < 0.45, timber: st === 2 || Q() < 0.22, rail, pot: !rail && Q() < 0.32 });
       };
       GW('F', -sd * (hW - 1.1)); if (big) GW('F', sd * hW * 0.5);
       GW('P', -hD * 0.2 + q(-0.2, 0.2)); if (Q() < 0.82) GW('M', -hD * 0.2 + q(-0.2, 0.2));
@@ -3099,14 +3107,6 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
         for (const s of [-1, 1]) { const c = at(s * (p.w / 2 - 0.025), fn); g.box(c[0], ym, c[1], ax * 0.045 + az * 0.06, wh, az * 0.045 + ax * 0.06, fcol); }
         for (const yy of [y0 + 0.025, y1 - 0.025]) { const c = at(0, fn); g.box(c[0], yy, c[1], ax * p.w + az * 0.06, 0.045, az * p.w + ax * 0.06, fcol); }
         if (p.mull && p.w >= 0.82) { const c = at(0, fn); g.box(c[0], ym, c[1], ax * 0.036 + az * 0.045, wh - 0.04, az * 0.036 + ax * 0.045, fcol); }
-      }
-      if (isW && p.shut) {       // contraventanas de madera abiertas a los lados de la fachada
-        const sw = Math.min(0.46, p.w * 0.48), sides = p.shutOne ? [1] : [-1, 1];
-        for (const s of sides) {
-          const c = at(s * (p.w / 2 + 0.14 + sw / 2), 0.045);
-          g.box(c[0], ym, c[1], ax * sw + az * 0.035, wh - 0.04, az * sw + ax * 0.035, shutCol);
-          for (const dy of [-wh * 0.32, wh * 0.32]) g.box(c[0], ym + dy, c[1], ax * (sw - 0.04) + az * 0.048, 0.05, az * (sw - 0.04) + ax * 0.048, shade(shutCol, 0.82));
-        }
       }
       if (isW && p.rail) {       // antepecho bajo de hierro en ventanas altas del primer piso
         const ry0 = y0 + 0.04, rh2 = 0.42, rn = 0.09, c0 = at(0, rn);
@@ -3207,7 +3207,8 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
     }
     function menjadora(Lm) {       // pesebre de tablas sobre un poyo de mampostería, con anillas para atar
       B(0.32, 0.27, 0, 0.64, 0.54, Lm, STN, dk(hex(0x8a7f6a))); B(0.34, 0.7, 0, 0.6, 0.32, Lm, WOODC);
-      B(0.35, 0.862, 0, 0.44, 0.01, Lm - 0.12, dk(hex(0x2b2218))); B(0.37, 0.84, 0, 0.4, 0.04, Lm - 0.24, STRAW);
+      B(0.35, 0.862, 0, 0.44, 0.01, Lm - 0.12, dk(hex(0x2b2218)));
+      for (let k = 0; k < Math.max(2, Math.floor(Lm)); k++) strawThreads(0.37, 0.865, -Lm * 0.4 + (k + 0.5) * (Lm * 0.8 / Math.max(2, Math.floor(Lm))), 0.22, 14, 0.06);
       for (let i = 0; i < Math.max(1, Math.floor(Lm / 1.3)); i++) { const zz = -Lm / 2 + 0.65 + i * 1.3, m = M4.create(); M4.translate(m, 0.04, 1.25, zz); M4.rotZ(m, Math.PI / 2); g.with(m, () => g.cyl(0, 0, 0, 0.06, 0.06, 0.015, 8, IRONC)); }
     }
     function collera() {       // collera y yugo colgados de la pared
@@ -3257,7 +3258,21 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
       g.blob(cx - 0.35, yb + 0.85, cz + 0.15, 0.13, 0.07, 0.09, dk(hex(0xb8894e)), 6, 3, 0.1, Q, 0.1);       // pan
     }
     const lamp = (cx, yc, cz) => { g.limb([cx, yc, cz], [cx, yc - 0.55, cz], 0.012, 0.012, IRONC); g.cyl(cx, yc - 0.62, cz, 0.09, 0.03, 0.12, 6, IRONC, true); };
-    const palla = (cx, cz, s) => g.with(rot(cx, yf + 0.006, cz, q(0, 3.14)), () => B(0, 0, 0, q(0.4, 1.0) * s, 0.012, q(0.3, 0.8) * s, shade(STRAW, q(0.62, 0.8))));       // paja por el suelo
+    /* paja realista hecha de hilos finos de paja entrecruzados (como briznas de vegetación, nunca placas ni bloques) */
+    function strawThreads(cx, cy, cz, rad, count, moundH) {
+      for (let i = 0; i < count; i++) {
+        const a0 = q(0, 6.283), rr = Math.sqrt(Q()) * rad, px = cx + Math.cos(a0) * rr, pz = cz + Math.sin(a0) * rr;
+        const hBase = moundH > 0 ? moundH * Math.max(0, 1 - (rr / rad) * (rr / rad)) * q(0.35, 1.0) : q(0.004, 0.022);
+        const dir = q(0, 6.283), len = q(0.24, 0.52), wid = q(0.008, 0.016), tilt = moundH > 0 ? q(-0.08, 0.14) : q(-0.01, 0.045);
+        const dx = Math.cos(dir), dz = Math.sin(dir), nx = -dz * wid, nz = dx * wid;
+        const y0 = cy + Math.max(0.004, hBase), ym = cy + Math.max(0.008, hBase + tilt * 0.65 + q(0.008, 0.028)), y1 = cy + Math.max(0.004, hBase + tilt);
+        const p0 = [px - dx * len * 0.45, y0, pz - dz * len * 0.45], p1 = [px + dx * len * 0.55, y1, pz + dz * len * 0.55];
+        const mL = [px + nx, ym, pz + nz], mR = [px - nx, ym, pz - nz];
+        const col = shade(STRAW, q(0.66, 1.16)), col2 = shade(col, 0.86);
+        g.tri(p0, mL, p1, col); g.tri(p0, p1, mR, col2);       // doble cara fina con ligero arqueo
+      }
+    }
+    const palla = (cx, cz, s) => strawThreads(cx, yf, cz, 0.48 * s, Math.round(22 * s), 0);
 
     /* los muebles van en una malla propia de la casa: solo se dibuja cuando la cámara está cerca (de lejos no se ven por las ventanas) */
     const gMain = g; g = new Geo(); g.wg = new WoodGeo();
@@ -3384,7 +3399,8 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
         const m0 = -hD + 0.45, m1 = stairM ? S.z0 - 0.15 : hD - 0.35, Lm = Math.min(m1 - m0, big ? 4.5 : 4.0), mz = m0 + Lm / 2;
         onWall('M', mz, yf, () => menjadora(Lm)); WS('M', mz, 0.66, Lm, yf - 0.1, yf + 0.88);
         onWall('M', m0 + Lm - 0.5, yf, collera);
-        for (let i = 0; i < 7; i++) palla(-sd * (hW - q(0.8, 2.4)), q(m0, m0 + Lm), 1);
+        const hasStraw = Q() < 0.38;       // solo algunas cuadras tienen paja en el suelo (hilos sueltos y un pequeño montón de briznas)
+        if (hasStraw) for (let i = 0; i < 3; i++) palla(-sd * (hW - q(0.75, 1.9)), q(m0 + 0.2, m0 + Lm - 0.2), q(0.85, 1.25));
         let zf = m0 + Lm + 0.1;
         if (!stairM && hD - 0.1 - zf >= 1.2) {       // abrevadero de piedra, con agua, a continuación del pesebre
           const cx = -sd * (hW - 0.32), az = zf + 0.55;
@@ -3393,7 +3409,7 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
           B(cx, yf + 0.45, az, 0.46, 0.012, 0.94, dk(hex(0x33433e)));
           sol(Math.min(-sd * hW, -sd * (hW - 0.64)), Math.max(-sd * hW, -sd * (hW - 0.64)), yf - 0.1, yf + 0.6, az - 0.55, az + 0.55); zf += 1.2;
         }
-        if (!stairM && hD - zf > 1.3) { g.blob(-sd * (hW - 0.75), yf + 0.08, hD - 0.75, 0.75, 0.5, 0.6, STRAW, 9, 4, 0.25, Q, 0.15); sol(Math.min(-sd * hW, -sd * (hW - 1.3)), Math.max(-sd * hW, -sd * (hW - 1.3)), yf - 0.1, yf + 0.45, hD - 1.35, hD); }
+        if (hasStraw && !stairM && hD - zf > 1.3) strawThreads(-sd * (hW - 0.72), yf, hD - 0.72, 0.78, 120, 0.34);       // montón realista de hilos de paja sin bloque amarillo
         g.limb([-sd * (hW - 0.3), yf, -hD + 0.3], [-sd * (hW - 0.06), yf + 1.75, -hD + 0.1], 0.035, 0.035, WOODL);       // horca
         for (const s of [-1, 0, 1]) g.limb([-sd * (hW - 0.06), yf + 1.75, -hD + 0.1 + s * 0.05], [-sd * (hW - 0.04), yf + 2.05, -hD + 0.08 + s * 0.08], 0.015, 0.015, WOODL);
         /* rueda del carro y tinajas contra la fachada, entre el rincón y el portal */
@@ -5906,8 +5922,9 @@ function botThink(s) {
   }
 }
 function throwNade(s, tx, ty, tz) {
-  const ox = s.x, oy = s.y + 1.5, oz = s.z, dx = tx - ox, dz = tz - oz, d = Math.hypot(dx, dz) || 1, T = clamp(d / 13, 0.6, 2.2);
-  projectiles.push({ x: ox, y: oy, z: oz, vx: dx / T, vy: (ty - oy + 6 * T * T) / T, vz: dz / T, owner: s, team: s.team, kind: 'nade', spin: 0 });
+  const ox = s.x, oy = s.y + 1.5, oz = s.z, dx = tx - ox, dz = tz - oz, d = Math.hypot(dx, dz) || 1, T = clamp(d / 13, 0.6, 2.2), gt = grenIdFor(s);
+  projectiles.push({ x: ox, y: oy, z: oz, vx: dx / T, vy: (ty - oy + 6 * T * T) / T, vz: dz / T, owner: s, team: s.team, kind: 'nade', gtype: gt, spin: 0 });
+  s.nadeThrowAt = game.time;
   s.nades--;
 }
 function muzzleFlash(x, y, z) {
@@ -7218,8 +7235,11 @@ function skFingers(C, st, grips) {
 /* el agarre de cada mano de un soldado en tercera persona según su arma (null: se deja lo del clip) */
 function skGripsFor(s, C) {
   if (!s.alive) return null;
-  if (C.leg) { if (s.boltT > 0) return null; const k = skLegKey(s);
+  if (C.leg) {
+    if (s.nadeHeld || (s.nadeThrowAt && game.time - s.nadeThrowAt < 0.72)) return null;
+    if (s.boltT > 0) return null; const k = skLegKey(s);
     if ((k === 'carcano' || k === 'mauser' || k === 'mosin') && (s.reloadT > 0 || (s.ammo > 0 && game.time - (s.lastShot || -99) < 1.0))) return null;       // la derecha en la manija del cerrojo
+    if (k === 'mp' && s.reloadT > 0 && (1 - s.reloadT / s.wpn.reload) > 0.70) return null;       // la derecha monta el cerrojo lateral del MP 28 / Naranjero
     if (k === 'rifle' && s.reloadT > 0) return null;       // la derecha mete los cartuchos
     return { Right: k === 'revolver' ? 'revolver' : k === 'mosin' ? 'stockMosin' : 'stock' }; }       // la izquierda del legionario ya se apoya en el arma (skLegGrip)
   if (s.wid === 'breda30' && C.breda) return null;       // la Breda trae en sus clips las manos hechas para ella
@@ -7242,17 +7262,19 @@ function skBonesTo(C, st, B) {
 }
 /* huesos en el espacio del modelo (solo cuando cambia la postura) y el arma colgada del hueso Arma_R */
 function skBones(s, C, st) {
+  st.drawNade = null;
   if (s.aa && s.alive) {       // en la antiaérea: sin su arma, las dos manos en las empuñaduras
     st.gun = null; st.weapon = null; st.wpk = null;
     if (C.aaClips) skAAHands(s, C, st);
     skFingers(C, st, { Right: 'spade', Left: 'spade' }); skBonesTo(C, st, st.bones); st.drop = 0; return;
   }
-  if (C.leg) {      // la mano izquierda del legionario agarra el arma (menos al cambiar el tambor de la Thompson o recargar con la izquierda)
+  const nadeAct = C.leg && s.alive && (s.nadeHeld || (s.nadeThrowAt && game.time - s.nadeThrowAt < 0.72));
+  if (C.leg && !nadeAct) {      // la mano izquierda del legionario agarra el arma (menos al cambiar el tambor de la Thompson o recargar con la izquierda)
     const k = skLegKey(s);
     if (k !== 'revolver' && s.alive) { const r = (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda') && s.reloadT > 0 ? clamp(1 - s.reloadT / s.wpn.reload, 0, 1) : -1; skLegGrip(C, st, k, r < 0 ? 1 : 1 - Math.min(1, r * 10, (1 - r) * 10)); }
   }
   st.gun = null;
-  if (C.leg) { st.weapon = null; st.wpk = s.alive ? skLegKey(s) : null; }       // el arma del legionario va cosida a sus huesos: se dibuja con ellos (muerto, la suelta)
+  if (C.leg) { st.weapon = null; st.wpk = s.alive && !nadeAct ? skLegKey(s) : null; }       // el arma del legionario va cosida a sus huesos: se dibuja con ellos (muerto o con granada, no)
   else {
     const kind = C.breda && SK.W.breda30 && s.wid === 'breda30' ? 'breda30' : skWeaponKey(s);
     if (kind === 'breda30') skBredaMatrix(C, st, st.wloc);
@@ -7262,8 +7284,16 @@ function skBones(s, C, st) {
     else if (g) { st.weapon = null; st.gun = g; gunLeftHand(s, C, st, g); gunRightBolt(s, C, st, g); }
     else st.weapon = SK.W[kind];
   }
+  if (nadeAct) {
+    const tThrow = s.nadeThrowAt ? game.time - s.nadeThrowAt : -1;
+    if ((s.nadeHeld && !s.nadeReleased) || (tThrow >= 0 && tThrow < 0.18)) {
+      st.drawNade = grenIdFor(s);
+      m4joint(_jm, st.gq, st.gp, C.J.RightHand); M4.mul(_jm2, C.base, _jm); M4.mul(st.wloc, _jm2, GREN_RH_M4);
+    }
+  }
   skFingers(C, st, skGripsFor(s, C));
   if (C.leg && (st.wpk === 'mauser' || st.wpk === 'mosin')) skMauserHideParts(C, st, st.mzBoltU, st.mzRelU, st.wpk === 'mosin');
+  if (C.leg && st.wpk === 'mp') skMpHideMag(C, st, st.mpRelU);
   skBonesTo(C, st, st.bones);
   /* agachado: cuánto hay que bajar el cuerpo para que los pies sigan en el suelo */
   st.drop = 0;
@@ -7378,8 +7408,9 @@ function skDrawSoldiers(list, vp, ex, ey, ez, newFrame) {
     drawModel(st.gun.model, st.wmat);
   }
   if (lw) { for (const s of vis) { const st = s.sk; if (st.gun && TPM[st.gun.id] && TPM[st.gun.id].M && (s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez) < lwD) tpDraw(st.gun.id, st.wmat, vp, ex, ey, ez, botBoltPhase(s)); } matState(1, 1, 0); }
-  for (const k in TPM) { const T = TPM[k]; if (!T.M && !T.busy && !T.err && vis.some(s => s.sk.gun && s.sk.gun.id === k)) tpLoad(k); }
-  if (newFrame) gunDropsDraw(ex, ez, vp, ey);
+  for (const s of vis) { const st = s.sk; if (st && st.drawNade) { M4.mul(_gdM, st.model, st.wloc); tpDraw(st.drawNade, _gdM, vp, ex, ey, ez); } }
+  for (const k in TPM) { const T = TPM[k]; if (!T.M && !T.busy && !T.err && (k === 'lafitte' || k === 'm24' || vis.some(s => s.sk.gun && s.sk.gun.id === k))) tpLoad(k); }
+  if (newFrame) { gunDropsDraw(ex, ez, vp, ey); nadeDropsDraw(ex, ez, vp, ey); }
   matState(1, 1, 0.05);
   return true;
 }
@@ -7519,6 +7550,7 @@ function gunDrop(s, st) {
   }
   gunDrops.push({ g, p, X, Y, Z, v: [(s.vx || 0) * 0.5 + rnd(-0.6, 0.6), 0.5 + Math.random() * 0.7, (s.vz || 0) * 0.5 + rnd(-0.6, 0.6)], w: rnd(-3.5, 3.5), wz: rnd(-2.5, 2.5), t: 0, rest: false, M: M4.create(), yaw: Math.atan2(-Z[0], -Z[2]) + Math.PI, side: Math.random() < 0.5 ? 1 : -1 });
   if (gunDrops.length > 48) gunDrops.shift();
+  if ((s.nades || 0) > 0 || Math.random() < 0.45) nadeDrop(s.x + rnd(-0.35, 0.35), s.y + 0.9, s.z + rnd(-0.35, 0.35), grenIdFor(s), (s.vx || 0) * 0.4 + rnd(-0.8, 0.8), 0.8 + Math.random() * 0.7, (s.vz || 0) * 0.4 + rnd(-0.8, 0.8));
 }
 function gunDropsTick(dt) {
   for (let i = gunDrops.length - 1; i >= 0; i--) {
@@ -7577,6 +7609,73 @@ function gunDropsDraw(ex, ez, vp, ey) {
     if (d2 < 120 * 120) { if (T && T.M && d2 < 900) { lwd = true; continue; } drawModel(d.g.model, d.M); }
   }
   if (lwd) { for (const d of gunDrops) if (TPM[d.g.id] && TPM[d.g.id].M && (d.p[0] - ex) ** 2 + (d.p[2] - ez) ** 2 < 900) tpDraw(d.g.id, d.M, vp || VP, ex, ey || 0, ez); matState(1, 1, 0); }
+}
+/* ---------- granadas reales en el suelo (caídas de soldados y cajas de suministros junto a banderas) ---------- */
+const nadeDrops = [];
+function nadeDrop(x, y, z, id, vx, vy, vz, perm) {
+  const gt = id === 'm24' ? 'm24' : 'lafitte';
+  nadeDrops.push({ id: gt, p: [x, y, z], v: [vx || 0, vy || 0, vz || 0], yaw: Math.random() * 6.283, spin: Math.random() * 6.283, rest: !!perm, perm: !!perm, t: 0, M: M4.create() });
+  if (nadeDrops.length > 44) { const idx = nadeDrops.findIndex(d => !d.perm); if (idx >= 0) nadeDrops.splice(idx, 1); }
+}
+function resetNadeDrops() {
+  nadeDrops.length = 0;
+  for (const f of FLAGS) {
+    const gt0 = f.owner === NAT || f.base === NAT || f.start === NAT ? 'm24' : 'lafitte';
+    const gt1 = gt0 === 'm24' ? 'lafitte' : 'm24';
+    const spots = [[2.2, 1.4, gt0], [2.55, 1.15, gt0], [-2.1, -1.6, gt1]];
+    for (const [ox, oz, gt] of spots) {
+      const x = f.x + ox, z = f.z + oz, y = groundAt(x, z) + (gt === 'm24' ? 0.036 : 0.048);
+      nadeDrop(x, y, z, gt, 0, 0, 0, true);
+    }
+  }
+}
+let _ndLast = 0;
+function nadeDropsTick(dt) {
+  for (let i = nadeDrops.length - 1; i >= 0; i--) {
+    const d = nadeDrops[i]; d.t += dt;
+    if (!d.perm && d.t > 80) { nadeDrops.splice(i, 1); continue; }
+    if (!d.rest) {
+      d.v[1] -= 9.8 * dt; d.p[0] += d.v[0] * dt; d.p[1] += d.v[1] * dt; d.p[2] += d.v[2] * dt; d.spin += 6 * dt;
+      const gy = Math.max(groundAt(d.p[0], d.p[2]), waterY - 0.4) + (d.id === 'm24' ? 0.036 : 0.048);
+      if (d.p[1] <= gy) {
+        d.p[1] = gy;
+        if (d.v[1] < -1.8 && !d.b) { d.b = 1; d.v[1] *= -0.25; d.v[0] *= 0.4; d.v[2] *= 0.4; }
+        else { d.rest = true; d.v[0] = d.v[1] = d.v[2] = 0; }
+      }
+    }
+    M4.identity(d.M); M4.translate(d.M, d.p[0], d.p[1], d.p[2]); M4.rotY(d.M, d.yaw);
+    if (d.rest) { if (d.id === 'm24') M4.rotX(d.M, Math.PI / 2 - 0.05); else M4.rotZ(d.M, 0.08); }
+    else M4.rotX(d.M, d.spin);
+  }
+}
+function nadeNear(p) {
+  if (!p || !p.alive || p.veh || p.aa || p.ride || !SK.ready || p.nades >= 4) return null;
+  let best = null, bd = 2.1 * 2.1;
+  for (const d of nadeDrops) {
+    if (!d.rest) continue;
+    const q = (d.p[0] - p.x) * (d.p[0] - p.x) + (d.p[2] - p.z) * (d.p[2] - p.z);
+    if (q < bd && Math.abs(d.p[1] - p.y) < 2.2) { bd = q; best = d; }
+  }
+  return best;
+}
+function nadePick(p) {
+  const d = nadeNear(p); if (!d) return false;
+  p.nades = Math.min(4, (p.nades || 0) + 1);
+  p.nadeType = d.id;
+  nadeDrops.splice(nadeDrops.indexOf(d), 1);
+  SFX.click();
+  showHint('Recogida: ' + GREN_TYPES[d.id].name + ' (' + p.nades + '/4). Pulsa 4 para verla y lanzar.');
+  return true;
+}
+function nadeDropsDraw(ex, ez, vp, ey) {
+  if (!nadeDrops.length) return;
+  const dt = clamp(game.time - _ndLast, 0, 0.05); _ndLast = game.time; if (dt > 0) nadeDropsTick(dt);
+  let any = false;
+  for (const d of nadeDrops) {
+    const d2 = (d.p[0] - ex) * (d.p[0] - ex) + (d.p[2] - ez) * (d.p[2] - ez);
+    if (d2 < 65 * 65) { if (!tpDraw(d.id, d.M, vp || VP, ex, ey || 0, ez)) drawMesh(world.nade, d.M); else any = true; }
+  }
+  if (any) matState(1, 1, 0);
 }
 /* ---------- muerte: tres caídas distintas, por fases ----------
    De espaldas (el impacto lo echa atrás, se le doblan las rodillas y cae con los brazos abiertos), de bruces (cae de rodillas y
@@ -7641,12 +7740,12 @@ function skLegFwdNow(p) { const lk = skLegFpKey(p); return lk ? (SK_LEG_FWD[lk] 
 /* medidas en la malla: la carabina, del borde de arriba de la muesca del alza (la que se le pone, ver skLegSights) a la punta del punto de
    mira; la Thompson, de lo alto de las orejas del alza Lyman a la punta de su hoja; el revólver, de la ranura del puente a la punta del
    guion. Así la punta del punto de mira queda justo en el centro de la vista, que es por donde sale la bala */
-const SK_LEGSIGHT = { rifle: [[0.0003, -0.0008, 0.0935], [0.466, -0.0008, 0.09]], thompson: [[-0.16, 0, 0.131], [0.42, 0, 0.1457]], mp: [[0.00775, 0, 0.104], [0.3815, 0, 0.106]], revolver: [[0.0858, 0.124, 0], [0.322, 0.124, 0]],
+const SK_LEGSIGHT = { rifle: [[0.026, -0.0027, 0.0954], [0.486, -0.0027, 0.0958]], thompson: [[-0.16, 0, 0.131], [0.42, 0, 0.1457]], mp: [[0.00775, 0, 0.104], [0.3815, 0, 0.106]], revolver: [[0.0858, 0.124, 0], [0.322, 0.124, 0]],
   carcano: [[0.06, 0, 0.0995], [0.42175, 0, 0.0955]], breda: [[-0.255, 0, 0.1665], [0.357, 0, 0.1625]],
   mauser: [[0.0745, 0, 0.0996], [0.696, 0, 0.1004]],       // Mauser M1893 (de Blender): muesca en V del alza y punta del grano de cebada del punto de mira
   mosin: [[0.036, 0, 0.0988], [0.681, 0, 0.1004]] };       // Mosin-Nagant M1891/30 (de Blender): muesca en V del alza tangente y punta del guion dentro del túnel redondo
 /* puntos de mira más finos (eran hojas de 6 mm): se estrechan hacia su centro */
-const SK_LEGTHIN = { rifle: { x: [0.455, 0.477], z: 0.0838, y: -0.0008, w: 0.0055, k: 0.36 }, thompson: { x: [0.408, 0.434], z: 0.1295, y: 0, w: 0.0072, k: 0.38 } };
+const SK_LEGTHIN = { thompson: { x: [0.408, 0.434], z: 0.1295, y: 0, w: 0.0072, k: 0.38 } };
 function skLegSights(C) {
   const done = new Set();
   for (const k in SK_LEGTHIN) {
@@ -7676,9 +7775,7 @@ function skLegSights(C) {
       }
       if (ch && part.buf.vbo) { gl.bindBuffer(gl.ARRAY_BUFFER, part.buf.vbo); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); }
     } }
-  /* la carabina tenía el alza plana: se le pone delante una chapa de acero con muesca, un poco más alta, para centrar la punta */
-  { const yc = SK_LEGSIGHT.rifle[0][1], zt = SK_LEGSIGHT.rifle[0][2], nw = 0.0013, nd = 0.0036;
-    skLegBoxes(C, 'rifle', [[-0.0012, 0.0018, yc + nw, yc + 0.0094, 0.0848, zt], [-0.0012, 0.0018, yc - 0.0094, yc - nw, 0.0848, zt], [-0.0012, 0.0018, yc - nw, yc + nw, 0.0848, zt - nd]]); }
+  /* la carabina «El Tigre» nueva de Blender ya trae su alza graduada con muesca en V y punto de mira con grano de latón */
   /* el revólver: la mira era la ranura del puente, rasante con todo el arma, y el guion apenas asomaba. Se le ponen dos orejas de acero
      al principio del puente (una muesca de 3,4 mm) y un guion de alpaca (claro, para verlo sobre lo negro) más alto, a la misma altura: se ve el guion dentro de la muesca
      (en el marco del revólver: x hacia la boca, y arriba, z al costado) */
@@ -7953,10 +8050,25 @@ function skAAHands(s, C, st) {
 }
 /* capas encima del cuerpo: el retroceso de cada disparo, la palanca después de disparar y el cambio de tambor de la Thompson */
 function skLegOverlays(s, C, st, pre, since) {
-  st.mzBoltU = -1; st.mzRelU = -1;
+  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1;
   const cl = C.clips, hips = C.J.Hips, hq = _hq; for (let c = 0; c < 4; c++) hq[c] = st.lr[hips * 4 + c];
+  if (s.nadeHeld && cl.Granada__Sujetar) {
+    const gc = s.nadeStage === 2 ? cl.Granada__Lanzar : s.nadeStage === 1 ? cl.Granada__Preparar : cl.Granada__Sujetar;
+    const gt = s.nadeStage > 0 ? clamp(s.nadeAnimT || 0, 0, gc.dur) : game.time;
+    if (gc) skBlend(C, st, gc, gt, 1, C.upper, hq);
+    return;
+  }
+  if (s.nadeThrowAt && game.time - s.nadeThrowAt < 0.72 && cl.Granada__Lanzar) {
+    const u = game.time - s.nadeThrowAt, gc = cl.Granada__Lanzar;
+    skBlend(C, st, gc, Math.min(u, gc.dur), Math.min(1, u * 14, (0.72 - u) * 8), C.upper, hq);
+    return;
+  }
   const capa = cl[pre + 'Disparo_Capa'];
-  if (capa && since < capa.dur) skBlend(C, st, capa, since, Math.min(1, (capa.dur - since) * 8, since * 30 + 0.3) * Math.max(st.aim, 0.3), C.capa[pre]);
+  if (capa && since < capa.dur) {
+    const mw = pre === 'MP__' ? Math.min(1, (capa.dur - since) * 10, since * 40 + 0.45) * Math.max(st.aim, 0.80)
+      : Math.min(1, (capa.dur - since) * 8, since * 30 + 0.3) * Math.max(st.aim, 0.3);
+    skBlend(C, st, capa, since, mw, C.capa[pre]);
+  }
   if (pre === 'Rifle_Palanca__' && s.ammo > 0) {
     const ac = cl.Rifle_Palanca__Accionar_Palanca, cyc = Math.max(0.3, s.wpn.rate - 0.12), u = (since - 0.05) / cyc;
     if (ac && u > 0 && u < 1) skBlend(C, st, ac, skLeverT(u), Math.min(1, u * 10, (1 - u) * 10), C.upper, hq);
@@ -7973,9 +8085,9 @@ function skLegOverlays(s, C, st, pre, since) {
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl[(pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__') ? pre + 'Recargar_Peine' : pre + 'Recargar'];
     if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; }
   }
-  if (pre === 'MP__' && s.reloadT > 0) {       // MP 28: saca el cargador por la izquierda, coge otro del correaje y monta el cerrojo
+  if (pre === 'MP__' && s.reloadT > 0) {       // MP 28 / Naranjero: saca el cargador lateral, coge otro del correaje, golpe seco y monta el cerrojo
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl.MP__Recargar_Cargador;
-    if (k) skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq);
+    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); st.mpRelU = r; }
   }
 }
 /* la mano izquierda agarra el arma de verdad: en los clips del modelo queda abierta al lado del guardamanos. Aquí se gira la mano
@@ -7987,9 +8099,9 @@ function skLegOverlays(s, C, st, pre, since) {
    cada falange se cierra hasta tocar su superficie (a 'fr' del hueso, el grueso del dedo) y no entra nunca en el arma.
    fs: los dedos de la mano izquierda del modelo son muy largos para un guardamanos tan fino; se acortan un poco */
 const SK_LEGGRIP = {
-  rifle: { pc: [0.08, 0.010, 0.005], n: [0.05, -0.22, 0.97], f: [0.58, -0.80, 0.14], pole: [-0.25, 0.75, -1], clav: 0.49, hs: 0.92, fs: 0.93, fr: [0.0135, 0.0122, 0.011, 0.017],
+  rifle: { pc: [0.08, 0.008, 0.003], n: [0.05, -0.22, 0.97], f: [0.58, -0.80, 0.14], pole: [-0.25, 0.75, -1], clav: 0.49, hs: 0.92, fs: 0.93, fr: [0.0135, 0.0122, 0.011, 0.017],
     flex: [[4, 95], [8, 105], [5, 75]], thumb: [[1, -0.06, 0.14]],
-    body: [{ o: [0, 0, 0], ax: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], h: [[-0.018, 0.0453], [0, 0.0395], [0.0176, 0.0452], [0.0221, 0.0554], [0.0193, 0.0741], [0.004, 0.0891], [-0.0054, 0.0886], [-0.0205, 0.0727], [-0.0225, 0.0641]] }] },
+    body: [{ o: [0, 0, 0], ax: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], h: [[-0.0195, 0.0619], [-0.0191, 0.0565], [-0.0181, 0.0521], [-0.0163, 0.0484], [-0.0139, 0.0453], [-0.011, 0.043], [-0.0074, 0.0417], [-0.0027, 0.0412], [0.002, 0.0417], [0.0056, 0.043], [0.0085, 0.0453], [0.0109, 0.0484], [0.0127, 0.0521], [0.0137, 0.0565], [0.0141, 0.0619], [0.0137, 0.0672], [0.0127, 0.0716], [0.0109, 0.0753], [0.0085, 0.0784], [0.0036, 0.0837], [0.0012, 0.0848], [-0.0007, 0.0854], [-0.0027, 0.0856], [-0.0047, 0.0854], [-0.0066, 0.0848], [-0.009, 0.0837], [-0.0139, 0.0784], [-0.0163, 0.0753], [-0.0181, 0.0716], [-0.0191, 0.0672]] }] },
   thompson: { vert: 1, pc: [0.186, 0.05, -0.018], n: [0.15, -1, 0], f: [1, 0.25, -0.12], pole: [-0.3, 0.6, -1], clav: 0.49, hs: 0.92, fs: 0.95, fr: [0.0135, 0.0122, 0.011, 0.017],
     flex: [[4, 95], [8, 105], [5, 75]], thumb: [[-0.1, -1, 0.1], [1, 0.15, 0.05], [0.6, 0.8, 0.05]],
     body: [{ o: [0.226, 0, -0.01], ax: [0.2577, 0, 0.9662], u: [0, 1, 0], v: [0.9662, 0, -0.2577], h: [[-0.0228, -0.0232], [-0.0156, -0.0336], [-0.0092, -0.0374], [-0.0002, -0.039], [0.0077, -0.0377], [0.0194, -0.029], [0.0227, -0.0179], [0.0196, 0.0272], [0.0158, 0.035], [0.0013, 0.0417], [-0.0097, 0.0399], [-0.0192, 0.0296], [-0.0208, 0.0239]] },
@@ -8068,6 +8180,14 @@ function skMauserHideParts(C, st, boltU, relU, isMosin) {
   if (!showV && jv !== undefined) st.sc[jv] = 0.0001;
   if (!showP && jp !== undefined) st.sc[jp] = 0.0001;
   if (!showC && jc !== undefined) st.sc[jc] = 0.0001;
+}
+/* oculta el cargador lateral del MP 28 / Naranjero justo mientras cae fuera de plano y antes de subir el nuevo del correaje */
+function skMpHideMag(C, st, relU) {
+  if (!(relU >= 0.35 && relU <= 0.44)) return;
+  const jm = C.jx.MP__Cargador; if (jm === undefined) return;
+  if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1);
+  if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
+  st.sc[jm] = 0.0001;
 }
 /* corre la mano (y lo que cuelga de ella) d, con el brazo y el antebrazo girados lo mínimo (el codo hacia donde estaba) y la mano
    con el mismo giro que traía; las ayudas del codo siguen al antebrazo como en skLegGrip */
@@ -8269,7 +8389,7 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
     const r = clamp(1 - p.reloadT / w.reload, 0, 1); o = r < 0.62 ? cl.Thompson__Recargar_Tambor : cl.Thompson__Montar_Cerrojo;
     ot = (r < 0.62 ? r / 0.62 : (r - 0.62) / 0.38) * (o ? o.dur : 0); ow = Math.min(1, r * 10, (1 - r) * 10);
   } else if (key === 'mp' && p.reloadT > 0) {
-    const r = clamp(1 - p.reloadT / w.reload, 0, 1); o = cl.MP__Recargar_Cargador; ot = r * (o ? o.dur : 0); ow = Math.min(1, r * 12, (1 - r) * 12);
+    const r = clamp(1 - p.reloadT / w.reload, 0, 1); o = cl.MP__Recargar_Cargador; ot = r * (o ? o.dur : 0); ow = Math.min(1, r * 12, (1 - r) * 12); relU = r;
   } else if ((car || key === 'breda' || key === 'rifle') && p.reloadT > 0) {
     const r = clamp(1 - p.reloadT / w.reload, 0, 1); o = cl[car ? pre + 'Recargar_Peine' : pre + 'Recargar']; ot = r * (o ? o.dur : 0); ow = o ? Math.min(1, r * 12, (1 - r) * 12) : 0; relU = r;
   } else if (car && p.boltT > 0 && ws.ammo > 0) {       // el cerrojo después de cada disparo, con el arma al hombro
@@ -8278,12 +8398,17 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
   if (o && ow > 0) { skBlend(C, st, o, ot, ow, null); skLegDispBlend(o, ot, ow); }
   if (o && bolt > 0) { skBlend(C, st, o, ot, bolt, null); skLegDispBlend(o, ot, bolt); }       // el cerrojo del Carcano / Mauser, con el arma al hombro
   const since = now - (p.lastShot || -99), capa = cl[pre + 'Disparo_Capa'];
-  if (capa && since < capa.dur && ow < 0.5) skBlend(C, st, capa, since, 0.6 * Math.min(1, (capa.dur - since) * 8, since * 30 + 0.3), C.capa[pre]);
+  if (capa && since < capa.dur && ow < 0.5) {
+    const cw = key === 'mp' ? 0.85 * Math.min(1, (capa.dur - since) * 10, since * 40 + 0.45)
+      : 0.6 * Math.min(1, (capa.dur - since) * 8, since * 30 + 0.3);
+    skBlend(C, st, capa, since, cw, C.capa[pre]);
+  }
   skGlobals(C, st);
   if (key !== 'revolver') skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
-  if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05)) skFingers(C, st, { Right: key === 'revolver' ? 'revolver' : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
+  if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: key === 'revolver' ? 'revolver' : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
   if (key === 'rifle' && ow < 0.05) skHideFinger(C, st, 'Right', 'Index');       // con la carabina, el índice derecho atravesaba el cajón del arma: no se ve
   if (key === 'mauser' || key === 'mosin') skMauserHideParts(C, st, bolt > 0 ? boltU : -1, ow > 0 ? relU : -1, key === 'mosin');
+  if (key === 'mp') skMpHideMag(C, st, ow > 0 ? relU : -1);
   skBonesTo(C, st, _lfp.B);
   m4trs(_lfp.D, _lfp.t, _lfp.q, 1);
   /* al apuntar, la corrección que alinea las miras con el centro de la vista */
@@ -8314,6 +8439,37 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
   skSetB(_lfp.B); gl.uniformMatrix4fv(SK.U.uM, false, _lfp.M);
   const bd = skBodyOf(p, C); skParts(bd ? bd.arms : C.arms); skParts(C.wp[key].near);
   skEnd();
+  return true;
+}
+/* granada real de la época en primera persona (pulsa 4 para verla y lanzar; funciona en todas las clases y ambos bandos) */
+const _gfpM = M4.create();
+function skGrenFpDraw(vp, K, p, ex, ey, ez) {
+  const C = SK.leg; if (!SK.ready || !C || !C.clips || !C.clips.Granada__Sujetar || glLost || !skLegOk(p)) return false;
+  let st = _lfp.st; if (!st || st.C !== C) st = _lfp.st = { C, lr: new Float32Array(C.NJ * 4), lt: new Float32Array(C.NJ * 3), gq: new Float32Array(C.NJ * 4), gp: new Float32Array(C.NJ * 3), adjQ: null };
+  if (!_lfp.B || _lfp.B.length !== C.pal.length * 12) _lfp.B = new Float32Array(C.pal.length * 12);
+  const cl = C.clips, S = cl.Granada__Sujetar, P1 = cl.Granada__Preparar, L1 = cl.Granada__Lanzar;
+  let clip = S, t = game.time;
+  if (p.nadeStage === 1 && P1) { clip = P1; t = clamp(p.nadeAnimT || 0, 0, P1.dur); }
+  else if (p.nadeStage === 2 && L1) { clip = L1; t = clamp(p.nadeAnimT || 0, 0, L1.dur); }
+  skBlend(C, st, clip, t, 1, null); skLegDispBlend(clip, t, 1);
+  skGlobals(C, st);
+  skBonesTo(C, st, _lfp.B);
+  m4trs(_lfp.D, _lfp.t, _lfp.q, 1);
+  M4.copy(_lfp.M, K);
+  const a = p.aimT || 0;
+  if (a > 0.001 && p.nadeStage === 0) { M4.translate(_lfp.M, -0.04 * a, 0.04 * a, 0.06 * a); M4.rotY(_lfp.M, 0.16 * a); }       // clic derecho: acerca la granada para inspeccionarla
+  M4.rotY(_lfp.M, Math.PI); M4.mul(_lfp.M, _lfp.M, _lfp.D);
+  skBegin(vp, ex, ey, ez, 1e7, 2e7);
+  skSetB(_lfp.B); gl.uniformMatrix4fv(SK.U.uM, false, _lfp.M);
+  const bd = skBodyOf(p, C); skParts(bd ? bd.arms : C.arms);
+  skEnd();
+  if (!p.nadeReleased && (p.nades > 0 || p.nadeStage > 0)) {
+    m4joint(_jm, st.gq, st.gp, C.J.RightHand); M4.mul(_jm2, C.base, _jm);
+    M4.mul(_gfpM, _lfp.M, _jm2); M4.mul(_gfpM, _gfpM, GREN_RH_M4);
+    const gid = grenIdFor(p);
+    if (!tpDraw(gid, _gfpM, vp, ex, ey, ez)) { gl.useProgram(progMesh); gl.uniformMatrix4fv(U.uVP, false, vp); drawMesh(world.nade, _gfpM); }
+    matState(1, 1, 0.05);
+  }
   return true;
 }
 
@@ -8479,7 +8635,8 @@ addEventListener('keydown', e => {
       case 'KeyI': if (P.alive && P.reloadT <= 0 && P.switchT <= 0 && skBredaCharacter(P.team, P.weps[P.cur].def)) P.bredaInspectAt = game.time; break;
       case 'Digit1': switchWeapon(0); break;
       case 'Digit2': switchWeapon(1); break;
-      case 'KeyQ': switchWeapon(1 - P.cur); break;
+      case 'Digit4': equipGrenade(); break;
+      case 'KeyQ': if (P.nadeHeld) { P.nadeHeld = false; P.nadeStage = 0; P.nadeQuick = false; P.switchT = 0.35; SFX.click(); } else switchWeapon(1 - P.cur); break;
       case 'KeyG': playerNade(); break;
       case 'KeyC': setStance(P, P.prone || !P.crouch ? 1 : 0); break;
       case 'KeyZ': setStance(P, P.prone ? 0 : 2); break;
@@ -8759,22 +8916,72 @@ function giveLoadout(p, ci) {
   setClass(p, ci);
   const mk = id => ({ id, def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mesh: fpMesh(id, p.team) });
   p.weps = [mk(p.wid), mk('astra')]; p.cur = 0; p.fireT = 0.4; p.reloadT = 0; p.boltT = 0; p.kick = 0; p.recoil = 0; p.spreadAdd = 0; p.switchT = 0.3; p.aimT = 0; p.nadeT = 0; p.onGround = true; p.hitT = 0;
+  p.nadeHeld = false; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false; p.nadeQuick = false; p.nadeType = p.team === NAT ? 'm24' : 'lafitte';
 }
 function startReload() {
   const p = P, ws = p.weps[p.cur];
-  if (!p.alive || p.reloadT > 0 || ws.ammo >= ws.def.mag || ws.reserve <= 0) return;
+  if (!p.alive || p.nadeHeld || p.reloadT > 0 || ws.ammo >= ws.def.mag || ws.reserve <= 0) return;
   p.bredaInspectAt = null; p.reloadT = ws.def.reload;
 }
 function switchWeapon(i) {
-  const p = P; if (!p.alive || i === p.cur || !p.weps[i]) return;
+  const p = P; if (!p.alive || !p.weps[i]) return;
+  if (!p.nadeHeld && i === p.cur) return;
+  p.nadeHeld = false; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadeQuick = false;
   p.bredaInspectAt = null; p.cur = i; p.reloadT = 0; p.boltT = 0; p.switchT = 0.45; p.fireT = 0.45; SFX.click();
+}
+function equipGrenade() {
+  const p = P; if (!p.alive || p.veh || p.aa) return;
+  if (p.nadeHeld) { if (p.nadeStage === 0) { p.nadeHeld = false; p.switchT = 0.32; SFX.click(); } return; }
+  if (p.nades <= 0) { showHint('No te quedan granadas: recoge del suelo con E o junto a una bandera propia.'); SFX.click(); return; }
+  p.nadeHeld = true; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false; p.nadeQuick = false;
+  p.reloadT = 0; p.boltT = 0; p.aimT = 0; p.switchT = 0.28; p.fireT = 0.28; SFX.click();
+  const gid = grenIdFor(p); if (TPM[gid] && !TPM[gid].M) tpLoad(gid);
+}
+function releasePlayerGrenade(p) {
+  if (p.nadeReleased || p.nades <= 0) return;
+  const c = camBasis(), gt = grenIdFor(p);
+  const spd = gt === 'm24' ? 19.5 : 17.5;       // la granada de palo M24 alcanza algo más por efecto palanca
+  projectiles.push({ x: c.ex + c.fx * 0.48 + c.rx * 0.10, y: c.ey + 0.08, z: c.ez + c.fz * 0.48 + c.rz * 0.10, vx: c.fx * spd + p.vx, vy: c.fy * spd + 4.2, vz: c.fz * spd + p.vz, owner: p, team: p.team, kind: 'nade', gtype: gt, spin: 0 });
+  if (duo.role === 'guest') { const q = projectiles[projectiles.length - 1]; duoEv('gr', r2(q.x), r2(q.y), r2(q.z), r2(q.vx), r2(q.vy), r2(q.vz)); }
+  p.nades--; p.nadeReleased = true; p.nadeT = 0.9; p.nadeThrowAt = game.time;
+  if (AC && AC.state === 'running') { const o = rsOut(null, 0, 0, 0.24); if (o) RS.rustle(o, 0.18); }
 }
 function playerNade() {
   const p = P; if (!p.alive || p.nades <= 0 || p.nadeT > 0) return;
-  const c = camBasis();
-  projectiles.push({ x: c.ex + c.fx * 0.5, y: c.ey + 0.1, z: c.ez + c.fz * 0.5, vx: c.fx * 17 + p.vx, vy: c.fy * 17 + 4, vz: c.fz * 17 + p.vz, owner: p, team: p.team, kind: 'nade', spin: 0 });
-  if (duo.role === 'guest') { const q = projectiles[projectiles.length - 1]; duoEv('gr', r2(q.x), r2(q.y), r2(q.z), r2(q.vx), r2(q.vy), r2(q.vz)); }
-  p.nades--; p.nadeT = 1.2; p.switchT = 0.5;
+  if (p.nadeHeld && p.nadeStage > 0) return;
+  if (!p.nadeHeld) { p.nadeHeld = true; p.nadeQuick = true; p.reloadT = 0; p.boltT = 0; p.aimT = 0; p.switchT = 0; }
+  p.nadeStage = 1; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false;
+  const gid = grenIdFor(p); if (TPM[gid] && !TPM[gid].M) tpLoad(gid);
+}
+function updatePlayerGrenade(p, dt) {
+  if (!p.nadeHeld) return;
+  if (p.nadeStage === 0) {
+    if ((input.fire || input.fireQ > 0) && p.switchT <= 0 && p.nades > 0) {
+      input.fireQ = 0; p.nadeStage = 1; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false;
+    }
+    return;
+  }
+  p.nadeAnimT += dt;
+  if (p.nadeStage === 1) {
+    if (!p.nadePinSnd && p.nadeAnimT >= 0.15) {
+      p.nadePinSnd = true;
+      if (AC && AC.state === 'running') {
+        const o = rsOut(null, 0, 0, 0.22);
+        if (o) { RS.click(o, grenIdFor(p) === 'm24' ? 1850 : 3200); RS.slide(o, 1900, 1200, 0.12, 0.04); }
+      }
+    }
+    if (p.nadeAnimT >= 0.55 && (p.nadeQuick || !input.fire)) {
+      p.nadeStage = 2; p.nadeAnimT = 0;
+    } else if (p.nadeAnimT > 0.55) {
+      p.nadeAnimT = 0.55;       // mantiene el brazo armado mientras sigues manteniendo clic izquierdo
+    }
+  } else if (p.nadeStage === 2) {
+    if (!p.nadeReleased && p.nadeAnimT >= 0.15) releasePlayerGrenade(p);
+    if (p.nadeAnimT >= 0.62) {
+      p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false;
+      if (p.nadeQuick || p.nades <= 0) { p.nadeHeld = false; p.nadeQuick = false; p.switchT = 0.34; p.fireT = 0.34; }
+    }
+  }
 }
 const _cb = {};
 function camBasis() {
@@ -8975,10 +9182,11 @@ function updatePlayer(dt) {
       break;
     }
   }
-  /* armas */
+  /* armas y granadas */
   const ws = p.weps[p.cur], w = ws.def;
   p.fireT -= dt; input.fireQ -= dt; p.nadeT -= dt;
   p.switchT = Math.max(0, p.switchT - dt); p.kick = Math.max(0, p.kick - dt * 6); p.recoil *= Math.max(0, 1 - dt * 8); p.spreadAdd = Math.max(0, p.spreadAdd - dt * 0.07);
+  if (p.nadeHeld) { updatePlayerGrenade(p, dt); return; }
   if (p.boltT > 0) p.boltT -= dt;
   if (p.reloadT > 0) { const r0 = 1 - p.reloadT / w.reload; p.reloadT -= dt; reloadSnd(ws.id, w, r0, Math.min(1, 1 - p.reloadT / w.reload), null); if (p.reloadT <= 0) { const n = Math.min(w.mag - ws.ammo, ws.reserve); ws.ammo += n; ws.reserve -= n; } }
   if (p.boltT > 0 && BOLT_SND[ws.id] && ws.ammo > 0) { const sb = BOLT_SND[ws.id], k = Math.min(0.92, Math.max(0.5, w.rate - 0.2)), u0 = (w.rate - p.boltT - 0.06) / k; rsPlay(sb, u0, (w.rate - Math.max(0, p.boltT - dt) - 0.06) / k, null); }
@@ -8991,6 +9199,13 @@ function updatePlayer(dt) {
 const _fp = M4.create();
 function drawFpWeapon(camWorld) {
   const p = P, ws = p.weps[p.cur], w = ws.def, a = p.aimT;
+  const pt = p.proneT || 0, mv = Math.min(1, p.speed / 5) * (1 - a * 0.85) * (1 - pt * 0.5), ph = p.walkPhase * 0.5;
+  if (p.nadeHeld) {
+    M4.copy(_fp, camWorld);
+    M4.translate(_fp, Math.sin(ph) * 0.009 * mv, Math.abs(Math.cos(ph)) * 0.009 * mv - p.switchT * 0.45, -pt * 0.02);
+    M4.rotX(_fp, -p.switchT * 0.7);
+    if (skGrenFpDraw(FPVP, _fp, p, cam.x, cam.y, cam.z)) return;
+  }
   if (ws.id === 'breda30' && !skLegFpKey(p) && skBredaFpDraw(FPVP, camWorld, p, cam.x, cam.y, cam.z)) return;
   if (ws.id === 'naranjero' && p.team === REP && !skLegFpKey(p) && nfpDraw(camWorld, p, w)) return;       // el viejo de Blender, solo si no hay legionario (el Naranjero es el MP 28)
   if ((ws.id === 'lewis' || ws.id === 'dp27') && p.team === REP && fpvDraw(ws.id, camWorld, p, w, ws)) return;       // la DP-27, igual que la Lewis       // la Lewis de Blender, con su plato que gira
@@ -8998,13 +9213,15 @@ function drawFpWeapon(camWorld) {
   let bolt = 0; if (p.boltT > 0 && w.kind === 'rifle') bolt = Math.sin(Math.PI * clamp((w.rate - p.boltT - 0.2) / 0.65, 0, 1));
   FP_BOLT = fpBoltPhase(p, w);
   const aB = TPM[ws.id] && TPM[ws.id].bolt ? a * (1 - 0.8 * Math.sin(Math.PI * FP_BOLT)) : a;       // al accionar el cerrojo de verdad, el arma baja de la cara
-  const pt = p.proneT || 0, mv = Math.min(1, p.speed / 5) * (1 - a * 0.85) * (1 - pt * 0.5), ph = p.walkPhase * 0.5;
   const lk = skLegFpKey(p);
   if (lk) {       // legionario: sus brazos y su arma como en su cámara de primera persona; aquí solo el vaivén, el retroceso y el cambio de arma
     const lrel = lk === 'thompson' || lk === 'mp' || lk === 'carcano' || lk === 'mauser' || lk === 'mosin' || lk === 'breda' || (lk === 'rifle' && SK.leg.clips.Rifle_Palanca__Recargar) ? 0 : rel;       // (la Thompson, el MP, el Carcano, el Mauser, el Mosin y la Breda traen su recarga en el clip)
+    const isMp = lk === 'mp', mpJit = isMp ? Math.sin((p.lastShot || 0) * 97.3) * p.kick : 0;
     M4.copy(_fp, camWorld);
-    M4.translate(_fp, Math.sin(ph) * 0.008 * mv, Math.abs(Math.cos(ph)) * 0.008 * mv - lrel * 0.2 - p.switchT * 0.5, p.kick * 0.03 * (w.auto ? 0.5 : 1) - pt * 0.03 * (1 - a));
-    M4.rotX(_fp, p.kick * 0.025 * (w.auto ? 0.4 : 1) - lrel * 0.6 - p.switchT * 0.8); M4.rotZ(_fp, -lrel * 0.3);
+    M4.translate(_fp, Math.sin(ph) * 0.008 * mv + mpJit * 0.0028 * (1 - a * 0.55), Math.abs(Math.cos(ph)) * 0.008 * mv - lrel * 0.2 - p.switchT * 0.5 + (isMp ? p.kick * 0.0012 * (1 - a * 0.5) : 0),
+      p.kick * (isMp ? 0.018 * (1 - a * 0.35) : 0.03 * (w.auto ? 0.5 : 1)) - pt * 0.03 * (1 - a));
+    M4.rotX(_fp, p.kick * (isMp ? 0.009 * (1 - a * 0.45) : 0.025 * (w.auto ? 0.4 : 1)) - lrel * 0.6 - p.switchT * 0.8);
+    M4.rotZ(_fp, -lrel * 0.3 + mpJit * 0.014 * (1 - a * 0.55));
     if (skLegFpDraw(FPVP, _fp, p, lk, cam.x, cam.y, cam.z)) return;
   }
   const pist = w.kind === 'pistol' ? -0.12 : 0;
@@ -9123,7 +9340,7 @@ function useVehicle() {
   if (p.veh) { exitVehicle(p); return; }
   if (p.ride) { rideOff(p, null); SFX.click(); return; }       // bajar de la caja del camión
   if (tommyNear(p) && tommyCan(p)) { takeTommy(p); return; }
-  const v = nearVehicle(p); if (!v) { const a = nearAA(p); if (a) manAA(p, a); else gunPick(p); return; }
+  const v = nearVehicle(p); if (!v) { const a = nearAA(p); if (a) manAA(p, a); else if (!nadePick(p)) gunPick(p); return; }
   if (v.kind === 'truck' && v.driver && !v.driver.isPlayer) {       // lo conduce un soldado: a la caja, con la tropa
     if (rideJoin(p, v, true)) { p.reloadT = 0; p.aimT = 0; SFX.click(); showHint('Vas en la caja del camión: puedes apuntar y disparar. ' + (input.touch ? 'Toca Bajar' : input.pad || xr.on ? 'Pulsa X' : 'Pulsa E') + ' para bajar.'); }
     else showHint('El camión va lleno.');
@@ -10766,7 +10983,7 @@ function startMatch(team) {
   Object.assign(game, { team, time: 0, tickets: [300, 300], bleedAcc: [0, 0], bleedT: 1, eventT: 45, eventI: 0, floodT: 0, winner: -1, firstDeploy: true, respawnT: 0, selClass: 0, shake: 0, killer: null, camOff: 0, vehTold: {} });
   resetVehicles(); resetAA(); towerOcc.length = 0; tommyReset();
   waterY = 0; pasarela.on = true; navBuild(); tnavBuild();
-  push[0] = push[1] = null; projectiles.length = 0; planes.length = 0; shells.length = 0; parts.length = 0; tracers.length = 0; cards.length = 0; cardNow = null; gunDrops.length = 0;
+  push[0] = push[1] = null; projectiles.length = 0; planes.length = 0; shells.length = 0; parts.length = 0; tracers.length = 0; cards.length = 0; cardNow = null; gunDrops.length = 0; resetNadeDrops();
   for (const f of FLAGS) {
     const o = f.base !== undefined ? f.base : (f.start !== undefined ? f.start : -1);
     f.owner = o; f.control = o === REP ? 1 : o === NAT ? -1 : 0; f.contested = false; f.told = false; f.cnt = [0, 0];
@@ -10851,7 +11068,7 @@ function explode(x, y, z, radius, dmg, owner, team, cause) {
 }
 function projHit(p, gh) {
   const y = Math.max(p.y, gh);
-  if (p.kind === 'nade') explode(p.x, y + 0.2, p.z, 7.5, 135, p.owner, p.team, GRENADE.name);
+  if (p.kind === 'nade') explode(p.x, y + 0.2, p.z, 7.5, 135, p.owner, p.team, (GREN_TYPES[p.gtype] || GRENADE).name);
   else if (p.kind === 'shell') explode(p.x, y + 0.2, p.z, 6.5, 170, p.owner, p.team, 'Cañón de 45 mm');
   else if (p.team >= 0) explode(p.x, y + 0.3, p.z, 10.5, 185, p.owner, p.team, 'Bomba de aviación');
   else explode(p.x, gh + 0.3, p.z, 12, 190, null, -1, 'Bomba de aviación');
@@ -11248,7 +11465,7 @@ function duoGuestStart(H) {
   Object.assign(game, { team: H.gteam, time: 0, tickets: H.tk.slice(), bleedAcc: [0, 0], bleedT: 1, eventT: 1e9, eventI: 0, floodT: H.flood ? 55 : 0, winner: -1, firstDeploy: true, respawnT: 0, selClass: 0, shake: 0, killer: null, camOff: 0, vehTold: {} });
   resetVehicles(); resetAA(); towerOcc.length = 0; tommyReset();
   waterY = 0; pasarela.on = H.pas;
-  push[0] = push[1] = null; projectiles.length = 0; planes.length = 0; shells.length = 0; parts.length = 0; tracers.length = 0; cards.length = 0; cardNow = null; gunDrops.length = 0;
+  push[0] = push[1] = null; projectiles.length = 0; planes.length = 0; shells.length = 0; parts.length = 0; tracers.length = 0; cards.length = 0; cardNow = null; gunDrops.length = 0; resetNadeDrops();
   FLAGS.forEach((f, i) => { const q = H.F[i] || { owner: -1, control: 0 }; f.owner = q.owner; f.control = q.control; f.contested = !!q.cont; f.told = false; f.cnt = [q.c0 || 0, q.c1 || 0]; });
   soldiers.length = 0; resetNames();
   for (let i = 0; i < H.S.length; i++) {
@@ -11687,7 +11904,16 @@ function drawWorld(vp, ex, ey, ez, pscale, dt, hideP, cull) {
   const vis = _visSoldiers; vis.length = 0;
   for (const s of soldiers) if (s.spawned && !s.veh && !(s.wreck && !s.alive) && !(hideP && s === P) && !(s.aa && s === P && xr.on) && (!cull || cull(s))) vis.push(s);
   if (!skDrawSoldiers(vis, vp, ex, ey, ez, dt > 0)) for (const s of vis) drawSoldier(s);
-  for (const p of projectiles) { M4.identity(TMP); M4.translate(TMP, p.x, p.y, p.z); if (p.kind !== 'shell') M4.rotX(TMP, p.spin); if (p.kind === 'bomb') M4.scale(TMP, 3.2, 7, 3.2); else if (p.kind === 'shell') M4.scale(TMP, 2, 2, 2); drawMesh(world.nade, TMP); }
+  for (const p of projectiles) {
+    M4.identity(TMP); M4.translate(TMP, p.x, p.y, p.z);
+    if (p.kind === 'nade') {
+      M4.rotY(TMP, Math.atan2(p.vx || 0, p.vz || 1)); M4.rotX(TMP, p.spin);
+      const gt = p.gtype || (p.team === NAT ? 'm24' : 'lafitte');
+      if (tpDraw(gt, TMP, vp, ex, ey, ez)) { matState(1, 1, 0.05); continue; }
+    } else if (p.kind !== 'shell') M4.rotX(TMP, p.spin);
+    if (p.kind === 'bomb') M4.scale(TMP, 3.2, 7, 3.2); else if (p.kind === 'shell') M4.scale(TMP, 2, 2, 2);
+    drawMesh(world.nade, TMP);
+  }
   for (const p of planes) { M4.identity(TMP); M4.translate(TMP, p.x, p.y, p.z); M4.rotY(TMP, Math.PI); drawModel(world.plane, TMP); }
   matState(0, 1, 0);
   for (const f of FLAGS) {
@@ -11864,7 +12090,8 @@ function classSelWeapon(team, ci) {
 function renderClassCard() {
   const cl = CLASSES[game.team][game.selClass], w = WEAPONS[classSelWeapon(game.team, game.selClass)];
   const alt = cl.alt ? '<div class="altw" role="group" aria-label="Arma del ' + cl.name.toLowerCase() + '">' + cl.alt.map(id => '<button type="button" data-alt="' + id + '" aria-pressed="' + (WEAPONS[id] === w) + '">' + WEAPONS[id].name.replace(/^(Fusil ametrallador|Subfusil) /, '') + '</button>').join('') + '</div>' : '';
-  $('wCard').innerHTML = alt + '<h3>' + w.name + '</h3><dl><dt>Origen</dt><dd>' + w.origin + '</dd><dt>Calibre</dt><dd>' + w.cal + '</dd><dt>Alimentación</dt><dd>' + w.feed + '</dd></dl><p>' + w.note + '</p><p class="quiet">Llevas además la pistola Astra 400 y dos granadas Lafitte de impacto.</p>';
+  const gn = game.team === NAT ? 'dos granadas de palo M24' : 'dos granadas Lafitte M1921 de impacto';
+  $('wCard').innerHTML = alt + '<h3>' + w.name + '</h3><dl><dt>Origen</dt><dd>' + w.origin + '</dd><dt>Calibre</dt><dd>' + w.cal + '</dd><dt>Alimentación</dt><dd>' + w.feed + '</dd></dl><p>' + w.note + '</p><p class="quiet">Llevas además la pistola Astra 400 y ' + gn + ' (pulsa 4 para verla y lanzar, o G).</p>';
   document.querySelectorAll('#classes button').forEach((b, i) => b.setAttribute('aria-pressed', i === game.selClass ? 'true' : 'false'));
 }
 function uiShowDeploy() {
@@ -12036,18 +12263,24 @@ function uiTick(dt) {
     else { $('ammo').textContent = v.def.bombs ? 'Bombas ' + v.bombs : 'Sin bombas'; $('extra').textContent = 'Estado ' + st + (v.def.bombs && !input.touch ? (padX ? ' · A: bomba' : ' · G: bomba') : '');
       if (moscaPilot() && !input.touch && !xr.on) $('extra').textContent += p.moscaCabin ? ' · V: exterior' : ' · V: cabina'; }
   }
+  else if (p.nadeHeld) {
+    const gt = GREN_TYPES[grenIdFor(p)] || GREN_TYPES.lafitte;
+    $('wName').textContent = gt.name; $('ammo').textContent = p.nades + ' / 4';
+    $('extra').textContent = (input.touch ? 'Disparo: lanzar' : 'Clic izq.: lanzar · Clic der.: ver') + ' · 1/2: armas';
+  }
   else {
     $('wName').textContent = ws.def.name; $('ammo').textContent = p.reloadT > 0 ? 'Recargando' : ws.ammo + ' / ' + ws.reserve;
-    $('extra').textContent = 'Granadas ' + p.nades + (p.prone ? (ws.def.kind === 'lmg' ? ' · tumbado, bípode apoyado' : ' · tumbado') : p.crouch ? ' · agachado' : '') + (p.swim ? ' · a nado' : '');
+    $('extra').textContent = 'Granadas ' + p.nades + ' (4/G)' + (p.prone ? (ws.def.kind === 'lmg' ? ' · tumbado, bípode apoyado' : ' · tumbado') : p.crouch ? ' · agachado' : '') + (p.swim ? ' · a nado' : '');
   }
-  const nt = !nv && tommyNear(p), ntOk = nt && tommyCan(p), gn = !nv && !nt && !p.veh && !p.aa && !p.ride ? gunNear(p) : null;
+  const nt = !nv && tommyNear(p), ntOk = nt && tommyCan(p), nd = !nv && !nt && !p.veh && !p.aa && !p.ride ? nadeNear(p) : null, gn = !nv && !nt && !nd && !p.veh && !p.aa && !p.ride ? gunNear(p) : null;
   if (p.ride && p.alive) { pr.textContent = (input.touch ? 'Toca Bajar' : padX ? 'Pulsa X' : 'Pulsa E') + ' para bajar del camión'; pr.hidden = false; }
   else if (nv) { pr.textContent = (input.touch ? 'Toca Subir' : padX ? 'Pulsa X' : 'Pulsa E') + ' para ' + (nv.kind === 'truck' && nv.driver && !nv.driver.isPlayer ? (truckSeat(nv) < 0 ? 'subir: el camión va lleno' : 'subir a la caja de ' + nv.def.art + ', que conduce ' + nv.driver.name) : nv.def.verb + ' ' + nv.def.art + (nv.driver ? ': ' + nv.driver.name + ' se baja' : '')); pr.hidden = false; }
   else if (nt) { pr.textContent = ntOk ? (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger la Thompson' : 'Una Thompson escondida: solo la pueden usar los legionarios'; pr.hidden = false; }
+  else if (nd) { pr.textContent = (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger: ' + (GREN_TYPES[nd.id] || GREN_TYPES.lafitte).name; pr.hidden = false; }
   else if (!input.touch && !input.locked && !lockOff() && !(input.pad && pad.on) && !xr.on) { pr.textContent = 'Haz clic para capturar el ratón'; pr.hidden = false; }
   else if (gn) { pr.textContent = (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger: ' + WEAPONS[gn.g.id].name; pr.hidden = false; }
   else pr.hidden = true;
-  const ub = $('tbUse'); ub.hidden = !(nv || p.veh || p.aa || ntOk || p.ride || gn); ub.textContent = p.veh || p.aa || p.ride ? 'Bajar' : nv ? 'Subir' : 'Coger';
+  const ub = $('tbUse'); ub.hidden = !(nv || p.veh || p.aa || ntOk || p.ride || nd || gn); ub.textContent = p.veh || p.aa || p.ride ? 'Bajar' : nv ? 'Subir' : 'Coger';
   const fly = !!(p.alive && p.veh && p.veh.kind === 'plane'), fh = $('flyHud');
   document.body.classList.toggle('fly', fly); fh.hidden = !fly;
   const moscaButton = $('tbMoscaCam');
