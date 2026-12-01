@@ -2268,61 +2268,177 @@ canvas.addEventListener('webglcontextrestored', () => {
   glLost = false;
 });
 
-/* ============ sonido sintetizado ============ */
+/* ============ sonido sintetizado (disparos multicapa, eco del Ebro, mecánica de recarga y voces de época) ============ */
 let AC = null, master = null, noiseBuf = null, sfxActive = 0;
 const listener = { x: 0, y: 0, z: 0, yaw: 0 };
 function audioInit() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = 0.55;
-    const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = 0.62;
+    const comp = AC.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.16;
+    master.connect(comp); comp.connect(AC.destination);
     noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    VOZ.init();
   } catch (e) { AC = null; }
 }
-function sfxNoise(x, y, z, vol, dur, cut, rate, thump) {
-  if (!AC || AC.state !== 'running') return;
+function sfxSpatial(x, y, z, maxD) {
   let d = 0, pan = 0;
   if (x !== null) {
     const dx = x - listener.x, dz = z - listener.z; d = Math.hypot(dx, y - listener.y, dz);
-    if (d > 520) return;
+    if (d > (maxD || 520)) return null;
     const rx = Math.cos(listener.yaw), rz = -Math.sin(listener.yaw);
-    pan = d > 0.5 ? clamp((dx * rx + dz * rz) / d, -1, 1) * 0.8 : 0;
+    pan = d > 0.5 ? clamp((dx * rx + dz * rz) / d, -1, 1) * 0.82 : 0;
   }
-  if (sfxActive > 16 && d > 60) return;
-  const t = AC.currentTime, v = vol / (1 + d / 16);
+  return { d, pan };
+}
+function sfxPanNode(pan) {
+  if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(master); return p; }
+  return master;
+}
+function sfxNoise(x, y, z, vol, dur, cut, rate, thump) {
+  if (!AC || AC.state !== 'running') return;
+  const sp = sfxSpatial(x, y, z, 520); if (!sp) return;
+  const { d, pan } = sp;
+  if (sfxActive > 18 && d > 55) return;
+  const t = AC.currentTime, v = vol / (1 + d / 17);
   if (v < 0.004) return;
-  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = rate || 1;
-  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(260, cut / (1 + d / 90));
-  const g = AC.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur * (1 + d / 400));
-  src.connect(f); f.connect(g);
-  let out = g;
-  if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
-  out.connect(master);
+  const out = sfxPanNode(pan);
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = (rate || 1) * (0.94 + Math.random() * 0.12);
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(260, cut / (1 + d / 85));
+  const g = AC.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur * (1 + d / 380));
+  src.connect(f); f.connect(g); g.connect(out);
   sfxActive++; src.onended = () => { sfxActive--; };
   src.start(t, Math.random() * 1.2, dur * 1.6 + 0.1);
-  if (thump && d < 150) {
+  if (thump && d < 160) {
     const o = AC.createOscillator(), og = AC.createGain();
-    o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * 0.3, t + dur * 0.7);
-    og.gain.setValueAtTime(v * 0.9, t); og.gain.exponentialRampToValueAtTime(0.0008, t + dur * 0.8);
-    o.connect(og); og.connect(out === g ? master : out); o.start(t); o.stop(t + dur);
+    o.frequency.setValueAtTime(thump * (0.95 + Math.random() * 0.1), t); o.frequency.exponentialRampToValueAtTime(Math.max(24, thump * 0.26), t + dur * 0.65);
+    og.gain.setValueAtTime(v * 0.95, t); og.gain.exponentialRampToValueAtTime(0.0008, t + dur * 0.78);
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + dur);
+  }
+}
+/* disparo realista multicapa: chasquido supersónico + cuerpo de pólvora + eco en las sierras del Ebro */
+function sfxShotLayered(kind, x, y, z, wid) {
+  if (!AC || AC.state !== 'running' || !noiseBuf) return;
+  const sp = sfxSpatial(x, y, z, 520); if (!sp) return;
+  const { d, pan } = sp;
+  if (sfxActive > 20 && d > 50) return;
+  const isTigre = wid === 'tigre';
+  const cfg = isTigre ? { v: 0.96, dur: 0.27, cut: 5800, crack: 3100, thump: 175, rate: 1.12, tail: 0.34 }
+    : kind === 'rifle' ? { v: 1.05, dur: 0.36, cut: 5400, crack: 2800, thump: 145, rate: 0.98, tail: 0.44 }
+    : kind === 'lmg'   ? { v: 0.84, dur: 0.22, cut: 4400, crack: 2400, thump: 128, rate: 0.92, tail: 0.28 }
+    : kind === 'smg'   ? { v: 0.64, dur: 0.14, cut: 3800, crack: 2600, thump: 185, rate: 1.26, tail: 0.18 }
+    :                    { v: 0.58, dur: 0.16, cut: 4400, crack: 3200, thump: 215, rate: 1.42, tail: 0.16 };
+  const t = AC.currentTime, v = cfg.v / (1 + d / 18);
+  if (v < 0.004) return;
+  const out = sfxPanNode(pan);
+  const jit = 0.94 + Math.random() * 0.12;
+  /* 1. cuerpo de explosión en boca */
+  const s1 = AC.createBufferSource(); s1.buffer = noiseBuf; s1.playbackRate.value = cfg.rate * jit;
+  const f1 = AC.createBiquadFilter(); f1.type = 'lowpass';
+  f1.frequency.setValueAtTime(Math.max(320, cfg.cut / (1 + d / 75)), t);
+  f1.frequency.exponentialRampToValueAtTime(Math.max(180, 750 / (1 + d / 90)), t + cfg.dur);
+  const g1 = AC.createGain(); g1.gain.setValueAtTime(v, t); g1.gain.exponentialRampToValueAtTime(0.0008, t + cfg.dur * (1 + d / 360));
+  s1.connect(f1); f1.connect(g1); g1.connect(out);
+  sfxActive++; s1.onended = () => { sfxActive--; };
+  s1.start(t, Math.random() * 1.1, cfg.dur * 1.5 + 0.08);
+  /* 2. chasquido seco agudo (transitorio metálico + onda de choque) */
+  if (d < 130 && sfxActive < 22) {
+    const s2 = AC.createBufferSource(); s2.buffer = noiseBuf; s2.playbackRate.value = 1.65 * jit;
+    const f2 = AC.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = cfg.crack / (1 + d / 120); f2.Q.value = 1.6;
+    const g2 = AC.createGain(); g2.gain.setValueAtTime(v * 0.85, t); g2.gain.exponentialRampToValueAtTime(0.0008, t + 0.048);
+    s2.connect(f2); f2.connect(g2); g2.connect(out);
+    sfxActive++; s2.onended = () => { sfxActive--; };
+    s2.start(t, Math.random() * 1.4, 0.07);
+  }
+  /* 3. golpe grave en el pecho */
+  if (d < 160) {
+    const o = AC.createOscillator(), og = AC.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(cfg.thump * jit, t); o.frequency.exponentialRampToValueAtTime(34, t + Math.min(0.14, cfg.dur * 0.55));
+    og.gain.setValueAtTime(v * 0.95, t); og.gain.exponentialRampToValueAtTime(0.0008, t + Math.min(0.18, cfg.dur * 0.72));
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.20);
+  }
+  /* 4. eco lejano rebotando en el valle del Ebro (solo disparos cercanos/medios) */
+  if (d < 65 && sfxActive < 18) {
+    const dtE = 0.095 + Math.random() * 0.04;
+    const se = AC.createBufferSource(); se.buffer = noiseBuf; se.playbackRate.value = 0.72 * jit;
+    const fe = AC.createBiquadFilter(); fe.type = 'bandpass'; fe.frequency.value = 680; fe.Q.value = 0.9;
+    const ge = AC.createGain();
+    ge.gain.setValueAtTime(0.0001, t + dtE);
+    ge.gain.exponentialRampToValueAtTime(v * 0.24, t + dtE + 0.03);
+    ge.gain.exponentialRampToValueAtTime(0.0006, t + dtE + cfg.tail);
+    se.connect(fe); fe.connect(ge); ge.connect(master);
+    sfxActive++; se.onended = () => { sfxActive--; };
+    se.start(t + dtE, Math.random() * 1.0, cfg.tail + 0.06);
   }
 }
 const SFX = {
-  shot(kind, x, y, z) {
-    if (kind === 'rifle') sfxNoise(x, y, z, 0.9, 0.34, 5200, 1, 150);
-    else if (kind === 'lmg') sfxNoise(x, y, z, 0.75, 0.2, 4200, 0.95, 130);
-    else if (kind === 'smg') sfxNoise(x, y, z, 0.55, 0.13, 3600, 1.25, 180);
-    else sfxNoise(x, y, z, 0.5, 0.15, 4200, 1.4, 200);
+  shot(kind, x, y, z, wid) { sfxShotLayered(kind, x, y, z, wid); },
+  boom(x, y, z) {
+    sfxNoise(x, y, z, 2.0, 1.45, 950, 0.45, 68);
+    if (!AC || AC.state !== 'running') return;
+    const sp = sfxSpatial(x, y, z, 420); if (!sp || sp.d > 260) return;
+    const t = AC.currentTime, v = 1.2 / (1 + sp.d / 26), out = sfxPanNode(sp.pan);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(86, t); o.frequency.exponentialRampToValueAtTime(22, t + 0.75);
+    g.gain.setValueAtTime(v * 0.7, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.95);
+    /* gravilla y metralla cayendo tras la explosión */
+    if (sp.d < 70 && sfxActive < 20) {
+      const o2 = rsOut(x, y, z, 0.26);
+      if (o2) RS.rattle(o2, 1650, 5, 0.09, 0.22);
+    }
   },
-  boom(x, y, z) { sfxNoise(x, y, z, 1.9, 1.3, 1100, 0.5, 70); },
-  cannon(x, y, z) { sfxNoise(x, y, z, 1.7, 0.55, 2200, 0.7, 95); },
-  click() { sfxNoise(null, 0, 0, 0.16, 0.04, 6000, 2.2); },
-  bolt() { sfxNoise(null, 0, 0, 0.14, 0.06, 3200, 1.7); setTimeout(() => sfxNoise(null, 0, 0, 0.14, 0.05, 2600, 1.5), 260); },
-  hit() { sfxNoise(null, 0, 0, 0.25, 0.07, 900, 0.8, 320); },
-  hurt() { sfxNoise(null, 0, 0, 0.35, 0.12, 500, 0.6, 90); },
-  whizz() { sfxNoise(null, 0, 0, 0.2, 0.09, 7000, 3); },
+  cannon(x, y, z) { sfxNoise(x, y, z, 1.85, 0.65, 2200, 0.68, 92); },
+  click() {
+    if (!AC || AC.state !== 'running') return;
+    const o = rsOut(null, 0, 0, 0.16); if (o) RS.click(o, 3400);
+  },
+  dryfire() {
+    if (!AC || AC.state !== 'running') return;
+    const o = rsOut(null, 0, 0, 0.24); if (o) { RS.click(o, 4200); RS.clank(o, 2100, 0.012); }
+  },
+  bolt() {
+    if (!AC || AC.state !== 'running') return;
+    const o = rsOut(null, 0, 0, 0.22);
+    if (o) { RS.click(o, 2700); RS.slide(o, 1950, 1150, 0.12, 0.05); RS.clank(o, 1550, 0.17); RS.slide(o, 1200, 2050, 0.12, 0.24); RS.clank(o, 1750, 0.36); }
+  },
+  shell(delay) {
+    if (!AC || AC.state !== 'running') return;
+    const o = rsOut(null, 0, 0, 0.09); if (o) RS.shell(o, 4400 + Math.random() * 900, delay || 0.38);
+  },
+  step(water, sprint) {
+    if (!AC || AC.state !== 'running') return;
+    const o = rsOut(null, 0, 0, sprint ? 0.11 : 0.075); if (!o) return;
+    if (water) { rsNoise(o, 950, 420, 0.9, 0.14, 'bandpass', 0, 1.1); rsNoise(o, 2200, 1100, 1.4, 0.09, 'bandpass', 0.02, 0.7); }
+    else { rsNoise(o, 520, 190, 0.8, 0.065, 'lowpass', 0, 1.1); rsNoise(o, 1800 + Math.random() * 600, 900, 1.8, 0.04, 'bandpass', 0.01, 0.55); }
+  },
+  hit() { sfxNoise(null, 0, 0, 0.24, 0.06, 1100, 0.85, 340); },
+  hurt() { sfxNoise(null, 0, 0, 0.38, 0.14, 480, 0.58, 86); },
+  whizz() {
+    if (!AC || AC.state !== 'running') return;
+    const o = rsOut(null, 0, 0, 0.20);
+    if (o) { rsNoise(o, 5400, 1400, 3.2, 0.11, 'bandpass', 0, 1.2); rsTone(o, 2600, 0.08, 0, 0.22, 0.35); }
+  },
+  whistle() {
+    /* silbato metálico de oficial de asalto (1938) con trino de bolita */
+    if (!AC || AC.state !== 'running') return;
+    const t = AC.currentTime, dur = 0.62;
+    const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lfo = AC.createOscillator(), lfoG = AC.createGain(), g = AC.createGain();
+    o1.type = 'sine'; o2.type = 'triangle';
+    o1.frequency.setValueAtTime(2720, t); o1.frequency.linearRampToValueAtTime(2840, t + 0.12); o1.frequency.linearRampToValueAtTime(2680, t + dur);
+    o2.frequency.setValueAtTime(3090, t); o2.frequency.linearRampToValueAtTime(3180, t + 0.12); o2.frequency.linearRampToValueAtTime(3010, t + dur);
+    lfo.frequency.value = 34; lfoG.gain.value = 75;
+    lfo.connect(lfoG); lfoG.connect(o1.frequency); lfoG.connect(o2.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.075, t + 0.04);
+    g.gain.setValueAtTime(0.075, t + dur - 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o1.connect(g); o2.connect(g); g.connect(master);
+    o1.start(t); o2.start(t); lfo.start(t);
+    o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03); lfo.stop(t + dur + 0.03);
+  },
   engine(on, speed) {
     if (!AC || AC.state !== 'running') return;
     if (on && !SFX.eng) {
@@ -2334,48 +2450,184 @@ const SFX = {
     if (on) { SFX.eng.o.frequency.setTargetAtTime(36 + Math.abs(speed) * 5.5, t, 0.12); SFX.eng.g.gain.setTargetAtTime(0.1, t, 0.12); }
     else SFX.eng.g.gain.setTargetAtTime(0, t, 0.08);
   },
-  cap() { if (!AC || AC.state !== 'running') return; const t = AC.currentTime; [392, 523].forEach((fq, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = fq; g.gain.setValueAtTime(0.0001, t + i * 0.16); g.gain.exponentialRampToValueAtTime(0.12, t + i * 0.16 + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t + i * 0.16 + 0.5); o.connect(g); g.connect(master); o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.55); }); }
+  cap() {
+    if (!AC || AC.state !== 'running') return;
+    SFX.whistle();
+    const t = AC.currentTime;
+    [392, 523.25].forEach((fq, i) => {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = 'triangle'; o.frequency.value = fq;
+      g.gain.setValueAtTime(0.0001, t + 0.15 + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.11, t + 0.18 + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.65 + i * 0.16);
+      o.connect(g); g.connect(master); o.start(t + 0.15 + i * 0.16); o.stop(t + 0.70 + i * 0.16);
+    });
+  }
 };
 
-/* ---------- sonidos de recarga: cada arma con los suyos, al compás de su animación (sintetizados: chasquidos, roces de metal,
-   golpes y ruido de tela del correaje). Cada guion va en segundos sobre la duración de su animación (D) y suena en el momento en
-   que la recarga pasa por ahí, así se corta solo si se cambia de arma. Los soldados de cerca también se oyen, más bajo y de lado */
+/* ---------- voces de época (Batalla del Ebro, 1938) diferenciadas por bando ---------- */
+const VOZ = {
+  ok: typeof window !== 'undefined' && 'speechSynthesis' in window,
+  on: true,
+  voice: null,
+  lastAt: -10,
+  lastBotAt: -10,
+  lines: {
+    /* Bando republicano (Ejército Popular de la República — Ejército del Ebro) */
+    0: {
+      charge: ['¡Adelante, camaradas!', '¡Fuego a discreción!', '¡No pasarán!', '¡A por esa cota!', '¡Cubrid el flanco!', '¡Aguantad la posición!', '¡Venga, muchachos, arriba!'],
+      reload: ['¡Recargando, cubridme!', '¡Un segundo, recargo!', '¡Cambio de cargador!', '¡Meto munición, cubrid!'],
+      nade:   ['¡Granada va!', '¡Cuidado, granada!', '¡Al suelo, granada!', '¡Toma Lafitte!'],
+      hurt:   ['¡Me han dado!', '¡Fuego enemigo, a cubierto!', '¡Agachaos, nos tiran!', '¡Sanitario!'],
+      cap:    ['¡Posición tomada, resistid!', '¡La cota es nuestra, camaradas!', '¡Bien hecho, asegurad el sector!'],
+      kill:   ['¡Uno menos!', '¡Buen tiro, camarada!', '¡Seguid apretando!']
+    },
+    /* Bando sublevado (Ejército sublevado — Cuerpo de Ejército Marroquí / Legión) */
+    1: {
+      charge: ['¡A la carga, muchachos!', '¡Fuego cerrado!', '¡Adelante, firmes!', '¡A por ellos, no cedáis!', '¡Sujetad la línea!', '¡Cubrid ese flanco!', '¡Firmeza, adelante!'],
+      reload: ['¡Recargando, cubridme!', '¡Metiendo peine!', '¡Un momento, recargo!', '¡Cambiando cargador!'],
+      nade:   ['¡Granada fuera!', '¡Cuidado, bomba de mano!', '¡A cubierto, granada!', '¡Allá va granada!'],
+      hurt:   ['¡Me han herido!', '¡A cubierto, fuego de frente!', '¡Fuego desde el cerro!', '¡Camillero!'],
+      cap:    ['¡Posición recuperada!', '¡Sector asegurado, firmes!', '¡Aguantad aquí, que contraatacan!'],
+      kill:   ['¡Blanco abatido!', '¡Buen disparo!', '¡Seguid avanzando!']
+    }
+  },
+  init() {
+    if (!this.ok) return;
+    const pickVoice = () => {
+      const vs = window.speechSynthesis.getVoices() || [];
+      if (!vs.length) return;
+      const esES = vs.filter(v => /^es[-_]ES/i.test(v.lang));
+      const esAny = vs.filter(v => /^es/i.test(v.lang));
+      const pool = esES.length ? esES : esAny;
+      const maleRe = /pablo|alvaro|álvaro|jorge|raul|raúl|enrique|diego|carlos|mateo|antonio|miguel|david|google español/i;
+      this.voice = pool.find(v => maleRe.test(v.name)) || pool[0] || null;
+    };
+    pickVoice();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) window.speechSynthesis.onvoiceschanged = pickVoice;
+  },
+  stop() {
+    if (this.ok) try { window.speechSynthesis.cancel(); } catch (e) {}
+  },
+  say(team, cat, x, y, z, urgent, seed) {
+    if (!this.ok || !this.on || !AC || AC.state !== 'running') return;
+    if (typeof game !== 'undefined' && game.state !== 'play') return;
+    const now = performance.now() * 0.001;
+    const minGap = urgent ? 2.0 : 4.2;
+    if (now - this.lastAt < minGap) return;
+    let vol = 0.88;
+    if (x !== null && x !== undefined) {
+      const d = Math.hypot(x - listener.x, (y || 0) - listener.y, z - listener.z);
+      if (d > 42) return;
+      if (!urgent && now - this.lastBotAt < 5.0) return;
+      vol = clamp(0.85 / (1 + d / 14), 0.16, 0.85);
+    }
+    const bank = this.lines[team === 1 ? 1 : 0];
+    const arr = bank && bank[cat]; if (!arr || !arr.length) return;
+    const text = arr[(Math.random() * arr.length) | 0];
+    try {
+      if (window.speechSynthesis.speaking && !urgent) return;
+      if (urgent && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = (this.voice && this.voice.lang) || 'es-ES';
+      if (this.voice) u.voice = this.voice;
+      const h = ((seed || ((Math.random() * 997) | 0)) % 17) / 16;
+      u.pitch = 0.78 + h * 0.24;
+      u.rate = (urgent ? 1.12 : 1.04) + h * 0.12;
+      u.volume = vol;
+      this.lastAt = now;
+      if (x !== null && x !== undefined) this.lastBotAt = now;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) VOZ.stop(); });
+
+/* ---------- sonidos de recarga y mecánica: cada arma con los suyos, al compás de su animación (chasquidos de acero,
+   resortes de portilla, palanca, cerrojo, vainas de latón y roce del correaje). Los soldados de cerca también se oyen */
 function rsOut(x, y, z, vol) {
   if (!AC || AC.state !== 'running' || !noiseBuf) return null;
   let d = 0, pan = 0;
   if (x !== null) {
     const dx = x - listener.x, dz = z - listener.z; d = Math.hypot(dx, y - listener.y, dz);
-    if (d > 40) return null;
+    if (d > 42) return null;
     const rx = Math.cos(listener.yaw), rz = -Math.sin(listener.yaw); pan = d > 0.5 ? clamp((dx * rx + dz * rz) / d, -1, 1) * 0.8 : 0;
   }
-  if (sfxActive > 24 && d > 5) return null;
-  const v = vol / (1 + d / 3.5); if (v < 0.003) return null;
+  if (sfxActive > 26 && d > 5) return null;
+  const v = vol / (1 + d / 3.8); if (v < 0.003) return null;
   let dst = master;
   if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(master); dst = p; }
-  return { dst, v, t: AC.currentTime, lp: d > 2 ? Math.max(900, 9000 / (1 + d / 6)) : 0 };
+  return { dst, v, t: AC.currentTime, lp: d > 2 ? Math.max(900, 9500 / (1 + d / 6)) : 0 };
 }
 function rsNoise(o, f0, f1, q, dur, type, at, vm) {
-  const t = o.t + (at || 0), v = o.v * (vm || 1), src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 1 + Math.random() * 0.1;
+  const t = o.t + (at || 0), v = o.v * (vm || 1), src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 0.96 + Math.random() * 0.12;
   const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.Q.value = q;
   const fa = o.lp ? Math.min(f0, o.lp) : f0, fb = o.lp ? Math.min(f1, o.lp) : f1;
-  fl.frequency.setValueAtTime(fa, t); fl.frequency.exponentialRampToValueAtTime(Math.max(40, fb), t + dur);
-  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.01, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  fl.frequency.setValueAtTime(Math.max(40, fa), t); fl.frequency.exponentialRampToValueAtTime(Math.max(40, fb), t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.008, dur * 0.22)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(fl); fl.connect(g); g.connect(o.dst); sfxActive++; src.onended = () => { sfxActive--; };
   src.start(t, Math.random() * 1.5, dur + 0.05);
 }
-function rsTone(o, f, dur, at, vm, drop) {
+function rsTone(o, f, dur, at, vm, drop, type) {
   const t = o.t + (at || 0), os = AC.createOscillator(), g = AC.createGain();
-  os.frequency.setValueAtTime(f, t); if (drop) os.frequency.exponentialRampToValueAtTime(f * drop, t + dur);
+  if (type) os.type = type;
+  os.frequency.setValueAtTime(f, t); if (drop) os.frequency.exponentialRampToValueAtTime(Math.max(28, f * drop), t + dur);
   g.gain.setValueAtTime(o.v * (vm || 1), t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   os.connect(g); g.connect(o.dst); os.start(t); os.stop(t + dur + 0.02);
 }
 const RS = {
-  click: (o, f, at) => rsNoise(o, f * 1.15, f * 0.85, 3.5, 0.035, 'bandpass', at, 1.4),                    // chasquido corto (palanca, retén, gatillo)
-  clank: (o, f, at) => { rsNoise(o, f * 1.7, f, 2.2, 0.055, 'bandpass', at, 1.3); for (const [m, a] of [[1, 0.5], [2.41, 0.28], [3.87, 0.16]]) rsTone(o, f * m, 0.13 / Math.sqrt(m), at, a); },   // golpe de metal que suena
-  slide: (o, f0, f1, d, at) => rsNoise(o, f0, f1, 5, d, 'bandpass', at, 0.8),                               // metal que se desliza (cerrojo, cargador)
-  thud: (o, f, at) => { rsTone(o, f, 0.1, at, 1.1, 0.5); rsNoise(o, 700, 250, 0.8, 0.07, 'lowpass', at, 0.9); },    // golpe sordo (encajar el cargador)
-  rustle: (o, d, at) => rsNoise(o, 1100, 600, 0.6, d || 0.25, 'lowpass', at, 0.45),                          // la mano en el correaje
-  rattle: (o, f, n, gap, at) => { for (let k = 0; k < n; k++) rsNoise(o, f * (1.1 + Math.random() * 0.2), f * 0.8, 4, 0.03, 'bandpass', (at || 0) + k * gap * (0.85 + Math.random() * 0.3), 1.1); }   // cartuchos que entran uno tras otro
+  /* chasquido nítido de acero (retén, pestillo, gatillo, portilla) */
+  click: (o, f, at) => {
+    rsNoise(o, f * 1.25, f * 0.85, 4.2, 0.028, 'bandpass', at, 1.5);
+    rsTone(o, f * 0.92, 0.026, at, 0.34, 0.68, 'triangle');
+  },
+  /* golpe metálico resonante con parciales inarmónicos de acero */
+  clank: (o, f, at) => {
+    rsNoise(o, f * 1.8, f * 0.9, 2.5, 0.052, 'bandpass', at, 1.35);
+    for (const [m, a] of [[1, 0.55], [2.38, 0.30], [3.91, 0.18], [5.42, 0.09]]) rsTone(o, f * m, 0.14 / Math.sqrt(m), at, a);
+    rsTone(o, Math.max(110, f * 0.16), 0.045, at, 0.55, 0.5, 'sine');
+  },
+  /* deslizamiento mecanizado acero contra acero (cerrojo, palanca, cargador) */
+  slide: (o, f0, f1, d, at) => {
+    rsNoise(o, f0, f1, 5.5, d, 'bandpass', at, 0.85);
+    rsNoise(o, f0 * 0.45, f1 * 0.45, 2.4, d, 'bandpass', at, 0.48);
+  },
+  /* golpe sordo de encaje (cargador, culata, tambor) */
+  thud: (o, f, at) => {
+    rsTone(o, f, 0.11, at, 1.25, 0.42, 'sine');
+    rsNoise(o, 760, 220, 0.9, 0.075, 'lowpass', at, 1.0);
+    rsNoise(o, 2200, 1200, 2.0, 0.028, 'bandpass', at, 0.45);
+  },
+  /* roce de tela y cuero del correaje / cartucheras */
+  rustle: (o, d, at) => {
+    rsNoise(o, 1250, 560, 0.65, d || 0.24, 'lowpass', at, 0.46);
+    rsNoise(o, 2600, 1400, 1.2, (d || 0.24) * 0.7, 'bandpass', (at || 0) + 0.02, 0.18);
+  },
+  /* entrada rápida de cartuchos de latón en peine */
+  rattle: (o, f, n, gap, at) => {
+    for (let k = 0; k < n; k++) {
+      const a = (at || 0) + k * gap * (0.86 + Math.random() * 0.26);
+      rsNoise(o, f * (1.1 + Math.random() * 0.18), f * 0.78, 4.5, 0.032, 'bandpass', a, 1.1);
+      rsTone(o, f * (0.95 + Math.random() * 0.14), 0.038, a, 0.24, 0.88);
+    }
+  },
+  /* portilla de carga con muelle de la Carabina Tigre: empuje de latón + muelle + cierre */
+  spring: (o, f, at) => {
+    const a = at || 0;
+    rsNoise(o, f * 1.1, f * 0.75, 4.8, 0.075, 'bandpass', a, 1.0);
+    rsTone(o, f * 0.72, 0.055, a + 0.03, 0.32, 1.28, 'triangle');
+    rsNoise(o, f * 1.45, f * 1.05, 5.2, 0.026, 'bandpass', a + 0.075, 1.45);
+    rsTone(o, f * 1.18, 0.06, a + 0.075, 0.36, 0.85);
+  },
+  /* vaina de latón cayendo sobre piedra/tierra */
+  shell: (o, f, at) => {
+    const a = at || 0;
+    for (let k = 0; k < 2; k++) {
+      const tk = a + k * (0.095 + Math.random() * 0.045), sc = k === 0 ? 1 : 0.55;
+      rsTone(o, f * (0.96 + Math.random() * 0.08), 0.065, tk, 0.42 * sc);
+      rsTone(o, f * 1.72, 0.045, tk, 0.25 * sc);
+    }
+  }
 };
 const RS_BOLT = (p, k) => [[0.15 * k, 'click', 2300 * p], [0.25 * k, 'slide', 1700 * p, 1000 * p, 0.15], [0.40 * k, 'clank', 1300 * p]];
 const RS_SHUT = (p, t) => [[t, 'slide', 1000 * p, 1800 * p, 0.15], [t + 0.16, 'clank', 1600 * p], [t + 0.28, 'click', 2200 * p]];
@@ -2385,41 +2637,39 @@ const RS_SMG = (p) => [[0.45, 'click', 2500 * p], [0.50, 'slide', 1750 * p, 1050
 const RS_PAN = (p) => [[0.45, 'click', 2000 * p], [0.55, 'slide', 500 * p, 350 * p, 0.35], [1.4, 'rustle', 0.4], [2.3, 'slide', 400 * p, 550 * p, 0.3], [2.65, 'thud', 200 * p], [2.66, 'clank', 700 * p],
   [3.3, 'slide', 1400 * p, 800 * p, 0.15], [3.48, 'clank', 1100 * p], [3.75, 'clank', 1500 * p]];
 const RELOAD_SND = {
-  /* fusiles de cerrojo con peine de láminas: abrir, peine en las guías, empujar los cinco cartuchos, sacar la lámina y cerrar */
   mosin: { D: 2.9, ev: [...RS_BOLT(1, 1), ...RS_STRIP(1), ...RS_SHUT(1, 2.2)] },
   mauser93: { D: 2.7, ev: [...RS_BOLT(1.08, 1), ...RS_STRIP(1.08).map(e => [e[0] * 0.95, ...e.slice(1)]), ...RS_SHUT(1.08, 2.05)] },
   mauser16: { D: 2.6, ev: [...RS_BOLT(1.12, 1), ...RS_STRIP(1.12).map(e => [e[0] * 0.92, ...e.slice(1)]), ...RS_SHUT(1.12, 1.98)] },
-  /* Carcano: sube la manija, cerrojo atrás, peine entero por arriba (encaja con un golpe), cerrojo adelante y manija abajo */
   carcano: { D: 2.5, ev: [[0.20, 'click', 2600], [0.34, 'slide', 1900, 1100, 0.14], [0.49, 'clank', 1500], [0.9, 'rustle', 0.3], [1.32, 'slide', 2600, 1600, 0.12], [1.50, 'clank', 950], [1.50, 'thud', 260],
     [1.77, 'slide', 1100, 2000, 0.15], [1.94, 'clank', 1700], [2.07, 'click', 2300]] },
-  /* carabina de palanca: tres cartuchos por la portilla, cada uno con su roce y su chasquido */
-  tigre: { D: 3.3, ev: [[0.45, 'rustle', 0.3], [0.95, 'slide', 2800, 2100, 0.12], [1.08, 'click', 3400], [1.08, 'clank', 2500], [1.3, 'rustle', 0.25], [1.80, 'slide', 2800, 2100, 0.12], [1.93, 'click', 3400], [1.93, 'clank', 2500],
-    [2.15, 'rustle', 0.25], [2.65, 'slide', 2800, 2100, 0.12], [2.78, 'click', 3400], [2.78, 'clank', 2500]] },
-  /* subfusiles de cargador lateral: retén, cargador fuera, otro del correaje, golpe seco y cerrojo (2,80 s) */
+  /* Carabina «El Tigre»: tres cartuchos .44-40 empujados por la portilla lateral con muelle + golpe final de palanca */
+  tigre: { D: 3.3, ev: [
+    [0.38, 'rustle', 0.28], [0.88, 'spring', 2650], [0.98, 'clank', 2350],
+    [1.24, 'rustle', 0.24], [1.72, 'spring', 2720], [1.82, 'clank', 2400],
+    [2.08, 'rustle', 0.24], [2.54, 'spring', 2780], [2.64, 'clank', 2450],
+    [2.88, 'slide', 2200, 1450, 0.11], [3.00, 'clank', 1950], [3.08, 'slide', 1500, 2450, 0.11], [3.20, 'clank', 2150], [3.24, 'click', 3100]
+  ] },
   mp28: { D: 2.8, ev: RS_SMG(1) },
-  naranjero: { D: 2.8, ev: RS_SMG(1.03) },       // el mismo modelo y la misma recarga sincronizada que el MP 28
-  /* Thompson: tambor fuera, otro dentro con un golpe y cerrojo */
+  naranjero: { D: 2.8, ev: RS_SMG(1.03) },
   thompson: { D: 3.6, ev: [[0.40, 'click', 2200], [0.50, 'slide', 900, 600, 0.25], [1.10, 'rustle', 0.3], [1.70, 'slide', 600, 900, 0.22], [1.95, 'clank', 800], [1.96, 'thud', 220],
     [2.55, 'slide', 1500, 900, 0.12], [2.70, 'clank', 1200], [3.05, 'clank', 1700]] },
-  /* ametralladoras de plato encima del cajón */
   dp27: { D: 4.4, ev: RS_PAN(1) },
   lewis: { D: 4.0, ev: RS_PAN(0.9).map(e => [e[0] * 0.91, ...e.slice(1)]) },
-  /* Breda 30: retén, el cargador se abre hacia delante, entra el peine de veinte, fuera la lámina, se cierra y se monta */
   breda30: { D: 4.2, ev: [[0.40, 'click', 2000], [0.45, 'slide', 600, 900, 0.3], [0.75, 'clank', 700], [1.0, 'rustle', 0.35], [1.78, 'slide', 2200, 1400, 0.35], [1.80, 'rattle', 2600, 6, 0.055], [2.12, 'clank', 1000],
     [2.20, 'slide', 1500, 2500, 0.15], [2.45, 'slide', 900, 600, 0.3], [2.80, 'clank', 650], [2.81, 'click', 1800], [3.0, 'slide', 1600, 1000, 0.15], [3.16, 'clank', 1200], [3.27, 'clank', 1500]] },
-  /* pistola: retén, cargador fuera, otro dentro y la corredera adelante */
-  astra: { D: 1.7, ev: [[0.15, 'click', 2600], [0.22, 'slide', 1500, 900, 0.12], [0.45, 'rustle', 0.2], [0.95, 'slide', 900, 1500, 0.1], [1.08, 'clank', 1500], [1.40, 'slide', 1800, 1200, 0.06], [1.47, 'clank', 2000]] }
+  astra: { D: 1.7, ev: [[0.15, 'click', 2600], [0.22, 'slide', 1500, 900, 0.12], [0.45, 'rustle', 0.2], [0.95, 'slide', 900, 1500, 0.1], [1.08, 'clank', 1500], [1.09, 'thud', 280], [1.40, 'slide', 1800, 1200, 0.06], [1.47, 'clank', 2000]] }
 };
-/* el cerrojo del Carcano, Mauser M1893 y Mosin-Nagant M1891/30 después de cada disparo, al compás de sus animaciones */
+/* cerrojo y palanca tras cada disparo, al compás de su animación */
 const BOLT_SND = {
-  carcano: { D: 0.92, ev: [[0.22, 'click', 2600], [0.31, 'slide', 1900, 1100, 0.12], [0.43, 'clank', 1500], [0.48, 'slide', 1100, 2000, 0.1], [0.57, 'clank', 1700], [0.66, 'click', 2300]] },
-  mauser93: { D: 0.92, ev: [[0.15, 'click', 2600], [0.26, 'slide', 1950, 1150, 0.14], [0.40, 'clank', 1650], [0.48, 'slide', 1150, 2050, 0.14], [0.62, 'clank', 1750], [0.72, 'click', 2350]] },
-  mosin: { D: 0.96, ev: [[0.16, 'click', 2450], [0.28, 'slide', 1800, 1050, 0.15], [0.42, 'clank', 1550], [0.51, 'slide', 1050, 1950, 0.15], [0.66, 'clank', 1700], [0.76, 'click', 2250]] }
+  carcano: { D: 0.92, ev: [[0.22, 'click', 2600], [0.31, 'slide', 1900, 1100, 0.12], [0.43, 'clank', 1500], [0.48, 'slide', 1100, 2000, 0.1], [0.57, 'clank', 1700], [0.66, 'click', 2300], [0.74, 'shell', 4300]] },
+  mauser93: { D: 0.92, ev: [[0.15, 'click', 2600], [0.26, 'slide', 1950, 1150, 0.14], [0.40, 'clank', 1650], [0.48, 'slide', 1150, 2050, 0.14], [0.62, 'clank', 1750], [0.72, 'click', 2350], [0.78, 'shell', 4200]] },
+  mosin: { D: 0.96, ev: [[0.16, 'click', 2450], [0.28, 'slide', 1800, 1050, 0.15], [0.42, 'clank', 1550], [0.51, 'slide', 1050, 1950, 0.15], [0.66, 'clank', 1700], [0.76, 'click', 2250], [0.82, 'shell', 4100]] },
+  /* palanca metálica de «El Tigre»: baja la palanca, expulsa vaina .44-40, sube y cierra los cerrojos verticales */
+  tigre: { D: 0.76, ev: [[0.06, 'click', 2950], [0.12, 'slide', 2350, 1450, 0.12], [0.24, 'clank', 2100], [0.31, 'slide', 1500, 2550, 0.13], [0.44, 'clank', 1980], [0.52, 'click', 3150], [0.60, 'shell', 4800]] }
 };
-/* recarga del Mauser M1893 (2,70 s) y del Mosin-Nagant M1891/30 (2,90 s): sube manija 90°, atrás con expulsión de vaina, peine de 5 en las guías, pulgar baja los cinco cartuchos, lámina fuera y cierre 90° */
 RELOAD_SND.mauser93 = { D: 2.70, ev: [[0.17, 'click', 2600], [0.33, 'slide', 1950, 1150, 0.16], [0.48, 'clank', 1600], [0.78, 'rustle', 0.30], [1.22, 'click', 3200], [1.48, 'rattle', 2850, 5, 0.06], [1.74, 'thud', 250], [2.02, 'slide', 1150, 2100, 0.18], [2.14, 'click', 3600], [2.16, 'clank', 1850], [2.34, 'click', 2350]] };
 RELOAD_SND.mosin = { D: 2.90, ev: [[0.18, 'click', 2450], [0.36, 'slide', 1800, 1050, 0.17], [0.52, 'clank', 1520], [0.84, 'rustle', 0.32], [1.30, 'click', 3050], [1.56, 'rattle', 2700, 5, 0.065], [1.84, 'thud', 240], [2.08, 'click', 3500], [2.22, 'slide', 1050, 1980, 0.18], [2.38, 'clank', 1780], [2.56, 'click', 2250]] };
-const RS_VOL = { click: 0.2, clank: 0.2, slide: 0.17, thud: 0.28, rustle: 0.12, rattle: 0.16 };
+const RS_VOL = { click: 0.22, clank: 0.22, slide: 0.18, thud: 0.30, rustle: 0.13, rattle: 0.18, spring: 0.24, shell: 0.10 };
 function rsPlay(snd, r0, r1, s, gain) {
   if (!snd || r1 <= r0 || !AC || AC.state !== 'running') return;
   for (const e of snd.ev) {
@@ -2428,10 +2678,9 @@ function rsPlay(snd, r0, r1, s, gain) {
     RS[e[1]](o, ...e.slice(2));
   }
 }
-/* r0 → r1: la parte de la recarga (de 0 a 1) que acaba de pasar; s: el soldado (null: el jugador) */
 function reloadSnd(id, w, r0, r1, s) {
   const snd = RELOAD_SND[id] || RELOAD_SND[w.kind === 'pistol' ? 'astra' : w.kind === 'smg' ? 'mp28' : w.kind === 'lmg' ? 'dp27' : 'mosin'];
-  rsPlay(snd, r0, r1, s, s ? 0.8 : 1);
+  rsPlay(snd, r0, r1, s, s ? 0.85 : 1);
 }
 
 /* ============ datos históricos, armas, uniformes ============ */
@@ -5926,6 +6175,7 @@ function throwNade(s, tx, ty, tz) {
   projectiles.push({ x: ox, y: oy, z: oz, vx: dx / T, vy: (ty - oy + 6 * T * T) / T, vz: dz / T, owner: s, team: s.team, kind: 'nade', gtype: gt, spin: 0 });
   s.nadeThrowAt = game.time;
   s.nades--;
+  VOZ.say(s.team, 'nade', ox, oy, oz, false, s.id);
 }
 function muzzleFlash(x, y, z) {
   addPart(x, y, z, 0, 0, 0, 0.55, 0, 0.05, 1, 0.86, 0.5, 0.95);
@@ -5947,14 +6197,14 @@ function botFire(s, e, d, moving) {
     /* sin balas en el arma larga y con el enemigo cerca: saca la pistola en vez de quedarse recargando; al vaciarla, vuelve al arma larga ya recargada */
     if (s.prim) { botSidearm(s, false); return; }
     if (w.kind !== 'pistol' && d < 30 && Math.random() < 0.85) { botSidearm(s, true); return; }
-    s.reloadT = w.reload; return;
+    s.reloadT = w.reload; if (Math.random() < 0.35) VOZ.say(s.team, 'reload', s.x, s.y + 1.5, s.z, false, s.id); return;
   }
   s.ammo--; s.lastShot = game.time; s.shots = ((s.shots || 0) + 1) & 255;
   let p = w.botAcc * Math.exp(-d / w.botRange);
   if (e.prone) p *= 0.45; else if (e.crouch) p *= 0.7;       // a un tumbado cuesta mucho más darle
   if (e.speed > 4.8) p *= 0.72; if (moving) p *= 0.55; if (e.swim) p *= 0.6;
   if (s.prone) p *= 1.3;       // cuerpo a tierra se apunta mejor
-  if (s.first) { p *= 0.5; s.first = false; }
+  if (s.first) { p *= 0.5; s.first = false; if (Math.random() < 0.24) VOZ.say(s.team, 'charge', s.x, s.y + 1.5, s.z, false, s.id); }
   if (e.isPlayer || e.remote) p *= game.diff * (e.veh ? 0.6 : 1);
   const mx = s.x - Math.sin(s.yaw) * 0.9, mz = s.z - Math.cos(s.yaw) * 0.9, my = s.y + (s.prone ? 0.34 : s.crouch ? 1.0 : 1.38);
   const hit = Math.random() < p;
@@ -5965,7 +6215,7 @@ function botFire(s, e, d, moving) {
     const gh = groundAt(tx, tz); if (ty < gh) { ty = gh; puff(tx, ty, tz); }
     if (e.isPlayer && game.whizzT <= 0) { SFX.whizz(); game.whizzT = 0.18; }
   }
-  addTracer(mx, my, mz, tx, ty, tz); muzzleFlash(mx, my, mz); SFX.shot(w.kind, s.x, my, s.z);
+  addTracer(mx, my, mz, tx, ty, tz); muzzleFlash(mx, my, mz); SFX.shot(w.kind, s.x, my, s.z, s.wid);
   if (hit) { const head = Math.random() < 0.1; applyDamage(e, w.dmg * rnd(0.8, 1.1) * (head ? 1.9 : 1), s, head, w.name); }
   if (w.auto) {
     if (s.burst <= 0) s.burst = w.kind === 'lmg' ? 4 + ((Math.random() * 5) | 0) : 3 + ((Math.random() * 4) | 0);
@@ -8922,6 +9172,7 @@ function startReload() {
   const p = P, ws = p.weps[p.cur];
   if (!p.alive || p.nadeHeld || p.reloadT > 0 || ws.ammo >= ws.def.mag || ws.reserve <= 0) return;
   p.bredaInspectAt = null; p.reloadT = ws.def.reload;
+  if (Math.random() < 0.65) VOZ.say(p.team, 'reload', null, 0, 0, true, 1);
 }
 function switchWeapon(i) {
   const p = P; if (!p.alive || !p.weps[i]) return;
@@ -8945,6 +9196,7 @@ function releasePlayerGrenade(p) {
   if (duo.role === 'guest') { const q = projectiles[projectiles.length - 1]; duoEv('gr', r2(q.x), r2(q.y), r2(q.z), r2(q.vx), r2(q.vy), r2(q.vz)); }
   p.nades--; p.nadeReleased = true; p.nadeT = 0.9; p.nadeThrowAt = game.time;
   if (AC && AC.state === 'running') { const o = rsOut(null, 0, 0, 0.24); if (o) RS.rustle(o, 0.18); }
+  VOZ.say(p.team, 'nade', null, 0, 0, true, 1);
 }
 function playerNade() {
   const p = P; if (!p.alive || p.nades <= 0 || p.nadeT > 0) return;
@@ -9062,10 +9314,12 @@ function playerFire(ws) {
   if (duoOn()) duoEv('sh', r2(mx), r2(my), r2(mz), r2(hx), r2(hy), r2(hz), w.kind);
   addPart(mx, my, mz, 0, 0, 0, 0.35, 0, 0.045, 1, 0.88, 0.55, 0.9);
   addPart(mx, my, mz, c.fx * 2, c.fy * 2 + 0.4, c.fz * 2, 0.2, 1.4, 0.45, 0.75, 0.73, 0.68, 0.16, 0, 2);
-  SFX.shot(w.kind, p.x, c.ey, p.z);
+  SFX.shot(w.kind, p.x, c.ey, p.z, ws.id);
+  if (w.kind !== 'rifle' && Math.random() < 0.45) SFX.shell(0.30 + Math.random() * 0.14);
   if (hit.s) {
     const dmg = w.dmg * (hit.head ? 2.3 : 1) * rnd(0.92, 1.08);
     applyDamage(hit.s, dmg, p, hit.head, w.name); p.hitT = 0.22; p.hitKill = !hit.s.alive; SFX.hit();
+    if (p.hitKill && Math.random() < 0.28) VOZ.say(p.team, 'kill', null, 0, 0, false, 1);
     addPart(hx, hy, hz, 0, 0.6, 0, 0.3, 1, 0.35, 0.6, 0.52, 0.4, 0.5, 0, 2);
   } else if (hit.kind) puff(hx, hy, hz, hit.kind === 'water');
   const rk = p.prone ? (w.kind === 'lmg' ? 0.2 : 0.6) : 1;       // tumbado el arma retrocede menos; con bípode, casi nada
@@ -9167,7 +9421,10 @@ function updatePlayer(dt) {
       if (fall > 11 && !swimming) applyDamage(p, (fall - 11) * 13, null, false, 'Caída desde lo alto');      // tirarse del campanario duele
     } else p.onGround = false;
     p.swim = swimming && p.onGround;
-    p.speed = Math.hypot(p.vx, p.vz); p.walkPhase += p.speed * dt * 1.9;
+    p.speed = Math.hypot(p.vx, p.vz);
+    const prevStep = Math.floor(p.walkPhase / Math.PI);
+    p.walkPhase += p.speed * dt * 1.9;
+    if (p.onGround && p.speed > 0.9 && !p.prone && Math.floor(p.walkPhase / Math.PI) !== prevStep) SFX.step(p.swim, sprint);
     p.crouchT = clamp(p.crouchT + (p.crouch ? 1 : -1) * dt * 7, 0, 1);
     p.proneT = clamp((p.proneT || 0) + (p.prone ? 1 : -1) * dt * 2.7, 0, 1);
     p.aimPitch = p.pitch;
@@ -9192,7 +9449,7 @@ function updatePlayer(dt) {
   if (p.boltT > 0 && BOLT_SND[ws.id] && ws.ammo > 0) { const sb = BOLT_SND[ws.id], k = Math.min(0.92, Math.max(0.5, w.rate - 0.2)), u0 = (w.rate - p.boltT - 0.06) / k; rsPlay(sb, u0, (w.rate - Math.max(0, p.boltT - dt) - 0.06) / k, null); }
   const want = w.auto ? input.fire : input.fireQ > 0;
   if (want && p.fireT <= 0 && p.reloadT <= 0 && p.switchT <= 0) {
-    if (ws.ammo <= 0) { input.fireQ = 0; p.fireT = 0.3; if (ws.reserve > 0) startReload(); else SFX.click(); }
+    if (ws.ammo <= 0) { input.fireQ = 0; p.fireT = 0.3; if (ws.reserve > 0) startReload(); else SFX.dryfire(); }
     else playerFire(ws);
   }
 }
@@ -11031,8 +11288,9 @@ function applyDamage(t, dmg, att, head, cause) {
   t.hp -= dmg;
   if (t.isPlayer) {
     game.dmgT = 0.9; SFX.hurt();
+    if (t.hp > 0 && Math.random() < 0.35) VOZ.say(t.team, 'hurt', null, 0, 0, false, 1);
     if (att && att !== t) game.dmgAng = Math.atan2(-(att.x - t.x), -(att.z - t.z));
-  } else if (att && att.alive && att.team !== t.team && !t.enemy) { t.enemy = att; t.aimT = rnd(0.5, 0.9); t.first = true; }
+  } else if (att && att.alive && att.team !== t.team && !t.enemy) { t.enemy = att; t.aimT = rnd(0.5, 0.9); t.first = true; if (t.hp > 0 && Math.random() < 0.28) VOZ.say(t.team, 'hurt', t.x, t.y + 1.5, t.z, false, t.id); }
   if (t.hp <= 0) {
     if (t.veh) { t.veh.driver = null; t.veh = null; }
     if (t.aa) { t.aa.driver = null; t.aa = null; }
@@ -11137,7 +11395,8 @@ function updateFlags(dt) {
       if (o >= 0) {
         for (const s of soldiers) if (s.alive && s.team === o && Math.hypot(s.x - f.x, s.z - f.z) < CAP_R) s.caps++;
         feedText(TEAM[o].name + ' toman ' + f.name, o === game.team ? 'ally' : 'foe');
-        if (o === game.team) SFX.cap();
+        if (o === game.team) { SFX.cap(); VOZ.say(o, 'cap', null, 0, 0, true, f.id.charCodeAt(0)); }
+        else VOZ.say(o, 'cap', f.x, groundAt(f.x, f.z) + 1.5, f.z, false, f.id.charCodeAt(0));
         if (!f.told && pushCard(f.name, f.hist)) f.told = true;
       } else feedText(f.name + ' queda en tierra de nadie', '');
     }
