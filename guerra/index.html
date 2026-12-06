@@ -2465,80 +2465,183 @@ const SFX = {
   }
 };
 
-/* ---------- voces de época (Batalla del Ebro, 1938) diferenciadas por bando ---------- */
+/* ---------- voces grabadas reales (Batalla del Ebro, 1938): 3 voces distintas por bando y situación ---------- */
 const VOZ = {
-  ok: typeof window !== 'undefined' && 'speechSynthesis' in window,
   on: true,
-  voice: null,
+  dir: 'voces',
+  cache: new Map(),
+  pending: new Map(),
+  active: new Set(),
+  playerSrc: null,
   lastAt: -10,
   lastBotAt: -10,
-  lines: {
-    /* Bando republicano (Ejército Popular de la República — Ejército del Ebro) */
+  lastDeathAt: -10,
+  lastClip: {},
+  preloadStarted: false,
+  /* Clips omitidos en alguna voz concreta (rep_0 no grabó no_pasaran) */
+  missing: { rep_0: { no_pasaran: true } },
+  /* 0 = Bando republicano (rep_0..2), 1 = Bando sublevado/nacional (nat_0..2) */
+  cats: {
     0: {
-      charge: ['¡Adelante, camaradas!', '¡Fuego a discreción!', '¡No pasarán!', '¡A por esa cota!', '¡Cubrid el flanco!', '¡Aguantad la posición!', '¡Venga, muchachos, arriba!'],
-      reload: ['¡Recargando, cubridme!', '¡Un segundo, recargo!', '¡Cambio de cargador!', '¡Meto munición, cubrid!'],
-      nade:   ['¡Granada va!', '¡Cuidado, granada!', '¡Al suelo, granada!', '¡Toma Lafitte!'],
-      hurt:   ['¡Me han dado!', '¡Fuego enemigo, a cubierto!', '¡Agachaos, nos tiran!', '¡Sanitario!'],
-      cap:    ['¡Posición tomada, resistid!', '¡La cota es nuestra, camaradas!', '¡Bien hecho, asegurad el sector!'],
-      kill:   ['¡Uno menos!', '¡Buen tiro, camarada!', '¡Seguid apretando!']
+      morale:    ['viva_republica', 'no_pasaran', 'libertad_rep', 'resistir_vencer'],
+      charge:    ['adelante_cam', 'abrid_fuego', 'al_asalto', 'tomad_posicion', 'no_pasaran'],
+      order:     ['animo_linea', 'reforzad_flanco', 'defended_barric', 'ametralladora'],
+      spot:      ['enemigo_frente', 'abrid_fuego'],
+      reload:    ['recargando'],
+      nade:      ['granada_va'],
+      nade_warn: ['al_suelo_granada'],
+      arty:      ['al_refugio'],
+      pinned:    ['machacando_loma', 'animo_linea'],
+      rally:     ['resiste_cam', 'animo_linea'],
+      hurt:      ['herido_metralla', 'sanitario_pierna', 'maldita_metralla'],
+      death:     ['no_respirar', 'mama_familia', 'ay_que_dolor', 'no_me_dejes', 'seguid_luchando'],
+      cap:       ['resistir_vencer', 'viva_republica', 'no_pasaran', 'libertad_rep', 'adelante_cam'],
+      kill:      ['viva_republica', 'no_pasaran', 'resistir_vencer', 'adelante_cam']
     },
-    /* Bando sublevado (Ejército sublevado — Cuerpo de Ejército Marroquí / Legión) */
     1: {
-      charge: ['¡A la carga, muchachos!', '¡Fuego cerrado!', '¡Adelante, firmes!', '¡A por ellos, no cedáis!', '¡Sujetad la línea!', '¡Cubrid ese flanco!', '¡Firmeza, adelante!'],
-      reload: ['¡Recargando, cubridme!', '¡Metiendo peine!', '¡Un momento, recargo!', '¡Cambiando cargador!'],
-      nade:   ['¡Granada fuera!', '¡Cuidado, bomba de mano!', '¡A cubierto, granada!', '¡Allá va granada!'],
-      hurt:   ['¡Me han herido!', '¡A cubierto, fuego de frente!', '¡Fuego desde el cerro!', '¡Camillero!'],
-      cap:    ['¡Posición recuperada!', '¡Sector asegurado, firmes!', '¡Aguantad aquí, que contraatacan!'],
-      kill:   ['¡Blanco abatido!', '¡Buen disparo!', '¡Seguid avanzando!']
+      morale:    ['viva_espana', 'viva_franco', 'arriba_espana', 'grande_libre'],
+      charge:    ['santiago', 'fuego_discrecion', 'a_la_carga', 'avanzad_trinch', 'arriba_espana'],
+      order:     ['cubrid_flanco', 'mantened_pos', 'fuego_discrecion'],
+      spot:      ['enemigo_vista', 'fuego_discrecion'],
+      reload:    ['recargando'],
+      nade:      ['granada_va'],
+      nade_warn: ['cuerpo_tierra'],
+      arty:      ['a_cubierto_arty', 'fuego_mortero'],
+      pinned:    ['tienen_fijados', 'mantened_pos'],
+      rally:     ['aguanta_comp', 'mantened_pos'],
+      hurt:      ['herido_metralla', 'necesito_sanit', 'hombro'],
+      death:     ['no_siento_piernas', 'madre_mia', 'ay_dios_mio', 'no_dejeis_solo', 'seguid_sin_mi'],
+      cap:       ['adelante_victoria', 'viva_espana', 'viva_franco', 'arriba_espana', 'grande_libre', 'santiago'],
+      kill:      ['viva_espana', 'arriba_espana', 'adelante_victoria', 'santiago', 'grande_libre']
     }
   },
   init() {
-    if (!this.ok) return;
-    const pickVoice = () => {
-      const vs = window.speechSynthesis.getVoices() || [];
-      if (!vs.length) return;
-      const esES = vs.filter(v => /^es[-_]ES/i.test(v.lang));
-      const esAny = vs.filter(v => /^es/i.test(v.lang));
-      const pool = esES.length ? esES : esAny;
-      const maleRe = /pablo|alvaro|álvaro|jorge|raul|raúl|enrique|diego|carlos|mateo|antonio|miguel|david|google español/i;
-      this.voice = pool.find(v => maleRe.test(v.name)) || pool[0] || null;
+    if (this.preloadStarted || !AC) return;
+    this.preloadStarted = true;
+    /* Precarga ligera en segundo plano de clips frecuentes para respuesta inmediata */
+    const hot = [
+      'rep_0/granada_va', 'rep_1/granada_va', 'rep_2/granada_va',
+      'nat_0/granada_va', 'nat_1/granada_va', 'nat_2/granada_va',
+      'rep_0/recargando', 'rep_1/recargando', 'rep_2/recargando',
+      'nat_0/recargando', 'nat_1/recargando', 'nat_2/recargando',
+      'rep_0/herido_metralla', 'rep_1/herido_metralla', 'rep_2/herido_metralla',
+      'nat_0/herido_metralla', 'nat_1/herido_metralla', 'nat_2/herido_metralla',
+      'rep_0/al_suelo_granada', 'nat_0/cuerpo_tierra',
+      'rep_0/no_respirar', 'nat_0/no_siento_piernas'
+    ];
+    let i = 0;
+    const step = () => {
+      if (i >= hot.length || !AC) return;
+      const batch = hot.slice(i, i + 3); i += 3;
+      Promise.all(batch.map(k => this.load(this.dir + '/' + k + '.mp3'))).then(() => {
+        if (i < hot.length) setTimeout(step, 350);
+      });
     };
-    pickVoice();
-    if (window.speechSynthesis.onvoiceschanged !== undefined) window.speechSynthesis.onvoiceschanged = pickVoice;
+    setTimeout(step, 400);
+  },
+  load(url) {
+    if (this.cache.has(url)) return Promise.resolve(this.cache.get(url));
+    if (this.pending.has(url)) return this.pending.get(url);
+    if (!AC) return Promise.resolve(null);
+    const p = fetch(url)
+      .then(r => r.ok ? r.arrayBuffer() : null)
+      .then(ab => ab && AC ? AC.decodeAudioData(ab) : null)
+      .then(buf => { if (buf) this.cache.set(url, buf); this.pending.delete(url); return buf; })
+      .catch(() => { this.pending.delete(url); return null; });
+    this.pending.set(url, p);
+    return p;
   },
   stop() {
-    if (this.ok) try { window.speechSynthesis.cancel(); } catch (e) {}
+    for (const s of this.active) { try { s.stop(); } catch (e) {} }
+    this.active.clear();
+    this.playerSrc = null;
+  },
+  pickClip(team, cat, vIdx) {
+    const tKey = team === 1 ? 1 : 0;
+    const bank = this.cats[tKey];
+    const arr = bank && bank[cat];
+    if (!arr || !arr.length) return null;
+    const folder = (tKey === 1 ? 'nat_' : 'rep_') + vIdx;
+    const miss = this.missing[folder];
+    const avail = miss ? arr.filter(c => !miss[c]) : arr;
+    if (!avail.length) return null;
+    const lk = tKey + ':' + cat;
+    const last = this.lastClip[lk];
+    let pick = avail[(Math.random() * avail.length) | 0];
+    if (avail.length > 1 && pick === last) pick = avail[(avail.indexOf(pick) + 1 + ((Math.random() * (avail.length - 1)) | 0)) % avail.length];
+    this.lastClip[lk] = pick;
+    return this.dir + '/' + folder + '/' + pick + '.mp3';
+  },
+  playBuf(buf, x, y, z, isPlayer, isDeath) {
+    if (!buf || !AC || AC.state !== 'running') return;
+    let vol = isDeath ? 1.05 : 0.92;
+    let pan = 0, lpFreq = 0;
+    if (!isPlayer) {
+      const sp = sfxSpatial(x, y, z, isDeath ? 44 : 58);
+      if (!sp) return;
+      pan = sp.pan;
+      vol = clamp((isDeath ? 1.05 : 0.95) / (1 + sp.d / 14), 0.12, 1.05);
+      if (sp.d > 4) lpFreq = Math.max(1200, 9500 / (1 + sp.d / 14));
+    } else if (this.playerSrc) {
+      try { this.playerSrc.stop(); } catch (e) {}
+      this.active.delete(this.playerSrc);
+      this.playerSrc = null;
+    }
+    const src = AC.createBufferSource();
+    src.buffer = buf;
+    const g = AC.createGain();
+    g.gain.value = vol;
+    const out = sfxPanNode(pan);
+    if (lpFreq > 0) {
+      const f = AC.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = lpFreq;
+      src.connect(f); f.connect(g);
+    } else {
+      src.connect(g);
+    }
+    g.connect(out);
+    this.active.add(src);
+    if (isPlayer) this.playerSrc = src;
+    src.onended = () => {
+      this.active.delete(src);
+      if (this.playerSrc === src) this.playerSrc = null;
+    };
+    try { src.start(AC.currentTime); } catch (e) { this.active.delete(src); }
   },
   say(team, cat, x, y, z, urgent, seed) {
-    if (!this.ok || !this.on || !AC || AC.state !== 'running') return;
+    if (!this.on || !AC || AC.state !== 'running') return;
     if (typeof game !== 'undefined' && game.state !== 'play') return;
     const now = performance.now() * 0.001;
-    const minGap = urgent ? 2.0 : 4.2;
-    if (now - this.lastAt < minGap) return;
-    let vol = 0.88;
-    if (x !== null && x !== undefined) {
+    const isPlayer = (x === null || x === undefined);
+    const isDeath = (cat === 'death');
+    if (isDeath) {
+      if (!isPlayer && now - this.lastDeathAt < 0.85) return;
+    } else if (isPlayer) {
+      if (now - this.lastAt < (urgent ? 0.9 : 2.4)) return;
+    } else {
       const d = Math.hypot(x - listener.x, (y || 0) - listener.y, z - listener.z);
-      if (d > 42) return;
-      if (!urgent && now - this.lastBotAt < 5.0) return;
-      vol = clamp(0.85 / (1 + d / 14), 0.16, 0.85);
+      if (d > 58) return;
+      if (this.active.size >= (urgent ? 3 : 2)) return;
+      if (now - this.lastBotAt < (urgent ? 1.1 : 2.6)) return;
     }
-    const bank = this.lines[team === 1 ? 1 : 0];
-    const arr = bank && bank[cat]; if (!arr || !arr.length) return;
-    const text = arr[(Math.random() * arr.length) | 0];
-    try {
-      if (window.speechSynthesis.speaking && !urgent) return;
-      if (urgent && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = (this.voice && this.voice.lang) || 'es-ES';
-      if (this.voice) u.voice = this.voice;
-      const h = ((seed || ((Math.random() * 997) | 0)) % 17) / 16;
-      u.pitch = 0.78 + h * 0.24;
-      u.rate = (urgent ? 1.12 : 1.04) + h * 0.12;
-      u.volume = vol;
-      this.lastAt = now;
-      if (x !== null && x !== undefined) this.lastBotAt = now;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
+    const vIdx = ((((seed !== undefined && seed !== null ? seed : ((Math.random() * 997) | 0)) | 0) % 3) + 3) % 3;
+    const url = this.pickClip(team, cat, vIdx);
+    if (!url) return;
+    if (isDeath) this.lastDeathAt = now;
+    if (isPlayer) this.lastAt = now;
+    else this.lastBotAt = now;
+    const cached = this.cache.get(url);
+    if (cached) {
+      this.playBuf(cached, x, y, z, isPlayer, isDeath);
+    } else {
+      const reqAt = now;
+      this.load(url).then(buf => {
+        if (!buf || !this.on || !AC || AC.state !== 'running') return;
+        if (typeof game !== 'undefined' && game.state !== 'play') return;
+        if (performance.now() * 0.001 - reqAt > 0.65) return;
+        this.playBuf(buf, x, y, z, isPlayer, isDeath);
+      });
+    }
   }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) VOZ.stop(); });
@@ -6175,7 +6278,15 @@ function throwNade(s, tx, ty, tz) {
   projectiles.push({ x: ox, y: oy, z: oz, vx: dx / T, vy: (ty - oy + 6 * T * T) / T, vz: dz / T, owner: s, team: s.team, kind: 'nade', gtype: gt, spin: 0 });
   s.nadeThrowAt = game.time;
   s.nades--;
-  VOZ.say(s.team, 'nade', ox, oy, oz, false, s.id);
+  VOZ.say(s.team, 'nade', ox, oy, oz, true, s.id);
+  for (const o of soldiers) {
+    if (!o.alive || o.team === s.team) continue;
+    if (Math.hypot(o.x - tx, o.z - tz) < 13) {
+      if (o.isPlayer) VOZ.say(o.team, 'nade_warn', null, 0, 0, true, o.voiceIdx);
+      else VOZ.say(o.team, 'nade_warn', o.x, o.y + 1.5, o.z, true, o.id);
+      break;
+    }
+  }
 }
 function muzzleFlash(x, y, z) {
   addPart(x, y, z, 0, 0, 0, 0.55, 0, 0.05, 1, 0.86, 0.5, 0.95);
@@ -6204,7 +6315,14 @@ function botFire(s, e, d, moving) {
   if (e.prone) p *= 0.45; else if (e.crouch) p *= 0.7;       // a un tumbado cuesta mucho más darle
   if (e.speed > 4.8) p *= 0.72; if (moving) p *= 0.55; if (e.swim) p *= 0.6;
   if (s.prone) p *= 1.3;       // cuerpo a tierra se apunta mejor
-  if (s.first) { p *= 0.5; s.first = false; if (Math.random() < 0.24) VOZ.say(s.team, 'charge', s.x, s.y + 1.5, s.z, false, s.id); }
+  if (s.first) {
+    p *= 0.5; s.first = false;
+    if (Math.random() < 0.32) {
+      const rV = Math.random();
+      const cat = w.kind === 'lmg' && rV < 0.45 ? 'order' : rV < 0.35 ? 'spot' : rV < 0.72 ? 'charge' : 'order';
+      VOZ.say(s.team, cat, s.x, s.y + 1.5, s.z, false, s.id);
+    }
+  }
   if (e.isPlayer || e.remote) p *= game.diff * (e.veh ? 0.6 : 1);
   const mx = s.x - Math.sin(s.yaw) * 0.9, mz = s.z - Math.cos(s.yaw) * 0.9, my = s.y + (s.prone ? 0.34 : s.crouch ? 1.0 : 1.38);
   const hit = Math.random() < p;
@@ -6213,7 +6331,7 @@ function botFire(s, e, d, moving) {
     const a = rnd(0, 6.283), r = rnd(0.7, 2.6); tx += Math.cos(a) * r; tz += Math.sin(a) * r; ty += rnd(-0.8, 1.2);
     const k = 1 + rnd(8, 30) / Math.max(d, 1); tx = mx + (tx - mx) * k; ty = my + (ty - my) * k; tz = mz + (tz - mz) * k;
     const gh = groundAt(tx, tz); if (ty < gh) { ty = gh; puff(tx, ty, tz); }
-    if (e.isPlayer && game.whizzT <= 0) { SFX.whizz(); game.whizzT = 0.18; }
+    if (e.isPlayer && game.whizzT <= 0) { SFX.whizz(); game.whizzT = 0.18; if (Math.random() < 0.06) VOZ.say(e.team, 'pinned', null, 0, 0, false, e.voiceIdx); }
   }
   addTracer(mx, my, mz, tx, ty, tz); muzzleFlash(mx, my, mz); SFX.shot(w.kind, s.x, my, s.z, s.wid);
   if (hit) { const head = Math.random() < 0.1; applyDamage(e, w.dmg * rnd(0.8, 1.1) * (head ? 1.9 : 1), s, head, w.name); }
@@ -9172,7 +9290,7 @@ function startReload() {
   const p = P, ws = p.weps[p.cur];
   if (!p.alive || p.nadeHeld || p.reloadT > 0 || ws.ammo >= ws.def.mag || ws.reserve <= 0) return;
   p.bredaInspectAt = null; p.reloadT = ws.def.reload;
-  if (Math.random() < 0.65) VOZ.say(p.team, 'reload', null, 0, 0, true, 1);
+  if (Math.random() < 0.65) VOZ.say(p.team, 'reload', null, 0, 0, true, p.voiceIdx);
 }
 function switchWeapon(i) {
   const p = P; if (!p.alive || !p.weps[i]) return;
@@ -9196,7 +9314,14 @@ function releasePlayerGrenade(p) {
   if (duo.role === 'guest') { const q = projectiles[projectiles.length - 1]; duoEv('gr', r2(q.x), r2(q.y), r2(q.z), r2(q.vx), r2(q.vy), r2(q.vz)); }
   p.nades--; p.nadeReleased = true; p.nadeT = 0.9; p.nadeThrowAt = game.time;
   if (AC && AC.state === 'running') { const o = rsOut(null, 0, 0, 0.24); if (o) RS.rustle(o, 0.18); }
-  VOZ.say(p.team, 'nade', null, 0, 0, true, 1);
+  VOZ.say(p.team, 'nade', null, 0, 0, true, p.voiceIdx);
+  for (const o of soldiers) {
+    if (!o.alive || o.team === p.team) continue;
+    if (Math.hypot(o.x - (c.ex + c.fx * 14), o.z - (c.ez + c.fz * 14)) < 14) {
+      VOZ.say(o.team, 'nade_warn', o.x, o.y + 1.5, o.z, true, o.id);
+      break;
+    }
+  }
 }
 function playerNade() {
   const p = P; if (!p.alive || p.nades <= 0 || p.nadeT > 0) return;
@@ -9319,7 +9444,7 @@ function playerFire(ws) {
   if (hit.s) {
     const dmg = w.dmg * (hit.head ? 2.3 : 1) * rnd(0.92, 1.08);
     applyDamage(hit.s, dmg, p, hit.head, w.name); p.hitT = 0.22; p.hitKill = !hit.s.alive; SFX.hit();
-    if (p.hitKill && Math.random() < 0.28) VOZ.say(p.team, 'kill', null, 0, 0, false, 1);
+    if (p.hitKill && Math.random() < 0.30) VOZ.say(p.team, 'kill', null, 0, 0, false, p.voiceIdx);
     addPart(hx, hy, hz, 0, 0.6, 0, 0.3, 1, 0.35, 0.6, 0.52, 0.4, 0.5, 0, 2);
   } else if (hit.kind) puff(hx, hy, hz, hit.kind === 'water');
   const rk = p.prone ? (w.kind === 'lmg' ? 0.2 : 0.6) : 1;       // tumbado el arma retrocede menos; con bípode, casi nada
@@ -11269,7 +11394,9 @@ function deployPlayer() {
   let tgt = null, bd = 1e9;
   for (const o of FLAGS) if (o.owner !== game.team) { const d = Math.hypot(o.x - P.x, o.z - P.z); if (d < bd) { bd = d; tgt = o; } }
   P.yaw = tgt ? Math.atan2(-(tgt.x - P.x), -(tgt.z - P.z)) : 0; P.pitch = 0; P.onGround = true;
+  P.voiceIdx = (Math.random() * 3) | 0;
   game.state = 'play'; game.firstDeploy = false; gyroSync(); uiShowPlay(); tryLock();
+  if (Math.random() < 0.65) setTimeout(() => { if (game.state === 'play' && P.alive) VOZ.say(P.team, 'morale', null, 0, 0, false, P.voiceIdx); }, 450);
   if (sv) { P.x = sv.x; P.z = sv.z; P.y = sv.y; takeVehicle(P, sv); }       // sale ya dentro del vehículo elegido en el mapa
   game.selVeh = null;
 }
@@ -11288,10 +11415,25 @@ function applyDamage(t, dmg, att, head, cause) {
   t.hp -= dmg;
   if (t.isPlayer) {
     game.dmgT = 0.9; SFX.hurt();
-    if (t.hp > 0 && Math.random() < 0.35) VOZ.say(t.team, 'hurt', null, 0, 0, false, 1);
+    if (t.hp > 0 && Math.random() < 0.45) VOZ.say(t.team, 'hurt', null, 0, 0, true, t.voiceIdx);
     if (att && att !== t) game.dmgAng = Math.atan2(-(att.x - t.x), -(att.z - t.z));
-  } else if (att && att.alive && att.team !== t.team && !t.enemy) { t.enemy = att; t.aimT = rnd(0.5, 0.9); t.first = true; if (t.hp > 0 && Math.random() < 0.28) VOZ.say(t.team, 'hurt', t.x, t.y + 1.5, t.z, false, t.id); }
+  } else {
+    if (att && att.alive && att.team !== t.team && !t.enemy) { t.enemy = att; t.aimT = rnd(0.5, 0.9); t.first = true; }
+    if (t.hp > 0 && Math.random() < 0.35) VOZ.say(t.team, 'hurt', t.x, t.y + 1.5, t.z, false, t.id);
+  }
   if (t.hp <= 0) {
+    if (t.isPlayer) VOZ.say(t.team, 'death', null, 0, 0, true, t.voiceIdx);
+    else if (Math.random() < 0.70) VOZ.say(t.team, 'death', t.x, t.y + 0.9, t.z, true, t.id);
+    if (Math.random() < 0.24) {
+      for (const a of soldiers) {
+        if (!a.alive || a === t || a.team !== t.team) continue;
+        if (Math.hypot(a.x - t.x, a.z - t.z) < 14) {
+          if (a.isPlayer) VOZ.say(a.team, 'rally', null, 0, 0, false, a.voiceIdx);
+          else VOZ.say(a.team, 'rally', a.x, a.y + 1.5, a.z, false, a.id);
+          break;
+        }
+      }
+    }
     if (t.veh) { t.veh.driver = null; t.veh = null; }
     if (t.aa) { t.aa.driver = null; t.aa = null; }
     if (t.ride) rideOff(t, null);       // de la caja de un camión, al suelo de al lado
@@ -11368,11 +11510,13 @@ function updateEvents(dt) {
     const bx = (pontoon.x0 + pontoon.x1) / 2;
     for (let i = 0; i < 3; i++) planes.push({ x: bx + (i - 1) * 36, y: 120 + (i === 1 ? 0 : 7), z: -820 - (i === 1 ? 0 : 48), dropT: 0, bombs: 5 });
     pushCard(EVENTS.air.title, EVENTS.air.text, 'Aviación enemiga sobre el puente de barcas');
+    if (P && P.alive) VOZ.say(P.team, 'arty', null, 0, 0, true, P.voiceIdx);
   } else {
     const c = FLAGS.filter(f => f.base === undefined && f.owner !== NAT), f = c.find(x => x.contested) || (c.length ? pick(c) : pick(FLAGS.filter(x => x.base === undefined)));
     for (let i = 0; i < 12; i++) { const a = rnd(0, 6.283), r = rnd(4, 30); shells.push({ t: game.time + 3 + i * 1.1 + rnd(0, 0.6), x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }); }
     if (duo.role === 'host' && duo.out.length && duo.out[duo.out.length - 1][1] === 'ev') duo.out[duo.out.length - 1][3] = f.name;
     pushCard(EVENTS.arty.title, EVENTS.arty.text + f.name + '.', 'Fuego de artillería sobre ' + f.name);
+    if (P && P.alive) VOZ.say(P.team, 'arty', null, 0, 0, true, P.voiceIdx);
   }
 }
 function updateFlags(dt) {
@@ -12442,7 +12586,7 @@ function showScore(on) {
   scoreOn = on && game.state === 'play'; $('score').hidden = !scoreOn;
   if (scoreOn) renderScore();
 }
-function uiToMenu() { game.state = 'menu'; for (const id of ['pause', 'end', 'deploy', 'hud', 'ov', 'touch', 'score', 'scoreSheet']) $(id).hidden = true; $('menu').hidden = false; menuProg = 1; drawMenuMap(); }
+function uiToMenu() { VOZ.stop(); game.state = 'menu'; for (const id of ['pause', 'end', 'deploy', 'hud', 'ov', 'touch', 'score', 'scoreSheet']) $(id).hidden = true; $('menu').hidden = false; menuProg = 1; drawMenuMap(); }
 const STD_BTN = ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'Select', 'Start', 'L3', 'R3', 'Cruceta ↑', 'Cruceta ↓', 'Cruceta ←', 'Cruceta →'];
 const STD_AX = ['Palanca izquierda ↔', 'Palanca izquierda ↕', 'Palanca derecha ↔', 'Palanca derecha ↕'];
 function uiPad() {
