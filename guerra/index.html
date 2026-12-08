@@ -480,11 +480,11 @@ body.nogl #fatal{max-width:none}
       <p id="loadWarnBody"></p>
       <ul id="loadErrList" class="load-errlist" hidden></ul>
     </div>
-    <div class="btnrow" id="loadBtns">
+    <div class="btnrow" id="loadBtns" hidden>
       <button type="button" id="btnLoadContinue3D" class="primary" hidden>Jugar con los modelos cargados</button>
       <button type="button" id="btnLoadNo3D" class="primary" hidden>Jugar sin modelos 3D</button>
       <button type="button" id="btnLoadRetry" class="second" hidden>Reintentar carga</button>
-      <button type="button" id="btnLoadBack" class="second">Volver al menú</button>
+      <button type="button" id="btnLoadBack" class="second" hidden>Volver al menú</button>
     </div>
     <p id="loadTip" class="quiet"></p>
   </div>
@@ -2545,22 +2545,6 @@ const SFX = {
     const o = rsOut(null, 0, 0, 0.20, busSfx);
     if (o) { rsNoise(o, 5400, 1400, 3.2, 0.11, 'bandpass', 0, 1.2); rsTone(o, 2600, 0.08, 0, 0.22, 0.35); }
   },
-  whistle() {
-    /* silbato metálico de oficial de asalto (1938) con trino de bolita */
-    if (!AC || AC.state !== 'running') return;
-    const t = AC.currentTime, dur = 0.62;
-    const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lfo = AC.createOscillator(), lfoG = AC.createGain(), g = AC.createGain();
-    o1.type = 'sine'; o2.type = 'triangle';
-    o1.frequency.setValueAtTime(2720, t); o1.frequency.linearRampToValueAtTime(2840, t + 0.12); o1.frequency.linearRampToValueAtTime(2680, t + dur);
-    o2.frequency.setValueAtTime(3090, t); o2.frequency.linearRampToValueAtTime(3180, t + 0.12); o2.frequency.linearRampToValueAtTime(3010, t + dur);
-    lfo.frequency.value = 34; lfoG.gain.value = 75;
-    lfo.connect(lfoG); lfoG.connect(o1.frequency); lfoG.connect(o2.frequency);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.075, t + 0.04);
-    g.gain.setValueAtTime(0.075, t + dur - 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o1.connect(g); o2.connect(g); g.connect(busSfx || master);
-    o1.start(t); o2.start(t); lfo.start(t);
-    o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03); lfo.stop(t + dur + 0.03);
-  },
   engine(on, speed) {
     if (!AC || AC.state !== 'running') return;
     if (on && !SFX.eng) {
@@ -2574,15 +2558,14 @@ const SFX = {
   },
   cap() {
     if (!AC || AC.state !== 'running') return;
-    SFX.whistle();
     const t = AC.currentTime;
     [392, 523.25].forEach((fq, i) => {
       const o = AC.createOscillator(), g = AC.createGain();
       o.type = 'triangle'; o.frequency.value = fq;
-      g.gain.setValueAtTime(0.0001, t + 0.15 + i * 0.16);
-      g.gain.exponentialRampToValueAtTime(0.11, t + 0.18 + i * 0.16);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.65 + i * 0.16);
-      o.connect(g); g.connect(busSfx || master); o.start(t + 0.15 + i * 0.16); o.stop(t + 0.70 + i * 0.16);
+      g.gain.setValueAtTime(0.0001, t + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.11, t + 0.03 + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.50 + i * 0.16);
+      o.connect(g); g.connect(busSfx || master); o.start(t + i * 0.16); o.stop(t + 0.55 + i * 0.16);
     });
   },
   previewShot() {
@@ -14033,6 +14016,7 @@ function audUiBoot() {
 
 /* ---- precarga inmediata de modelos 3D y pantalla de carga con aviso de fallo ---- */
 const PRELOAD = {
+  SLOW_MS: 25000,
   started: false,
   running: false,
   done: false,
@@ -14040,6 +14024,9 @@ const PRELOAD = {
   no3d: false,
   pendingTeam: null,
   enterTimer: null,
+  loadStartedAt: 0,
+  slowElapsed: false,
+  slowTimer: null,
   groups: {
     core:     { label: 'Soldados y armas base', weight: 0.48, keys: ['rep', 'nat', 'armas', 'leg'], items: {} },
     vehicles: { label: 'Vehículos y aviación', weight: 0.30, keys: ['mosca', 'pz1', 't26n', 't26'], items: {} },
@@ -14108,11 +14095,28 @@ const PRELOAD = {
     const worker = async () => { while (idx < tasks.length) { const fn = tasks[idx++]; await fn(); } };
     await Promise.all([worker(), worker(), worker()]);
   },
+  isSlow() {
+    if (this.done) return false;
+    return this.slowElapsed || (this.loadStartedAt > 0 && (performance.now() - this.loadStartedAt) >= this.SLOW_MS);
+  },
+  canCancel() {
+    if (this.coreFailed) return true;
+    if (this.done) return this.modelErrors().length > 0 || this.no3d;
+    return this.isSlow();
+  },
   async runModels() {
     if (this.running) return;
     this.running = true;
     this.done = false;
     this.coreFailed = false;
+    this.loadStartedAt = performance.now();
+    this.slowElapsed = false;
+    clearTimeout(this.slowTimer);
+    this.slowTimer = setTimeout(() => {
+      this.slowTimer = null;
+      this.slowElapsed = true;
+      if ($('loadScreen') && !$('loadScreen').hidden) this.renderLoadScreen();
+    }, this.SLOW_MS);
     this.renderMenu();
     if ($('loadScreen') && !$('loadScreen').hidden) this.renderLoadScreen();
     const ok = await skLoad();
@@ -14127,6 +14131,8 @@ const PRELOAD = {
         }
       }
     }
+    clearTimeout(this.slowTimer);
+    this.slowTimer = null;
     this.running = false;
     this.done = true;
     this.renderMenu();
@@ -14161,6 +14167,7 @@ const PRELOAD = {
     this.runModels();
   },
   cancelPlay() {
+    if (!this.canCancel()) return;
     clearTimeout(this.enterTimer); this.enterTimer = null;
     this.pendingTeam = null;
     if ($('loadScreen')) $('loadScreen').hidden = true;
@@ -14218,7 +14225,7 @@ const PRELOAD = {
     $('loadItems').innerHTML = rows.join('');
 
     const warn = $('loadWarn'), wTitle = $('loadWarnTitle'), wBody = $('loadWarnBody'), wList = $('loadErrList');
-    const bCont = $('btnLoadContinue3D'), bNo3D = $('btnLoadNo3D'), bRetry = $('btnLoadRetry');
+    const btns = $('loadBtns'), bCont = $('btnLoadContinue3D'), bNo3D = $('btnLoadNo3D'), bRetry = $('btnLoadRetry'), bBack = $('btnLoadBack');
 
     const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (this.coreFailed) {
@@ -14231,6 +14238,8 @@ const PRELOAD = {
       bCont.hidden = true;
       bNo3D.hidden = false; bNo3D.className = 'primary'; bNo3D.textContent = 'Jugar sin modelos 3D';
       bRetry.hidden = false;
+      bBack.hidden = false;
+      btns.hidden = false;
     } else if (this.done && errs.length > 0) {
       $('loadSub').textContent = 'La carga ha terminado con avisos en algunos modelos 3D.';
       warn.hidden = false;
@@ -14241,23 +14250,34 @@ const PRELOAD = {
       bCont.hidden = false; bCont.className = 'primary'; bCont.textContent = 'Jugar con los modelos cargados';
       bNo3D.hidden = false; bNo3D.className = 'second'; bNo3D.textContent = 'Jugar sin modelos 3D';
       bRetry.hidden = false;
+      bBack.hidden = false;
+      btns.hidden = false;
     } else if (this.done && this.no3d) {
       $('loadSub').textContent = 'Los modelos 3D ya están disponibles, aunque tenías activo el modo sin modelos 3D.';
       warn.hidden = true;
       bCont.hidden = false; bCont.className = 'primary'; bCont.textContent = 'Jugar con modelos 3D';
       bNo3D.hidden = false; bNo3D.className = 'second'; bNo3D.textContent = 'Seguir sin modelos 3D';
       bRetry.hidden = true;
+      bBack.hidden = false;
+      btns.hidden = false;
     } else if (this.done) {
       $('loadSub').textContent = 'Modelos 3D listos. Preparando el despliegue…';
       warn.hidden = true;
-      bCont.hidden = true; bNo3D.hidden = true; bRetry.hidden = true;
+      bCont.hidden = true; bNo3D.hidden = true; bRetry.hidden = true; bBack.hidden = true;
+      btns.hidden = true;
     } else {
-      $('loadSub').textContent = SK._loaded ? 'Soldados listos. Terminando de cargar vehículos y armas…' : 'Cargando los modelos 3D de soldados, armas y vehículos…';
+      const slow = this.isSlow();
+      $('loadSub').textContent = slow
+        ? (SK._loaded ? 'Soldados listos, pero el resto está tardando más de lo habitual…' : 'Los modelos 3D están tardando más de lo habitual en cargar…')
+        : (SK._loaded ? 'Soldados listos. Terminando de cargar vehículos y armas…' : 'Cargando los modelos 3D de soldados, armas y vehículos…');
       warn.hidden = true;
-      bCont.hidden = !SK._loaded;
-      if (SK._loaded) { bCont.className = 'second'; bCont.textContent = 'Entrar ya (seguir cargando)'; }
-      bNo3D.hidden = false; bNo3D.className = 'second'; bNo3D.textContent = 'Jugar sin modelos 3D';
+      bCont.hidden = !slow || !SK._loaded;
+      if (slow && SK._loaded) { bCont.className = 'second'; bCont.textContent = 'Entrar ya (seguir cargando)'; }
+      bNo3D.hidden = !slow;
+      if (slow) { bNo3D.className = 'second'; bNo3D.textContent = 'Jugar sin modelos 3D'; }
       bRetry.hidden = true;
+      bBack.hidden = !slow;
+      btns.hidden = !slow;
     }
   }
 };
