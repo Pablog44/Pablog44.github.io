@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#wCard .altw{display:flex;gap:6px;margin:0 0 8px}#wCard .altw button{flex:1;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.35);font:inherit;cursor:pointer}#wCard .altw button[aria-pressed="true"]{background:#2f3a2a;color:#f3ecd8;border-color:#2f3a2a}
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><script>/* lo primero que se descarga: la música de la pantalla de carga */try{window.__ebroMusica=fetch('musica/the_last_parapet.mp3',{priority:'high'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()});window.__ebroMusica.catch(()=>{})}catch(e){}</script><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#wCard .altw{display:flex;gap:6px;margin:0 0 8px}#wCard .altw button{flex:1;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.35);font:inherit;cursor:pointer}#wCard .altw button[aria-pressed="true"]{background:#2f3a2a;color:#f3ecd8;border-color:#2f3a2a}
 </style></head><body>
 <!DOCTYPE html>
 <html lang="es">
@@ -290,7 +290,73 @@ a.second:hover,a.second:focus-visible{background:var(--ink); color:var(--paper)}
 .load-tag.ok{color:var(--blue)}
 .load-tag.err{color:var(--red)}
 .load-errlist{margin:.35rem 0 0; padding-left:1.1rem; font-size:.86rem; display:grid; gap:.2rem}
-#loadScreen{z-index:22}
+#loadScreen{z-index:22; background:#0e110c; isolation:isolate}
+/* pantalla de carga: el mapa del sector al fondo, oscurecido y a la deriva; la hoja con la franja de los colores del bando */
+#loadScreen::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(ellipse 80% 72% at 50% 46%, rgba(14,17,12,.12), rgba(9,11,8,.9))}
+.ld-map{position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; opacity:.6; filter:saturate(.55) brightness(.62) contrast(1.08); transform-origin:58% 46%; animation:ld-drift 50s ease-in-out infinite alternate; pointer-events:none}
+@keyframes ld-drift{from{transform:scale(1.05)} to{transform:scale(1.22) translate(-3%,1.5%)}}
+#loadScreen .ld-card{width:min(38rem,100%); gap:1.1rem; padding-top:calc(clamp(1rem,2.5vw,1.75rem) + .6rem); box-shadow:0 1.5rem 3.5rem rgba(0,0,0,.55);
+  background:linear-gradient(#c8281e 0 .2rem,#f2c21e .2rem .4rem,#5f2d7a .4rem .6rem) top / 100% .6rem no-repeat, var(--paper)}
+#loadScreen.nat .ld-card{background:linear-gradient(#c8281e 0 .15rem,#f2c21e .15rem .45rem,#c8281e .45rem .6rem) top / 100% .6rem no-repeat, var(--paper)}
+.ld-main,.ld-side{display:grid; gap:.85rem; min-width:0; align-content:start}
+#loadScreen .load-head{display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.9rem}
+#loadScreen .load-head .fl{width:2.7rem; height:1.8rem}
+.ld-titles{min-width:0}
+.ld-kicker{font-family:var(--f-type); font-size:.76rem; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:.2rem}
+#loadTitle{font-size:clamp(1.5rem,3.6vw,2.25rem); text-transform:uppercase; line-height:.95}
+#loadScreen .load-pct{font-size:clamp(2rem,5vw,3rem); line-height:1; white-space:nowrap; margin:0}
+#loadScreen .load-bar{height:.9rem; position:relative}
+#loadScreen .load-bar::after{content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(128,128,112,.5) calc(10% - 1px) 10%)}
+#loadScreen .load-bar i{background-color:var(--ink); background-image:linear-gradient(-45deg,rgba(128,128,128,.32) 25%,transparent 25% 50%,rgba(128,128,128,.32) 50% 75%,transparent 75%); background-size:1.1rem 1.1rem; animation:ld-hatch .8s linear infinite}
+#loadScreen .load-bar.ok i{background-color:var(--blue); background-image:none; animation:none}
+#loadScreen .load-bar.err i{background-color:var(--red); background-image:none; animation:none}
+@keyframes ld-hatch{from{background-position:1.1rem 0} to{background-position:0 0}}
+#loadItems li{display:grid; grid-template-columns:auto minmax(0,1fr) 5.5rem 8.8rem; align-items:center; gap:.65rem}
+#loadItems .ld-name{min-width:0}
+#loadItems .load-tag{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+.ld-dot{width:.6rem; height:.6rem; border-radius:50%; border:1.5px solid var(--ink-soft)}
+#loadItems li.st-load .ld-dot{background:var(--ink-soft); animation:ld-pulse 1.1s ease-in-out infinite}
+#loadItems li.st-ok .ld-dot{background:var(--blue); border-color:var(--blue)}
+#loadItems li.st-err .ld-dot{background:var(--red); border-color:var(--red)}
+@keyframes ld-pulse{50%{opacity:.25}}
+.ld-mini{height:.3rem; background:var(--rule); overflow:hidden}
+.ld-mini i{display:block; height:100%; width:0; background:var(--ink); transition:width .25s ease}
+#loadItems li.st-ok .ld-mini i{background:var(--blue)}
+#loadItems li.st-err .ld-mini i{background:var(--red)}
+.ld-fact{border:1px solid var(--rule); border-left:4px solid var(--ink); padding:.6rem .85rem .75rem; display:grid; gap:.3rem; background:rgba(128,120,90,.08)}
+.ld-fact h3{font-size:.95rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft)}
+#loadTip{font-family:var(--f-type); font-size:.9rem; line-height:1.55; min-height:4.65em; transition:opacity .45s ease}
+#loadTip.swap{opacity:0}
+.ld-mus{display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.75rem; border-top:1px solid var(--rule); padding-top:.75rem}
+.ld-eq{display:flex; align-items:flex-end; gap:2px; width:1.35rem; height:1.1rem; color:var(--ink-soft)}
+.ld-eq i{flex:1; height:22%; background:currentColor}
+.ld-mus.playing .ld-eq{color:var(--blue)}
+.ld-mus.playing .ld-eq i{animation:ld-eq .9s ease-in-out infinite alternate}
+.ld-mus.playing .ld-eq i:nth-child(2){animation-duration:.65s; animation-delay:-.3s}
+.ld-mus.playing .ld-eq i:nth-child(3){animation-duration:1.05s; animation-delay:-.55s}
+.ld-mus.playing .ld-eq i:nth-child(4){animation-duration:.75s; animation-delay:-.15s}
+.ld-mus.playing .ld-eq i:nth-child(5){animation-duration:.95s; animation-delay:-.7s}
+@keyframes ld-eq{from{height:18%} to{height:100%}}
+.ld-mus-txt{display:grid; line-height:1.2; min-width:0}
+.ld-mus-txt b{font-family:var(--f-disp); font-weight:600; font-size:1.12rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ld-mus-txt span{font-size:.82rem; color:var(--ink-soft)}
+.ld-mus-btn{font-family:var(--f-disp); font-weight:600; font-size:1rem; padding:.35rem .75rem; background:transparent; border:1.5px solid var(--ink); white-space:nowrap}
+.ld-mus-btn:hover,.ld-mus-btn:focus-visible{background:var(--ink); color:var(--paper)}
+@media (max-height:560px) and (min-width:640px){
+  #loadScreen .ld-card{width:min(60rem,100%); grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); column-gap:1.3rem; align-items:start}
+  #loadItems li{grid-template-columns:auto minmax(0,1fr) auto} .ld-mini{display:none}
+  .ld-mus{grid-template-columns:auto minmax(0,1fr); padding-top:.55rem} .ld-mus-btn{grid-column:1 / -1; justify-self:start}
+  #loadSub{font-size:.85rem}
+  #loadTip{font-size:.84rem; line-height:1.45; min-height:0}
+  .ld-side{border-left:1px solid var(--rule); padding-left:1.2rem}
+  .ld-kicker{display:none}
+  #loadTitle{font-size:1.45rem}
+  #loadScreen .load-pct{font-size:2rem}
+  .ld-main,.ld-side{gap:.6rem}
+  #loadItems li{padding:.1rem 0}
+}
+@media (max-width:520px){ #loadItems li{grid-template-columns:auto minmax(0,1fr) auto} .ld-mini{display:none} .ld-mus{grid-template-columns:auto minmax(0,1fr)} .ld-mus-btn{grid-column:1 / -1; justify-self:start} }
+@media (prefers-reduced-motion:reduce){ .ld-map,#loadScreen .load-bar i,.ld-mus.playing .ld-eq i,#loadItems li.st-load .ld-dot{animation:none} #loadTip{transition:none} }
 #fps{position:fixed; z-index:9; left:calc(env(safe-area-inset-left,0px) + .45rem); top:calc(env(safe-area-inset-top,0px) + .4rem); font:600 .78rem/1.2 var(--f-body); color:#f0edda; background:rgba(10,12,9,.55); padding:.15rem .4rem; pointer-events:none; font-variant-numeric:tabular-nums}
 @media (max-width:520px){ .gopt{grid-template-columns:1fr} }
 body.nogl #fatal{display:grid; position:fixed; inset:0; z-index:99; place-items:center; padding:2rem; background:var(--paper); text-align:center; font-size:1.1rem}
@@ -466,34 +532,50 @@ body.nogl #fatal{max-width:none}
 </section>
 
 <section id="loadScreen" class="screen scrim" hidden role="dialog" aria-modal="true" aria-label="Cargando campo de batalla">
-  <div class="sheet-in narrow">
-    <div class="load-head">
-      <span id="loadFlag" class="fl fl-rep" aria-hidden="true"></span>
-      <h2 id="loadTitle">Preparando el frente</h2>
-      <span id="loadPct" class="load-pct">0 %</span>
+  <canvas id="loadMap" class="ld-map" aria-hidden="true"></canvas>
+  <div class="sheet-in narrow ld-card">
+    <div class="ld-main">
+      <div class="load-head">
+        <span id="loadFlag" class="fl fl-rep" aria-hidden="true"></span>
+        <div class="ld-titles">
+          <p class="ld-kicker">Batalla del Ebro · Terra Alta, 1938</p>
+          <h2 id="loadTitle">Preparando el frente</h2>
+        </div>
+        <span id="loadPct" class="load-pct">0 %</span>
+      </div>
+      <p id="loadSub" class="quiet">Cargando los modelos 3D de soldados, armas y vehículos…</p>
+      <div class="load-bar" id="loadBar"><i id="loadFill"></i></div>
+      <ul id="loadItems" class="load-items"></ul>
+      <div id="loadWarn" class="vrstate no" role="alert" hidden>
+        <strong id="loadWarnTitle">No se han podido cargar los modelos 3D</strong>
+        <p id="loadWarnBody"></p>
+        <ul id="loadErrList" class="load-errlist" hidden></ul>
+      </div>
+      <div class="btnrow" id="loadBtns" hidden>
+        <button type="button" id="btnLoadContinue3D" class="primary" hidden>Jugar con los modelos cargados</button>
+        <button type="button" id="btnLoadNo3D" class="primary" hidden>Jugar sin modelos 3D</button>
+        <button type="button" id="btnLoadRetry" class="second" hidden>Reintentar carga</button>
+        <button type="button" id="btnLoadBack" class="second" hidden>Volver al menú</button>
+      </div>
     </div>
-    <p id="loadSub" class="quiet">Cargando los modelos 3D de soldados, armas y vehículos…</p>
-    <div class="load-bar" id="loadBar"><i id="loadFill"></i></div>
-    <ul id="loadItems" class="load-items"></ul>
-    <div id="loadWarn" class="vrstate no" role="alert" hidden>
-      <strong id="loadWarnTitle">No se han podido cargar los modelos 3D</strong>
-      <p id="loadWarnBody"></p>
-      <ul id="loadErrList" class="load-errlist" hidden></ul>
+    <div class="ld-side">
+      <aside class="ld-fact">
+        <h3>Del archivo de la batalla</h3>
+        <p id="loadTip"></p>
+      </aside>
+      <div class="ld-mus" id="loadMus">
+        <span class="ld-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="ld-mus-txt"><b id="loadMusTitle">The Last Parapet</b><span id="loadMusState">Cargando la música…</span></span>
+        <button type="button" id="loadMusBtn" class="ld-mus-btn" aria-pressed="false">Silenciar música</button>
+      </div>
     </div>
-    <div class="btnrow" id="loadBtns" hidden>
-      <button type="button" id="btnLoadContinue3D" class="primary" hidden>Jugar con los modelos cargados</button>
-      <button type="button" id="btnLoadNo3D" class="primary" hidden>Jugar sin modelos 3D</button>
-      <button type="button" id="btnLoadRetry" class="second" hidden>Reintentar carga</button>
-      <button type="button" id="btnLoadBack" class="second" hidden>Volver al menú</button>
-    </div>
-    <p id="loadTip" class="quiet"></p>
   </div>
 </section>
 
 <aside id="audsheet" class="sheet small" hidden role="dialog" aria-label="Sonido">
   <div class="sheet-head"><h2>Sonido</h2><button type="button" class="close">Cerrar</button></div>
   <div class="sheet-body">
-    <p>Controla el volumen general o regula por separado las armas, las voces y las explosiones. Los cambios se aplican al momento y se guardan en este navegador.</p>
+    <p>Controla el volumen general o regula por separado las armas, las voces, las explosiones y la música. Los cambios se aplican al momento y se guardan en este navegador.</p>
     <div class="seg" role="group" aria-label="Estado del sonido">
       <button type="button" data-audmute="0" aria-pressed="true"><strong>Sonido activado</strong><span>Se oyen armas, voces y efectos</span></button>
       <button type="button" data-audmute="1" aria-pressed="false"><strong>Silenciar todo</strong><span>Apaga todo el audio del juego</span></button>
@@ -502,6 +584,7 @@ body.nogl #fatal{max-width:none}
       <legend>Volúmenes</legend>
       <div class="aud-list" id="audSliders">
         <label class="sens" for="aMaster"><span>General (Master)</span><input type="range" id="aMaster" data-ak="master" min="0" max="100" step="1" value="100"><output id="aMasterOut">100 %</output></label>
+        <label class="sens" for="aMusic"><span>Música</span><input type="range" id="aMusic" data-ak="music" min="0" max="100" step="1" value="100"><output id="aMusicOut">100 %</output></label>
         <label class="sens" for="aWeapons"><span>Armas y recargas</span><input type="range" id="aWeapons" data-ak="weapons" min="0" max="100" step="1" value="100"><output id="aWeaponsOut">100 %</output></label>
         <label class="sens" for="aVoices"><span>Voces de los soldados</span><input type="range" id="aVoices" data-ak="voices" min="0" max="100" step="1" value="100"><output id="aVoicesOut">100 %</output></label>
         <label class="sens" for="aExplosions"><span>Explosiones y cañones</span><input type="range" id="aExplosions" data-ak="explosions" min="0" max="100" step="1" value="100"><output id="aExplosionsOut">100 %</output></label>
@@ -2352,18 +2435,18 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 /* ============ sonido sintetizado (disparos multicapa, eco del Ebro, mecánica de recarga y voces de época) ============ */
-const AUD_DEF = { mute: false, master: 1, weapons: 1, voices: 1, explosions: 1, sfx: 1 };
+const AUD_DEF = { mute: false, master: 1, weapons: 1, voices: 1, explosions: 1, sfx: 1, music: 1 };
 const AUD = { ...AUD_DEF };
 function audLoad() {
   try {
     const o = JSON.parse(localStorage.getItem('ebro1938aud') || '{}') || {};
     if (typeof o.mute === 'boolean') AUD.mute = o.mute;
-    for (const k of ['master', 'weapons', 'voices', 'explosions', 'sfx'])
+    for (const k of ['master', 'weapons', 'voices', 'explosions', 'sfx', 'music'])
       if (typeof o[k] === 'number' && isFinite(o[k])) AUD[k] = clamp(o[k], 0, 1);
   } catch (e) { }
 }
 function audSave() {
-  try { localStorage.setItem('ebro1938aud', JSON.stringify({ mute: AUD.mute, master: AUD.master, weapons: AUD.weapons, voices: AUD.voices, explosions: AUD.explosions, sfx: AUD.sfx })); } catch (e) { }
+  try { localStorage.setItem('ebro1938aud', JSON.stringify({ mute: AUD.mute, master: AUD.master, weapons: AUD.weapons, voices: AUD.voices, explosions: AUD.explosions, sfx: AUD.sfx, music: AUD.music })); } catch (e) { }
 }
 audLoad();
 
@@ -2375,6 +2458,7 @@ function audApply(immediate) {
     VOZ.on = !AUD.mute && AUD.master > 0.001 && AUD.voices > 0.001;
     if (!VOZ.on) VOZ.stop();
   }
+  if (typeof MUSIC !== 'undefined') MUSIC.apply(immediate);
   if (!AC || !master) return;
   const setG = (node, val) => {
     if (!node) return;
@@ -2403,8 +2487,125 @@ function audioInit() {
     noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     VOZ.init();
+    MUSIC.init();
   } catch (e) { AC = null; }
 }
+/* ---- música. «The Last Parapet» es lo primero que se descarga (se pide ya desde <head>): suena en la pantalla de carga y sigue
+   mientras eliges clase, hasta bajar al frente. «The Iron Vanguard» entra muy bajita cuando a uno de los dos bandos le quedan pocos
+   refuerzos y sigue en la pantalla del final. Va por su propio volumen (Sonido > Música), en bucle y con fundidos, directa a la
+   salida para que los disparos no la aplasten; cada pista se descodifica solo cuando hace falta y se suelta al apagarse ---- */
+const MUSIC = {
+  ENDING: 60,       // refuerzos (de 300) del bando que va peor a partir de los cuales suena la del final
+  T: {
+    load: { url: 'musica/the_last_parapet.mp3', title: 'The Last Parapet', vol: 0.5, tail: 4.2 },
+    end: { url: 'musica/the_iron_vanguard.mp3', title: 'The Iron Vanguard', vol: 0.15, volEnd: 0.2, tail: 4.2 }
+  },
+  bus: null, cur: null, session: false, prevVol: 1, sig: '',
+  fetch(k, prio) {
+    const t = this.T[k];
+    if (t.req) return t.req;
+    t.st = 'loading';
+    const pre = k === 'load' && window.__ebroMusica;
+    t.req = (pre || fetch(t.url, { priority: prio || 'auto' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }))
+      .then(ab => { t.raw = ab; t.st = 'ok'; })
+      .catch(e => { t.st = 'err'; console.warn('[música] ' + t.url + ' no se carga:', (e && e.message) || e); })
+      .then(() => this.render());
+    this.render();
+    return t.req;
+  },
+  decode(k) {
+    const t = this.T[k];
+    if (t.buf || t.dec || !t.raw || !AC) return;
+    t.dec = true;
+    const ok = b => { t.dec = false; t.buf = b; }, bad = e => { t.dec = false; t.st = 'err'; console.warn('[música] no se puede descodificar ' + t.url, e); this.render(); };
+    try { const pr = AC.decodeAudioData(t.raw.slice(0), ok, bad); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { bad(e); }
+  },
+  init() {
+    if (this.bus || !AC) return;
+    this.bus = AC.createGain(); this.bus.gain.value = this.gainNow(); this.bus.connect(AC.destination);
+  },
+  audible() { return !AUD.mute && AUD.master > 0.001 && AUD.music > 0.001; },
+  gainNow() { return document.hidden || AUD.mute ? 0 : AUD.master * AUD.music; },
+  apply(immediate) {
+    if (this.bus) {
+      const g = this.gainNow();
+      if (immediate || AC.state !== 'running') this.bus.gain.value = g; else this.bus.gain.setTargetAtTime(g, AC.currentTime, 0.08);
+    }
+    this.render();
+  },
+  level(k) { const t = this.T[k]; return k === 'end' && game.state === 'end' ? t.volEnd : t.vol; },
+  low() { return Math.min(game.tickets[0], game.tickets[1]); },
+  wanted() {
+    const ls = $('loadScreen'), st = game.state;
+    if (ls && !ls.hidden) return 'load';
+    if (st === 'menu') return null;
+    if (st === 'end' || this.low() <= this.ENDING) return 'end';
+    if (st === 'deploy' && game.firstDeploy && this.session) return 'load';       // la de la carga sigue mientras eliges clase y posición
+    return null;
+  },
+  start(k) {
+    const t = this.T[k], g = AC.createGain(), now = AC.currentTime, L = this.level(k);
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(L, now + (k === 'end' ? 7 : 0.5));       // la del final entra poco a poco
+    g.connect(this.bus);
+    const c = { k, g, lvl: L, srcs: [], timer: 0 };
+    this.cur = c; this.loop(c, now + 0.03);
+  },
+  loop(c, when) {
+    const t = this.T[c.k]; if (!t.buf) return;
+    const s = AC.createBufferSource(); s.buffer = t.buf; s.connect(c.g); s.start(when);
+    c.srcs.push(s);
+    s.onended = () => { const i = c.srcs.indexOf(s); if (i >= 0) c.srcs.splice(i, 1); try { s.disconnect(); } catch (e) { } };
+    const next = when + t.buf.duration - t.tail;       // la vuelta siguiente entra mientras se apaga la cola de la anterior: sin silencio en medio
+    c.timer = setTimeout(() => { if (this.cur === c) this.loop(c, Math.max(next, AC.currentTime + 0.02)); }, Math.max(0, (next - AC.currentTime - 4) * 1000));
+  },
+  fade(c, sec) {
+    clearTimeout(c.timer);
+    const now = AC.currentTime, g = c.g.gain;
+    try { g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + sec); } catch (e) { }
+    for (const s of c.srcs.slice()) try { s.stop(now + sec + 0.05); } catch (e) { }
+    setTimeout(() => { try { c.g.disconnect(); } catch (e) { } if (!this.cur || this.cur.k !== c.k) this.T[c.k].buf = null; }, (sec + 0.5) * 1000);
+  },
+  tick() {
+    const w = this.wanted(), t = w && this.T[w];
+    if (t && !t.req) this.fetch(w);
+    if (this.bus) {
+      if (t && t.raw && !t.buf) this.decode(w);
+      const e = this.T.end;       // la del final se deja lista un poco antes de que haga falta
+      if (!w && game.state !== 'menu' && this.low() <= this.ENDING + 25) { if (!e.req) this.fetch('end', 'low'); else if (e.raw && !e.buf) this.decode('end'); }
+      const ck = this.cur ? this.cur.k : null;
+      if (w !== ck) {
+        if (this.cur) { this.fade(this.cur, ck === 'load' ? 3 : 4); this.cur = null; }
+        if (t && t.buf) this.start(w);
+      } else if (this.cur) {
+        const L = this.level(w);
+        if (Math.abs(L - this.cur.lvl) > 1e-3) { this.cur.lvl = L; const g = this.cur.g.gain, now = AC.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(L, now + 2.5); }
+      }
+    }
+    this.render();
+  },
+  /* la tira de la pantalla de carga: qué suena y el botón para callarla */
+  render() {
+    const box = $('loadMus'); if (!box) return;
+    const t = this.T.load, on = this.audible(), playing = !!(this.cur && this.cur.k === 'load');
+    const st = t.st === 'err' ? 'err' : !on ? 'off' : playing ? 'play' : t.st === 'ok' ? 'wait' : 'loading';
+    if (st === this.sig) return; this.sig = st;
+    box.hidden = st === 'err';
+    box.classList.toggle('playing', st === 'play');
+    $('loadMusState').textContent = st === 'play' ? 'Sonando · banda sonora' : st === 'off' ? 'Música silenciada' : st === 'wait' ? 'Preparando la música…' : 'Cargando la música…';
+    const b = $('loadMusBtn'); b.textContent = on ? 'Silenciar música' : 'Activar música'; b.setAttribute('aria-pressed', on ? 'false' : 'true');
+  },
+  toggle() {
+    if (this.audible()) { this.prevVol = AUD.music; AUD.music = 0; }
+    else {
+      if (AUD.music <= 0.001) AUD.music = this.prevVol > 0.001 ? this.prevVol : 1;
+      if (AUD.mute) AUD.mute = false;
+      if (AUD.master <= 0.001) AUD.master = 1;
+      audioInit();
+    }
+    audApply(); audSave(); renderAudSheet();
+  }
+};
+document.addEventListener('visibilitychange', () => MUSIC.apply());       // con la pestaña escondida, la música calla
 function sfxSpatial(x, y, z, maxD) {
   let d = 0, pan = 0;
   if (x !== null) {
@@ -12657,6 +12858,7 @@ function frameBody(t, xf) {
   duoTick(dt);
   if (xf) { xrRender(xf, dt); uiTick(dt); xrUi(dt); }
   else if (game.state !== 'menu' && !glLost) { render(dt); uiTick(dt); }
+  MUSIC.tick();
   SFX.engine(game.state === 'play' && !!P && P.alive && !!P.veh, P && P.veh ? (P.veh.kind === 'plane' ? 6 + P.veh.speed * 0.5 : P.veh.speed) : 0);
   gfxTick(dt, !xf && game.state === 'play');
 }
@@ -12714,9 +12916,9 @@ function buildTopo() {
 const MENU_ARROWS = [[[338, -150], [250, -150], [150, -150], [70, -148]], [[340, 10], [250, 10], [175, 22], [60, 30], [-30, 34], [-150, 20]], [[336, 150], [240, 150], [120, 176], [-20, 204]]];
 const MENU_FRONT = [[-262, -170], [-232, -90], [-216, -20], [-224, 60], [-250, 130], [-280, 190]];
 const MENU_LABELS = [['Gandesa', -338, -62], ["Corbera d'Ebre", -76, 76], ["Móra d'Ebre", 142, 72], ['Venta de Camposines', -16, -178], ['Serra de Pàndols', -150, 250], ['Serra de Cavalls', 56, 122], ['Cota 481', -216, -52], ['Río Ebro', 286, -214]];
-function drawMenuMap() {
-  const cv = $('menuMap'), r = cv.getBoundingClientRect(); if (r.width < 2 || !topo) return;
-  const d = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+function drawMenuMap(cv0, w0, h0) {       // sin argumentos, el mapa de la portada; con ellos, ese lienzo a ese tamaño
+  const cv = cv0 || $('menuMap'), r = cv0 ? { width: w0, height: h0 } : cv.getBoundingClientRect(); if (!cv || r.width < 2 || !topo) return;
+  const d = cv0 ? 1 : Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
   const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
   const s = r.width / 720, band = r.height - 561 * s, ox = 0, oy = band > 0 ? band * 0.32 : band / 2;
   c.fillStyle = cssVar('--paper'); c.fillRect(0, 0, r.width, r.height);
@@ -12746,7 +12948,7 @@ function drawMenuMap() {
     c.beginPath(); c.moveTo(hx + dx * k, hy + dz * k); c.lineTo(hx - dz * k * 0.6, hy + dx * k * 0.6); c.lineTo(hx + dz * k * 0.6, hy - dx * k * 0.6); c.closePath(); c.fill();
   }
   c.globalAlpha = 1;
-  if (band > 8) {
+  if (band > 8 && !cv0) {
     c.strokeStyle = cssVar('--ink'); c.lineWidth = 1.5; c.strokeRect(0.75, oy, r.width - 1.5, 561 * s);
     const ly = oy + 561 * s;
     if (r.height - ly > 64) {
@@ -12890,7 +13092,7 @@ function showScore(on) {
   scoreOn = on && game.state === 'play'; $('score').hidden = !scoreOn;
   if (scoreOn) renderScore();
 }
-function uiToMenu() { VOZ.stop(); VOZ.resetCooldowns(); game.state = 'menu'; for (const id of ['pause', 'end', 'deploy', 'hud', 'ov', 'touch', 'score', 'scoreSheet', 'loadScreen']) $(id).hidden = true; $('menu').hidden = false; menuProg = 1; drawMenuMap(); if (typeof PRELOAD !== 'undefined') { PRELOAD.pendingTeam = null; PRELOAD.renderMenu(); } }
+function uiToMenu() { VOZ.stop(); VOZ.resetCooldowns(); MUSIC.session = false; game.state = 'menu'; for (const id of ['pause', 'end', 'deploy', 'hud', 'ov', 'touch', 'score', 'scoreSheet', 'loadScreen']) $(id).hidden = true; $('menu').hidden = false; menuProg = 1; drawMenuMap(); if (typeof PRELOAD !== 'undefined') { PRELOAD.pendingTeam = null; PRELOAD.renderMenu(); } }
 const STD_BTN = ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'Select', 'Start', 'L3', 'R3', 'Cruceta ↑', 'Cruceta ↓', 'Cruceta ←', 'Cruceta →'];
 const STD_AX = ['Palanca izquierda ↔', 'Palanca izquierda ↕', 'Palanca derecha ↔', 'Palanca derecha ↕'];
 function uiPad() {
@@ -14135,6 +14337,7 @@ const PRELOAD = {
     this.slowTimer = null;
     this.running = false;
     this.done = true;
+    MUSIC.fetch('end', 'low');       // la del final, sin prisa, cuando ya está todo lo demás
     this.renderMenu();
     if ($('loadScreen') && !$('loadScreen').hidden) {
       this.renderLoadScreen();
@@ -14145,9 +14348,13 @@ const PRELOAD = {
     if (this.started) return;
     this.started = true;
     this.initItems();
-    stoneTexLoad();
-    VOZ.prefetchRaw();
-    this.runModels();
+    /* lo primero, la música de la pantalla de carga (pedida ya desde <head>); los modelos esperan a que llegue, 5 s como mucho */
+    const mus = MUSIC.fetch('load', 'high');
+    Promise.race([mus, new Promise(r => setTimeout(r, 5000))]).then(() => {
+      stoneTexLoad();
+      VOZ.prefetchRaw();
+      this.runModels();
+    });
   },
   retry() {
     if (this.running) return;
@@ -14169,7 +14376,7 @@ const PRELOAD = {
   cancelPlay() {
     if (!this.canCancel()) return;
     clearTimeout(this.enterTimer); this.enterTimer = null;
-    this.pendingTeam = null;
+    this.pendingTeam = null; MUSIC.session = false;
     if ($('loadScreen')) $('loadScreen').hidden = true;
   },
   maybeAutoEnter() {
@@ -14213,16 +14420,22 @@ const PRELOAD = {
     $('loadBar').classList.toggle('err', hasFail);
     $('loadBar').classList.toggle('ok', !hasFail && this.done);
 
-    const rows = ['core', 'vehicles', 'weapons', 'textures'].map(gk => {
-      const st = this.groupStats(gk);
-      let tag = 'Pendiente', cls = '';
-      if (st.skip === st.total) { tag = 'No disponible'; cls = 'err'; }
-      else if (st.done >= st.total && st.err === 0) { tag = 'Listo (' + st.ok + '/' + st.total + ')'; cls = 'ok'; }
-      else if (st.done >= st.total && st.err > 0) { tag = st.ok > 0 ? 'Parcial (' + st.ok + '/' + st.total + ')' : 'Error'; cls = 'err'; }
-      else { tag = 'Cargando… ' + Math.round(st.frac * 100) + ' %'; }
-      return '<li><span>' + st.label + '</span><span class="load-tag ' + cls + '">' + tag + '</span></li>';
+    /* una fila por grupo con su punto de estado y su minibarra; se crean una vez y luego solo se actualizan (así la barra se desliza) */
+    const GK = ['core', 'vehicles', 'weapons', 'textures'], ul = $('loadItems');
+    if (ul.children.length !== GK.length) ul.innerHTML = GK.map(() => '<li><span class="ld-dot" aria-hidden="true"></span><span class="ld-name"></span><span class="ld-mini" aria-hidden="true"><i></i></span><span class="load-tag"></span></li>').join('');
+    GK.forEach((gk, i) => {
+      const st = this.groupStats(gk), g = this.groups[gk], li = ul.children[i];
+      let tag, cls = '', sc;
+      if (st.skip === st.total) { tag = 'No disponible'; cls = 'err'; sc = 'st-err'; }
+      else if (st.done >= st.total && st.err === 0) { tag = 'Listo (' + st.ok + '/' + st.total + ')'; cls = 'ok'; sc = 'st-ok'; }
+      else if (st.done >= st.total && st.err > 0) { tag = st.ok > 0 ? 'Parcial (' + st.ok + '/' + st.total + ')' : 'Error'; cls = 'err'; sc = 'st-err'; }
+      else if (st.frac > 0 || g.keys.some(id => g.items[id] && g.items[id].state === 'loading')) { tag = 'Cargando… ' + Math.round(st.frac * 100) + ' %'; sc = 'st-load'; }
+      else { tag = 'En espera'; sc = 'st-wait'; }
+      li.className = sc;
+      li.children[1].textContent = st.label;
+      li.children[2].firstChild.style.width = Math.round((st.skip === st.total ? 1 : st.frac) * 100) + '%';
+      li.children[3].className = 'load-tag ' + cls; li.children[3].textContent = tag;
     });
-    $('loadItems').innerHTML = rows.join('');
 
     const warn = $('loadWarn'), wTitle = $('loadWarnTitle'), wBody = $('loadWarnBody'), wList = $('loadErrList');
     const btns = $('loadBtns'), bCont = $('btnLoadContinue3D'), bNo3D = $('btnLoadNo3D'), bRetry = $('btnLoadRetry'), bBack = $('btnLoadBack');
@@ -14284,17 +14497,36 @@ const PRELOAD = {
 
 function requestPlay(team) {
   audioInit();
+  MUSIC.session = true;
   if (xr.on) { startMatch(team); return; }
   PRELOAD.start();
   clearTimeout(PRELOAD.enterTimer); PRELOAD.enterTimer = null;
   PRELOAD.pendingTeam = team;
   const fl = $('loadFlag');
   fl.className = 'fl ' + (team === NAT ? 'fl-nat' : 'fl-rep');
+  $('loadScreen').classList.toggle('nat', team === NAT);
   $('loadTitle').textContent = TEAM[team].army;
-  $('loadTip').textContent = pick(FACTS);
+  $('loadMusTitle').textContent = MUSIC.T.load.title;
   $('loadScreen').hidden = false;
+  loadFacts();
+  drawMenuMap($('loadMap'), 1200, 935);       // el mapa del sector, de fondo
   PRELOAD.renderLoadScreen();
+  MUSIC.sig = ''; MUSIC.tick();
   PRELOAD.maybeAutoEnter();
+}
+
+/* partes del archivo en la pantalla de carga: uno nuevo cada 9 s, con un fundido */
+let loadFactT = 0, loadFactI = 0;
+function loadFacts() {
+  clearInterval(loadFactT);
+  const tip = $('loadTip');
+  loadFactI = (Math.random() * FACTS.length) | 0;
+  tip.classList.remove('swap'); tip.textContent = FACTS[loadFactI];
+  loadFactT = setInterval(() => {
+    if ($('loadScreen').hidden) { clearInterval(loadFactT); return; }
+    tip.classList.add('swap');
+    setTimeout(() => { loadFactI = (loadFactI + 1) % FACTS.length; tip.textContent = FACTS[loadFactI]; tip.classList.remove('swap'); }, 450);
+  }, 9000);
 }
 
 function loadUiBoot() {
@@ -14311,6 +14543,7 @@ function loadUiBoot() {
   });
   $('btnLoadRetry').addEventListener('click', () => { PRELOAD.retry(); });
   $('btnLoadBack').addEventListener('click', () => { PRELOAD.cancelPlay(); });
+  $('loadMusBtn').addEventListener('click', () => MUSIC.toggle());
 }
 
 /* ---- arranque ---- */
