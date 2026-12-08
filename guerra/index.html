@@ -270,6 +270,27 @@ a.second:hover,a.second:focus-visible{background:var(--ink); color:var(--paper)}
 .gopt select:focus-visible{border-color:var(--ink)}
 .gopt .sens{grid-column:1 / -1}
 #gfxNow{border-left:4px solid var(--rule); padding:.3rem .7rem}
+/* ajustes de sonido y pantalla de carga */
+.aud-list{display:grid; gap:.65rem}
+.aud-list .sens{display:grid; grid-template-columns:minmax(8.8rem,1fr) minmax(7rem,1.2fr) 3.4rem; align-items:center; gap:.35rem .7rem}
+.aud-list .sens output{text-align:right; font-variant-numeric:tabular-nums}
+.aud-list.muted{opacity:.55}
+@media (max-width:420px){ .aud-list .sens{grid-template-columns:1fr 3.4rem} .aud-list .sens span{grid-column:1 / -1} }
+#menuPreload{display:grid; gap:.3rem; border-top:1px solid var(--rule); padding-top:.55rem}
+.load-bar{width:100%; height:.5rem; border:1.5px solid var(--ink); background:transparent; overflow:hidden}
+.load-bar i{display:block; height:100%; width:0%; background:var(--ink); transition:width .18s ease}
+.load-bar.err i{background:var(--red)}
+.load-bar.ok i{background:var(--blue)}
+.load-head{display:flex; align-items:center; gap:.7rem}
+.load-pct{font-family:var(--f-disp); font-weight:700; font-size:1.35rem; font-variant-numeric:tabular-nums; margin-left:auto}
+.load-items{list-style:none; margin:0; padding:0; display:grid; gap:.3rem; font-size:.92rem}
+.load-items li{display:flex; justify-content:space-between; align-items:baseline; gap:.8rem; padding:.22rem 0; border-bottom:1px solid var(--rule)}
+.load-items li:last-child{border-bottom:0}
+.load-tag{font-family:var(--f-disp); font-weight:600; font-size:.98rem; color:var(--ink-soft)}
+.load-tag.ok{color:var(--blue)}
+.load-tag.err{color:var(--red)}
+.load-errlist{margin:.35rem 0 0; padding-left:1.1rem; font-size:.86rem; display:grid; gap:.2rem}
+#loadScreen{z-index:22}
 #fps{position:fixed; z-index:9; left:calc(env(safe-area-inset-left,0px) + .45rem); top:calc(env(safe-area-inset-top,0px) + .4rem); font:600 .78rem/1.2 var(--f-body); color:#f0edda; background:rgba(10,12,9,.55); padding:.15rem .4rem; pointer-events:none; font-variant-numeric:tabular-nums}
 @media (max-width:520px){ .gopt{grid-template-columns:1fr} }
 body.nogl #fatal{display:grid; position:fixed; inset:0; z-index:99; place-items:center; padding:2rem; background:var(--paper); text-align:center; font-size:1.1rem}
@@ -358,6 +379,11 @@ body.nogl #fatal{max-width:none}
       <button type="button" class="link" data-open="controls">Ver los controles</button>
       <button type="button" class="link" data-open="padcfg">Configurar mando o joystick</button>
       <button type="button" class="link" data-open="gfxsheet">Ajustar los gráficos</button>
+      <button type="button" class="link" data-open="audsheet">Ajustar el sonido</button>
+    </div>
+    <div id="menuPreload" class="quiet" role="status" aria-live="polite">
+      <span id="menuPreloadText">Preparando modelos 3D en segundo plano…</span>
+      <div class="load-bar" id="menuPreloadBar"><i id="menuPreloadFill"></i></div>
     </div>
     <p id="padMenu" class="quiet" hidden>Mando detectado. LB empieza con la República y RB con los sublevados.</p>
     <p class="note">Recreación didáctica. La batalla del Ebro costó decenas de miles de vidas en los dos bandos; el juego no toma partido por ninguno.</p>
@@ -401,6 +427,7 @@ body.nogl #fatal{max-width:none}
       <button type="button" class="link" data-open="controls">Ver los controles</button>
       <button type="button" class="link" data-open="padcfg">Configurar mando o joystick</button>
       <button type="button" class="link" data-open="gfxsheet">Ajustar los gráficos</button>
+      <button type="button" class="link" data-open="audsheet">Ajustar el sonido</button>
       <button type="button" class="link" data-open="duosheet">Dos jugadores</button>
       <button type="button" class="link" id="vrPauseBtn" hidden>Seguir en realidad virtual</button>
       <button type="button" class="link" data-open="vrsheet">Cómo jugar con gafas</button>
@@ -437,6 +464,58 @@ body.nogl #fatal{max-width:none}
     <div class="links"><button type="button" class="link" data-open="archive">Abrir el archivo de la batalla</button></div>
   </div>
 </section>
+
+<section id="loadScreen" class="screen scrim" hidden role="dialog" aria-modal="true" aria-label="Cargando campo de batalla">
+  <div class="sheet-in narrow">
+    <div class="load-head">
+      <span id="loadFlag" class="fl fl-rep" aria-hidden="true"></span>
+      <h2 id="loadTitle">Preparando el frente</h2>
+      <span id="loadPct" class="load-pct">0 %</span>
+    </div>
+    <p id="loadSub" class="quiet">Cargando los modelos 3D de soldados, armas y vehículos…</p>
+    <div class="load-bar" id="loadBar"><i id="loadFill"></i></div>
+    <ul id="loadItems" class="load-items"></ul>
+    <div id="loadWarn" class="vrstate no" role="alert" hidden>
+      <strong id="loadWarnTitle">No se han podido cargar los modelos 3D</strong>
+      <p id="loadWarnBody"></p>
+      <ul id="loadErrList" class="load-errlist" hidden></ul>
+    </div>
+    <div class="btnrow" id="loadBtns">
+      <button type="button" id="btnLoadContinue3D" class="primary" hidden>Jugar con los modelos cargados</button>
+      <button type="button" id="btnLoadNo3D" class="primary" hidden>Jugar sin modelos 3D</button>
+      <button type="button" id="btnLoadRetry" class="second" hidden>Reintentar carga</button>
+      <button type="button" id="btnLoadBack" class="second">Volver al menú</button>
+    </div>
+    <p id="loadTip" class="quiet"></p>
+  </div>
+</section>
+
+<aside id="audsheet" class="sheet small" hidden role="dialog" aria-label="Sonido">
+  <div class="sheet-head"><h2>Sonido</h2><button type="button" class="close">Cerrar</button></div>
+  <div class="sheet-body">
+    <p>Controla el volumen general o regula por separado las armas, las voces y las explosiones. Los cambios se aplican al momento y se guardan en este navegador.</p>
+    <div class="seg" role="group" aria-label="Estado del sonido">
+      <button type="button" data-audmute="0" aria-pressed="true"><strong>Sonido activado</strong><span>Se oyen armas, voces y efectos</span></button>
+      <button type="button" data-audmute="1" aria-pressed="false"><strong>Silenciar todo</strong><span>Apaga todo el audio del juego</span></button>
+    </div>
+    <fieldset class="opts">
+      <legend>Volúmenes</legend>
+      <div class="aud-list" id="audSliders">
+        <label class="sens" for="aMaster"><span>General (Master)</span><input type="range" id="aMaster" data-ak="master" min="0" max="100" step="1" value="100"><output id="aMasterOut">100 %</output></label>
+        <label class="sens" for="aWeapons"><span>Armas y recargas</span><input type="range" id="aWeapons" data-ak="weapons" min="0" max="100" step="1" value="100"><output id="aWeaponsOut">100 %</output></label>
+        <label class="sens" for="aVoices"><span>Voces de los soldados</span><input type="range" id="aVoices" data-ak="voices" min="0" max="100" step="1" value="100"><output id="aVoicesOut">100 %</output></label>
+        <label class="sens" for="aExplosions"><span>Explosiones y cañones</span><input type="range" id="aExplosions" data-ak="explosions" min="0" max="100" step="1" value="100"><output id="aExplosionsOut">100 %</output></label>
+        <label class="sens" for="aSfx"><span>Vehículos y efectos</span><input type="range" id="aSfx" data-ak="sfx" min="0" max="100" step="1" value="100"><output id="aSfxOut">100 %</output></label>
+      </div>
+    </fieldset>
+    <div class="btnrow">
+      <button type="button" id="audTestShot" class="second">Probar disparo</button>
+      <button type="button" id="audTestVoice" class="second">Probar voz</button>
+      <button type="button" id="audReset" class="second">Restablecer</button>
+    </div>
+    <p class="quiet">Para no repetir siempre las mismas frases, cada línea de voz (como «recargando» o «granada va») no vuelve a repetirse hasta pasado un minuto aunque se repita la acción.</p>
+  </div>
+</aside>
 
 <aside id="archive" class="sheet" hidden role="dialog" aria-label="Archivo de la batalla">
   <div class="sheet-head"><h2>Archivo de la batalla</h2><button type="button" class="close">Cerrar</button></div>
@@ -1911,8 +1990,12 @@ const PBR = {
 function stoneTexLoad() {
   const m = GFX_TOUCH || gfxTexLevel() === 0 ? '_m' : '';
   for (const k in PBR) for (const t of ['c', 'n']) {
-    const im = new Image(), key = 'mat_' + k + '_' + t;
-    im.onload = () => { TX[key] = { cv: im, tex: null, clamp: false }; txUpload(TX[key]); };
+    const key = 'mat_' + k + '_' + t;
+    if (TX[key] && TX[key].tex) { if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('textures', key, 1, 'ok'); continue; }
+    if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('textures', key, 0, 'loading');
+    const im = new Image();
+    im.onload = () => { TX[key] = { cv: im, tex: null, clamp: false }; txUpload(TX[key]); if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('textures', key, 1, 'ok'); };
+    im.onerror = () => { if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('textures', key, 1, 'err', k + '_' + t + m + '.jpg'); };
     im.src = k + '_' + t + m + '.jpg';
   }
 }
@@ -2269,13 +2352,51 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 /* ============ sonido sintetizado (disparos multicapa, eco del Ebro, mecánica de recarga y voces de época) ============ */
-let AC = null, master = null, noiseBuf = null, sfxActive = 0;
+const AUD_DEF = { mute: false, master: 1, weapons: 1, voices: 1, explosions: 1, sfx: 1 };
+const AUD = { ...AUD_DEF };
+function audLoad() {
+  try {
+    const o = JSON.parse(localStorage.getItem('ebro1938aud') || '{}') || {};
+    if (typeof o.mute === 'boolean') AUD.mute = o.mute;
+    for (const k of ['master', 'weapons', 'voices', 'explosions', 'sfx'])
+      if (typeof o[k] === 'number' && isFinite(o[k])) AUD[k] = clamp(o[k], 0, 1);
+  } catch (e) { }
+}
+function audSave() {
+  try { localStorage.setItem('ebro1938aud', JSON.stringify({ mute: AUD.mute, master: AUD.master, weapons: AUD.weapons, voices: AUD.voices, explosions: AUD.explosions, sfx: AUD.sfx })); } catch (e) { }
+}
+audLoad();
+
+let AC = null, master = null, busWpn = null, busVoz = null, busExp = null, busSfx = null, noiseBuf = null, sfxActive = 0;
 const listener = { x: 0, y: 0, z: 0, yaw: 0 };
+function audApply(immediate) {
+  const m = AUD.mute ? 0 : 0.62 * AUD.master;
+  if (typeof VOZ !== 'undefined') {
+    VOZ.on = !AUD.mute && AUD.master > 0.001 && AUD.voices > 0.001;
+    if (!VOZ.on) VOZ.stop();
+  }
+  if (!AC || !master) return;
+  const setG = (node, val) => {
+    if (!node) return;
+    if (immediate || AC.state !== 'running') node.gain.value = val;
+    else node.gain.setTargetAtTime(val, AC.currentTime, 0.025);
+  };
+  setG(master, m);
+  setG(busWpn, AUD.weapons);
+  setG(busVoz, AUD.voices);
+  setG(busExp, AUD.explosions);
+  setG(busSfx, AUD.sfx);
+}
 function audioInit() {
-  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  if (AC) { if (AC.state === 'suspended') AC.resume(); audApply(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = 0.62;
+    master = AC.createGain();
+    busWpn = AC.createGain(); busWpn.connect(master);
+    busVoz = AC.createGain(); busVoz.connect(master);
+    busExp = AC.createGain(); busExp.connect(master);
+    busSfx = AC.createGain(); busSfx.connect(master);
+    audApply(true);
     const comp = AC.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.16;
     master.connect(comp); comp.connect(AC.destination);
@@ -2294,18 +2415,19 @@ function sfxSpatial(x, y, z, maxD) {
   }
   return { d, pan };
 }
-function sfxPanNode(pan) {
-  if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(master); return p; }
-  return master;
+function sfxPanNode(pan, bus) {
+  const dst = bus || busSfx || master;
+  if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(dst); return p; }
+  return dst;
 }
-function sfxNoise(x, y, z, vol, dur, cut, rate, thump) {
+function sfxNoise(x, y, z, vol, dur, cut, rate, thump, bus) {
   if (!AC || AC.state !== 'running') return;
   const sp = sfxSpatial(x, y, z, 520); if (!sp) return;
   const { d, pan } = sp;
   if (sfxActive > 18 && d > 55) return;
   const t = AC.currentTime, v = vol / (1 + d / 17);
   if (v < 0.004) return;
-  const out = sfxPanNode(pan);
+  const out = sfxPanNode(pan, bus || busSfx);
   const src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = (rate || 1) * (0.94 + Math.random() * 0.12);
   const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(260, cut / (1 + d / 85));
   const g = AC.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur * (1 + d / 380));
@@ -2333,7 +2455,7 @@ function sfxShotLayered(kind, x, y, z, wid) {
     :                    { v: 0.58, dur: 0.16, cut: 4400, crack: 3200, thump: 215, rate: 1.42, tail: 0.16 };
   const t = AC.currentTime, v = cfg.v / (1 + d / 18);
   if (v < 0.004) return;
-  const out = sfxPanNode(pan);
+  const out = sfxPanNode(pan, busWpn);
   const jit = 0.94 + Math.random() * 0.12;
   /* 1. cuerpo de explosión en boca */
   const s1 = AC.createBufferSource(); s1.buffer = noiseBuf; s1.playbackRate.value = cfg.rate * jit;
@@ -2370,7 +2492,7 @@ function sfxShotLayered(kind, x, y, z, wid) {
     ge.gain.setValueAtTime(0.0001, t + dtE);
     ge.gain.exponentialRampToValueAtTime(v * 0.24, t + dtE + 0.03);
     ge.gain.exponentialRampToValueAtTime(0.0006, t + dtE + cfg.tail);
-    se.connect(fe); fe.connect(ge); ge.connect(master);
+    se.connect(fe); fe.connect(ge); ge.connect(busWpn || master);
     sfxActive++; se.onended = () => { sfxActive--; };
     se.start(t + dtE, Math.random() * 1.0, cfg.tail + 0.06);
   }
@@ -2378,49 +2500,49 @@ function sfxShotLayered(kind, x, y, z, wid) {
 const SFX = {
   shot(kind, x, y, z, wid) { sfxShotLayered(kind, x, y, z, wid); },
   boom(x, y, z) {
-    sfxNoise(x, y, z, 2.0, 1.45, 950, 0.45, 68);
+    sfxNoise(x, y, z, 2.0, 1.45, 950, 0.45, 68, busExp);
     if (!AC || AC.state !== 'running') return;
     const sp = sfxSpatial(x, y, z, 420); if (!sp || sp.d > 260) return;
-    const t = AC.currentTime, v = 1.2 / (1 + sp.d / 26), out = sfxPanNode(sp.pan);
+    const t = AC.currentTime, v = 1.2 / (1 + sp.d / 26), out = sfxPanNode(sp.pan, busExp);
     const o = AC.createOscillator(), g = AC.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(86, t); o.frequency.exponentialRampToValueAtTime(22, t + 0.75);
     g.gain.setValueAtTime(v * 0.7, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.95);
     /* gravilla y metralla cayendo tras la explosión */
     if (sp.d < 70 && sfxActive < 20) {
-      const o2 = rsOut(x, y, z, 0.26);
+      const o2 = rsOut(x, y, z, 0.26, busExp);
       if (o2) RS.rattle(o2, 1650, 5, 0.09, 0.22);
     }
   },
-  cannon(x, y, z) { sfxNoise(x, y, z, 1.85, 0.65, 2200, 0.68, 92); },
+  cannon(x, y, z) { sfxNoise(x, y, z, 1.85, 0.65, 2200, 0.68, 92, busExp); },
   click() {
     if (!AC || AC.state !== 'running') return;
-    const o = rsOut(null, 0, 0, 0.16); if (o) RS.click(o, 3400);
+    const o = rsOut(null, 0, 0, 0.16, busSfx); if (o) RS.click(o, 3400);
   },
   dryfire() {
     if (!AC || AC.state !== 'running') return;
-    const o = rsOut(null, 0, 0, 0.24); if (o) { RS.click(o, 4200); RS.clank(o, 2100, 0.012); }
+    const o = rsOut(null, 0, 0, 0.24, busWpn); if (o) { RS.click(o, 4200); RS.clank(o, 2100, 0.012); }
   },
   bolt() {
     if (!AC || AC.state !== 'running') return;
-    const o = rsOut(null, 0, 0, 0.22);
+    const o = rsOut(null, 0, 0, 0.22, busWpn);
     if (o) { RS.click(o, 2700); RS.slide(o, 1950, 1150, 0.12, 0.05); RS.clank(o, 1550, 0.17); RS.slide(o, 1200, 2050, 0.12, 0.24); RS.clank(o, 1750, 0.36); }
   },
   shell(delay) {
     if (!AC || AC.state !== 'running') return;
-    const o = rsOut(null, 0, 0, 0.09); if (o) RS.shell(o, 4400 + Math.random() * 900, delay || 0.38);
+    const o = rsOut(null, 0, 0, 0.09, busWpn); if (o) RS.shell(o, 4400 + Math.random() * 900, delay || 0.38);
   },
   step(water, sprint) {
     if (!AC || AC.state !== 'running') return;
-    const o = rsOut(null, 0, 0, sprint ? 0.11 : 0.075); if (!o) return;
+    const o = rsOut(null, 0, 0, sprint ? 0.11 : 0.075, busSfx); if (!o) return;
     if (water) { rsNoise(o, 950, 420, 0.9, 0.14, 'bandpass', 0, 1.1); rsNoise(o, 2200, 1100, 1.4, 0.09, 'bandpass', 0.02, 0.7); }
     else { rsNoise(o, 520, 190, 0.8, 0.065, 'lowpass', 0, 1.1); rsNoise(o, 1800 + Math.random() * 600, 900, 1.8, 0.04, 'bandpass', 0.01, 0.55); }
   },
-  hit() { sfxNoise(null, 0, 0, 0.24, 0.06, 1100, 0.85, 340); },
-  hurt() { sfxNoise(null, 0, 0, 0.38, 0.14, 480, 0.58, 86); },
+  hit() { sfxNoise(null, 0, 0, 0.24, 0.06, 1100, 0.85, 340, busSfx); },
+  hurt() { sfxNoise(null, 0, 0, 0.38, 0.14, 480, 0.58, 86, busSfx); },
   whizz() {
     if (!AC || AC.state !== 'running') return;
-    const o = rsOut(null, 0, 0, 0.20);
+    const o = rsOut(null, 0, 0, 0.20, busSfx);
     if (o) { rsNoise(o, 5400, 1400, 3.2, 0.11, 'bandpass', 0, 1.2); rsTone(o, 2600, 0.08, 0, 0.22, 0.35); }
   },
   whistle() {
@@ -2435,7 +2557,7 @@ const SFX = {
     lfo.connect(lfoG); lfoG.connect(o1.frequency); lfoG.connect(o2.frequency);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.075, t + 0.04);
     g.gain.setValueAtTime(0.075, t + dur - 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o1.connect(g); o2.connect(g); g.connect(master);
+    o1.connect(g); o2.connect(g); g.connect(busSfx || master);
     o1.start(t); o2.start(t); lfo.start(t);
     o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03); lfo.stop(t + dur + 0.03);
   },
@@ -2443,7 +2565,7 @@ const SFX = {
     if (!AC || AC.state !== 'running') return;
     if (on && !SFX.eng) {
       const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
-      o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(master); o.start(); SFX.eng = { o, g };
+      o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(busSfx || master); o.start(); SFX.eng = { o, g };
     }
     if (!SFX.eng) return;
     const t = AC.currentTime;
@@ -2460,24 +2582,45 @@ const SFX = {
       g.gain.setValueAtTime(0.0001, t + 0.15 + i * 0.16);
       g.gain.exponentialRampToValueAtTime(0.11, t + 0.18 + i * 0.16);
       g.gain.exponentialRampToValueAtTime(0.0008, t + 0.65 + i * 0.16);
-      o.connect(g); g.connect(master); o.start(t + 0.15 + i * 0.16); o.stop(t + 0.70 + i * 0.16);
+      o.connect(g); g.connect(busSfx || master); o.start(t + 0.15 + i * 0.16); o.stop(t + 0.70 + i * 0.16);
     });
+  },
+  previewShot() {
+    audioInit();
+    if (!AC) return;
+    const go = () => { audApply(true); sfxShotLayered('rifle', null, 0, 0, 'mosin'); };
+    if (AC.state === 'suspended') AC.resume().then(go).catch(() => {}); else go();
   }
 };
 
 /* ---------- voces grabadas reales (Batalla del Ebro, 1938): 3 voces distintas por bando y situación ---------- */
+const VOZ_HOT = [
+  'rep_0/granada_va', 'rep_1/granada_va', 'rep_2/granada_va',
+  'nat_0/granada_va', 'nat_1/granada_va', 'nat_2/granada_va',
+  'rep_0/recargando', 'rep_1/recargando', 'rep_2/recargando',
+  'nat_0/recargando', 'nat_1/recargando', 'nat_2/recargando',
+  'rep_0/herido_metralla', 'rep_1/herido_metralla', 'rep_2/herido_metralla',
+  'nat_0/herido_metralla', 'nat_1/herido_metralla', 'nat_2/herido_metralla',
+  'rep_0/al_suelo_granada', 'nat_0/cuerpo_tierra',
+  'rep_0/no_respirar', 'nat_0/no_siento_piernas'
+];
 const VOZ = {
-  on: true,
+  on: !AUD.mute && AUD.master > 0.001 && AUD.voices > 0.001,
   dir: 'voces',
   cache: new Map(),
+  rawCache: new Map(),
   pending: new Map(),
   active: new Set(),
   playerSrc: null,
   lastAt: -10,
   lastBotAt: -10,
   lastDeathAt: -10,
+  clipCooldown: 60,       // mínimo 60 s (1 minuto) antes de repetir la misma frase aunque se repita la acción
+  lastPhraseAt: {},
   lastClip: {},
   preloadStarted: false,
+  rawPreloadStarted: false,
+  previewIdx: 0,
   /* Clips omitidos en alguna voz concreta (rep_0 no grabó no_pasaran) */
   missing: { rep_0: { no_pasaran: true } },
   /* 0 = Bando republicano (rep_0..2), 1 = Bando sublevado/nacional (nat_0..2) */
@@ -2515,38 +2658,48 @@ const VOZ = {
       kill:      ['viva_espana', 'arriba_espana', 'adelante_victoria', 'santiago', 'grande_libre']
     }
   },
+  resetCooldowns() {
+    this.lastPhraseAt = {};
+    this.lastClip = {};
+  },
+  prefetchRaw() {
+    if (this.rawPreloadStarted || location.protocol === 'file:' || !window.fetch) return;
+    this.rawPreloadStarted = true;
+    let i = 0;
+    const step = () => {
+      if (i >= VOZ_HOT.length) return;
+      const batch = VOZ_HOT.slice(i, i + 4); i += 4;
+      Promise.all(batch.map(k => {
+        const url = this.dir + '/' + k + '.mp3';
+        if (this.cache.has(url) || this.rawCache.has(url)) return null;
+        return fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(ab => { if (ab) this.rawCache.set(url, ab); }).catch(() => null);
+      })).then(() => { if (i < VOZ_HOT.length) setTimeout(step, 250); });
+    };
+    setTimeout(step, 600);
+  },
   init() {
     if (this.preloadStarted || !AC) return;
     this.preloadStarted = true;
     /* Precarga ligera en segundo plano de clips frecuentes para respuesta inmediata */
-    const hot = [
-      'rep_0/granada_va', 'rep_1/granada_va', 'rep_2/granada_va',
-      'nat_0/granada_va', 'nat_1/granada_va', 'nat_2/granada_va',
-      'rep_0/recargando', 'rep_1/recargando', 'rep_2/recargando',
-      'nat_0/recargando', 'nat_1/recargando', 'nat_2/recargando',
-      'rep_0/herido_metralla', 'rep_1/herido_metralla', 'rep_2/herido_metralla',
-      'nat_0/herido_metralla', 'nat_1/herido_metralla', 'nat_2/herido_metralla',
-      'rep_0/al_suelo_granada', 'nat_0/cuerpo_tierra',
-      'rep_0/no_respirar', 'nat_0/no_siento_piernas'
-    ];
     let i = 0;
     const step = () => {
-      if (i >= hot.length || !AC) return;
-      const batch = hot.slice(i, i + 3); i += 3;
+      if (i >= VOZ_HOT.length || !AC) return;
+      const batch = VOZ_HOT.slice(i, i + 3); i += 3;
       Promise.all(batch.map(k => this.load(this.dir + '/' + k + '.mp3'))).then(() => {
-        if (i < hot.length) setTimeout(step, 350);
+        if (i < VOZ_HOT.length) setTimeout(step, 250);
       });
     };
-    setTimeout(step, 400);
+    setTimeout(step, 200);
   },
   load(url) {
     if (this.cache.has(url)) return Promise.resolve(this.cache.get(url));
     if (this.pending.has(url)) return this.pending.get(url);
     if (!AC) return Promise.resolve(null);
-    const p = fetch(url)
-      .then(r => r.ok ? r.arrayBuffer() : null)
+    const raw = this.rawCache.get(url);
+    const abP = raw ? Promise.resolve(raw.slice(0)) : fetch(url).then(r => r.ok ? r.arrayBuffer() : null);
+    const p = abP
       .then(ab => ab && AC ? AC.decodeAudioData(ab) : null)
-      .then(buf => { if (buf) this.cache.set(url, buf); this.pending.delete(url); return buf; })
+      .then(buf => { if (buf) { this.cache.set(url, buf); this.rawCache.delete(url); } this.pending.delete(url); return buf; })
       .catch(() => { this.pending.delete(url); return null; });
     this.pending.set(url, p);
     return p;
@@ -2556,21 +2709,22 @@ const VOZ = {
     this.active.clear();
     this.playerSrc = null;
   },
-  pickClip(team, cat, vIdx) {
+  pickClip(team, cat, vIdx, now) {
     const tKey = team === 1 ? 1 : 0;
     const bank = this.cats[tKey];
     const arr = bank && bank[cat];
     if (!arr || !arr.length) return null;
     const folder = (tKey === 1 ? 'nat_' : 'rep_') + vIdx;
     const miss = this.missing[folder];
-    const avail = miss ? arr.filter(c => !miss[c]) : arr;
+    const tNow = now !== undefined ? now : performance.now() * 0.001;
+    const avail = arr.filter(c => !(miss && miss[c]) && (tNow - (this.lastPhraseAt[c] ?? -1e9)) >= this.clipCooldown);
     if (!avail.length) return null;
     const lk = tKey + ':' + cat;
     const last = this.lastClip[lk];
     let pick = avail[(Math.random() * avail.length) | 0];
     if (avail.length > 1 && pick === last) pick = avail[(avail.indexOf(pick) + 1 + ((Math.random() * (avail.length - 1)) | 0)) % avail.length];
     this.lastClip[lk] = pick;
-    return this.dir + '/' + folder + '/' + pick + '.mp3';
+    return { clip: pick, url: this.dir + '/' + folder + '/' + pick + '.mp3' };
   },
   playBuf(buf, x, y, z, isPlayer, isDeath) {
     if (!buf || !AC || AC.state !== 'running') return;
@@ -2591,7 +2745,7 @@ const VOZ = {
     src.buffer = buf;
     const g = AC.createGain();
     g.gain.value = vol;
-    const out = sfxPanNode(pan);
+    const out = sfxPanNode(pan, busVoz);
     if (lpFreq > 0) {
       const f = AC.createBiquadFilter();
       f.type = 'lowpass'; f.frequency.value = lpFreq;
@@ -2607,6 +2761,18 @@ const VOZ = {
       if (this.playerSrc === src) this.playerSrc = null;
     };
     try { src.start(AC.currentTime); } catch (e) { this.active.delete(src); }
+  },
+  preview() {
+    audioInit();
+    if (!AC) return;
+    const samples = ['rep_1/animo_linea.mp3', 'nat_0/mantened_pos.mp3', 'rep_0/recargando.mp3', 'nat_1/granada_va.mp3'];
+    const url = this.dir + '/' + samples[this.previewIdx++ % samples.length];
+    const go = () => {
+      audApply(true);
+      if (!this.on) return;
+      this.load(url).then(buf => { if (buf && this.on) this.playBuf(buf, null, 0, 0, true, false); });
+    };
+    if (AC.state === 'suspended') AC.resume().then(go).catch(() => {}); else go();
   },
   say(team, cat, x, y, z, urgent, seed) {
     if (!this.on || !AC || AC.state !== 'running') return;
@@ -2625,8 +2791,11 @@ const VOZ = {
       if (now - this.lastBotAt < (urgent ? 1.1 : 2.6)) return;
     }
     const vIdx = ((((seed !== undefined && seed !== null ? seed : ((Math.random() * 997) | 0)) | 0) % 3) + 3) % 3;
-    const url = this.pickClip(team, cat, vIdx);
-    if (!url) return;
+    const picked = this.pickClip(team, cat, vIdx, now);
+    if (!picked) return;
+    const { clip, url } = picked;
+    const prevPhraseAt = this.lastPhraseAt[clip];
+    this.lastPhraseAt[clip] = now;
     if (isDeath) this.lastDeathAt = now;
     if (isPlayer) this.lastAt = now;
     else this.lastBotAt = now;
@@ -2636,9 +2805,13 @@ const VOZ = {
     } else {
       const reqAt = now;
       this.load(url).then(buf => {
-        if (!buf || !this.on || !AC || AC.state !== 'running') return;
-        if (typeof game !== 'undefined' && game.state !== 'play') return;
-        if (performance.now() * 0.001 - reqAt > 0.65) return;
+        if (!buf || !this.on || !AC || AC.state !== 'running' || (typeof game !== 'undefined' && game.state !== 'play') || performance.now() * 0.001 - reqAt > 0.65) {
+          if (this.lastPhraseAt[clip] === now) {
+            if (prevPhraseAt === undefined) delete this.lastPhraseAt[clip];
+            else this.lastPhraseAt[clip] = prevPhraseAt;
+          }
+          return;
+        }
         this.playBuf(buf, x, y, z, isPlayer, isDeath);
       });
     }
@@ -2648,7 +2821,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) VOZ.s
 
 /* ---------- sonidos de recarga y mecánica: cada arma con los suyos, al compás de su animación (chasquidos de acero,
    resortes de portilla, palanca, cerrojo, vainas de latón y roce del correaje). Los soldados de cerca también se oyen */
-function rsOut(x, y, z, vol) {
+function rsOut(x, y, z, vol, bus) {
   if (!AC || AC.state !== 'running' || !noiseBuf) return null;
   let d = 0, pan = 0;
   if (x !== null) {
@@ -2658,8 +2831,8 @@ function rsOut(x, y, z, vol) {
   }
   if (sfxActive > 26 && d > 5) return null;
   const v = vol / (1 + d / 3.8); if (v < 0.003) return null;
-  let dst = master;
-  if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(master); dst = p; }
+  let dst = bus || busWpn || master;
+  if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(dst); dst = p; }
   return { dst, v, t: AC.currentTime, lp: d > 2 ? Math.max(900, 9500 / (1 + d / 6)) : 0 };
 }
 function rsNoise(o, f0, f1, q, dur, type, at, vm) {
@@ -6582,7 +6755,7 @@ function drawSoldier(s) {
    revólver) van aparte, a su tamaño real, y se cuelgan del hueso «Arma_R» de la mano derecha: pistola → revólver; fusil, subfusil o
    fusil ametrallador → fusil. El jugador también es uno de ellos: en primera persona ve sus brazos y el arma de Blender.
    Si los ficheros no cargan (por ejemplo, abriendo el HTML suelto sin ellos), se siguen dibujando los soldados de cajas de siempre. */
-const SK = { ready: false, failed: false, chars: [null, null], leg: null, W: null, prog: null, U: {}, nj: 0, fid: 0, tex: [], bufs: [], err: '', u32: null, white: null, ident: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]) };
+const SK = { ready: false, failed: false, disabled: false, _loaded: false, chars: [null, null], leg: null, W: null, prog: null, U: {}, nj: 0, fid: 0, tex: [], bufs: [], err: '', u32: null, white: null, ident: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]) };
 /* por bando (REP, NAT), y las armas. Se aceptan GLB o glTF con el búfer incrustado (.json, que es lo que sirve la web del juego) */
 const SK_FILES = ['soldado_republicano.json', 'soldado_nacional.json'], SK_ARMAS = 'armas.json';
 const SK_H = 1.74;       // altura a la que se escalan los dos soldados: 1,74 m (los vehículos van a su medida real, ver «medidas reales»)
@@ -6605,8 +6778,46 @@ const SK_FPGUN = {
 
 /* los modelos se piden siempre al servidor (no la copia vieja del navegador) y sus texturas llevan la fecha del modelo:
    así nunca se mezcla un modelo viejo con una textura nueva al cambiar un arma */
-function assetFetch(f) { return fetch(f, { cache: 'no-cache' }); }
+function assetFetch(f, signal) { return fetch(f, signal ? { cache: 'no-cache', signal } : { cache: 'no-cache' }); }
 function assetVer(r) { const v = r.headers.get('last-modified') || r.headers.get('etag') || ''; return v.replace(/[^0-9A-Za-z]+/g, ''); }
+async function assetFetchBuf(f, onProg, stallMs) {
+  const ms = stallMs || 25000;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timedOut = false, timer = null;
+  const arm = () => { if (!ctrl) return; clearTimeout(timer); timer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, ms); };
+  arm();
+  try {
+    const r = await assetFetch(f, ctrl ? ctrl.signal : undefined);
+    if (!r.ok) throw new Error(f + ': ' + r.status);
+    const total = +(r.headers.get('content-length') || 0);
+    let buf;
+    if (r.body && r.body.getReader) {
+      const reader = r.body.getReader(), chunks = [];
+      let loaded = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        arm();
+        chunks.push(value);
+        loaded += value.byteLength;
+        if (onProg) onProg(loaded, total);
+      }
+      const out = new Uint8Array(loaded);
+      let off = 0;
+      for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+      buf = out.buffer;
+    } else {
+      buf = await r.arrayBuffer();
+      if (onProg) onProg(buf.byteLength, buf.byteLength);
+    }
+    return { buf, url: new URL(f, location.href).href, v: assetVer(r) };
+  } catch (e) {
+    if (timedOut) throw new Error(f + ': tiempo de espera agotado');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 function glbParse(buf) {
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546C67) {       // glTF en texto con el búfer en base64
@@ -7334,36 +7545,78 @@ function skRestore() {       // contexto de WebGL recuperado: se vuelve a subir 
   skProgram();
 }
 async function skLoad() {
+  if (SK._loaded) {
+    SK.failed = false; SK.err = '';
+    if (!SK.disabled) SK.ready = true;
+    return true;
+  }
+  SK.failed = false; SK.err = '';
+  const setP = (id, frac, state, err) => { if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('core', id, frac, state, err); };
+  for (const id of ['rep', 'nat', 'armas', 'leg']) setP(id, 0, 'loading');
   try {
     if (!window.fetch || !window.TextDecoder) throw new Error('navegador sin fetch');
     if (location.protocol === 'file:') throw new Error('abierto como fichero suelto: los modelos solo se cargan desde la web');
     SK.u32 = gl.getExtension('OES_element_index_uint');
     SK.vtf = skVTF();
-    const get = f => assetFetch(f).then(async r => { if (!r.ok) throw new Error(f + ': ' + r.status); const g = glbParse(await r.arrayBuffer()); g.url = new URL(f, location.href).href; g.v = assetVer(r); return g; });
+    const get = (f, id, est) => assetFetchBuf(f, (ld, tot) => {
+      const fr = tot > 0 ? Math.min(0.85, (ld / tot) * 0.85) : Math.min(0.80, (ld / (est || 8e6)) * 0.80);
+      setP(id, fr, 'loading');
+    }).then(res => {
+      const g = glbParse(res.buf); g.url = res.url; g.v = res.v;
+      setP(id, 0.9, 'loading');
+      return g;
+    });
     /* el legionario: el completo; el ligero solo con el detalle de los soldados en «Bajo» puesto a mano. Si uno no carga, el otro */
     MODELS_LIGHT_LOADED = modelsLight();
     const legP = (async () => {
+      let lastErr = '';
       for (const f of MODELS_LIGHT_LOADED ? [SK_LEG_M, SK_LEG] : [SK_LEG, SK_LEG_M]) {
-        try { const g = await get(f); skLegTexHD(g); return g; } catch (e) { console.warn('[legionario] ' + f + ' no se carga:', e && e.message || e); }
+        try { const g = await get(f, 'leg', MODELS_LIGHT_LOADED ? 24e6 : 38e6); skLegTexHD(g); return g; }
+        catch (e) { lastErr = String(e && e.message || e); console.warn('[legionario] ' + f + ' no se carga:', lastErr); }
       }
+      setP('leg', 1, 'err', 'Legionario: ' + (lastErr || 'no cargado'));
       return null;
     })();
-    const [g0, g1, ga] = await Promise.all([get(SK_FILES[0]), get(SK_FILES[1]), get(SK_ARMAS)]);
+    const [g0, g1, ga] = await Promise.all([
+      get(SK_FILES[0], 'rep', 6.5e6),
+      get(SK_FILES[1], 'nat', 8.6e6),
+      get(SK_ARMAS, 'armas', 10.2e6)
+    ]);
     SK.white = { img: null, tex: null }; skTexUpload(SK.white); SK.tex.push(SK.white);
-    SK.W = await skBuildWeapons(ga);
-    const chars = [await skBuild(g0, 0), await skBuild(g1, 1)];
+    SK.W = await skBuildWeapons(ga); setP('armas', 1, 'ok');
+    const c0 = await skBuild(g0, 0); setP('rep', 1, 'ok');
+    const c1 = await skBuild(g1, 1); setP('nat', 1, 'ok');
+    const chars = [c0, c1];
     for (const C of chars) skSetupWeapons(C);
     const maxU = gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS);
     let leg = null;
-    try { const gL = await legP; if (gL) { leg = await skBuild(gL, 2, SK.vtf ? 0 : maxU); if (!SK.vtf && leg.pal.length * 3 + 12 > maxU) throw new Error('demasiados huesos para esta tarjeta'); } }
-    catch (e) { leg = null; console.warn('[legionario] se usa el soldado nacional:', e && e.message || e); }
+    try {
+      const gL = await legP;
+      if (gL) {
+        leg = await skBuild(gL, 2, SK.vtf ? 0 : maxU);
+        if (!SK.vtf && leg.pal.length * 3 + 12 > maxU) throw new Error('demasiados huesos para esta tarjeta');
+        setP('leg', 1, 'ok');
+      }
+    } catch (e) {
+      leg = null;
+      const msg = String(e && e.message || e);
+      setP('leg', 1, 'err', 'Legionario: ' + msg);
+      console.warn('[legionario] se usa el soldado nacional:', msg);
+    }
     const nj = Math.max(chars[0].NJ, chars[1].NJ, leg ? leg.pal.length : 0);
     if (!SK.vtf && nj * 3 + 12 > maxU) throw new Error('la tarjeta solo admite ' + maxU + ' vectores por vértice');
     SK.leg = leg;
     SK.nj = nj; skProgram();
-    SK.chars = chars; SK.ready = true;
-  } catch (e) { SK.failed = true; SK.err = String(e && e.message || e); console.warn('[soldados 3D] se usan los de cajas:', SK.err); }
-  if (SK.ready) vmLoad();       // el Mosca y los carros de Blender, sin esperar por ellos (el Naranjero es el MP 28 del legionario)
+    SK.chars = chars; SK._loaded = true; SK.ready = !SK.disabled;
+    return true;
+  } catch (e) {
+    SK.failed = true; SK.err = String(e && e.message || e);
+    for (const id of ['rep', 'nat', 'armas', 'leg']) {
+      if (typeof PRELOAD !== 'undefined' && PRELOAD.groups.core.items[id]?.state !== 'ok') setP(id, 1, 'err', SK.err);
+    }
+    console.warn('[soldados 3D] se usan los de cajas:', SK.err);
+    return false;
+  }
 }
 
 /* ---------- animación ---------- */
@@ -9014,6 +9267,7 @@ addEventListener('keydown', e => {
     }
   } else if (e.code === 'Tab' && (game.state === 'pause' || game.state === 'end')) { e.preventDefault(); if (!e.repeat) toggleScoreSheet(); }
   else if (e.code === 'Escape' || (e.code === 'KeyP' && game.state === 'pause')) {
+    if ($('loadScreen') && !$('loadScreen').hidden) { PRELOAD.cancelPlay(); return; }
     if (!closeSheets() && game.state === 'pause') resumeGame();
   }
 });
@@ -9232,8 +9486,9 @@ function pollPad(dt) {
     }
     else if (st === 'end') { if (PH('score')) toggleScoreSheet(); else if (back) closeSheets(); else if (ok) { if (!closeSheets()) uiToMenu(); } }
     else if (st === 'menu') {
-      if (back) closeSheets();
-      else if (pad.std && hit(4)) startMatch(REP); else if (pad.std && hit(5)) startMatch(NAT);
+      if (back) { if ($('loadScreen') && !$('loadScreen').hidden) PRELOAD.cancelPlay(); else closeSheets(); }
+      else if ($('loadScreen') && !$('loadScreen').hidden) { /* esperando pantalla de carga */ }
+      else if (pad.std && hit(4)) requestPlay(REP); else if (pad.std && hit(5)) requestPlay(NAT);
     }
   }
   done();
@@ -11092,31 +11347,66 @@ function vmDrawT26(v, m, vp, ex, ey, ez) {
 }
 
 /* carga, cuando los soldados ya tienen su programa (los vehículos usan el mismo) */
+const VM_NAMES = { mosca: 'Caza I-16 Mosca', pz1: 'Carro Panzer I', t26n: 'Carro T-26 (sublevado)', t26: 'Carro T-26 (republicano)' };
+const VM_EST = { mosca: 7.7e6, pz1: 19.9e6, t26n: 12.1e6, t26: 12.1e6 };
+const VM_ORIG = {};
+function vmApplyWorldMeta(enable) {
+  for (const key of ['pz1', 't26n', 't26']) {
+    if (!world.vm || !world.vm[key]) continue;
+    if (!VM_ORIG[key]) VM_ORIG[key] = { ...world.vm[key] };
+    if (enable && VM3D[key]) {
+      const X = VM3D[key];
+      Object.assign(world.vm[key], { pivot: X.pivot, muzzle: X.muzzle, gunAt: X.gunAt, tipOff: X.tipOff, mgOff: X.mgOff, vm3d: true });
+    } else if (!enable && VM_ORIG[key]) {
+      Object.assign(world.vm[key], VM_ORIG[key]);
+      delete world.vm[key].vm3d;
+    }
+  }
+}
 async function vmLoad() {
-  if (!SK.ready) return;
-  const get = f => assetFetch(f).then(async r => { if (!r.ok) throw new Error(f + ': ' + r.status); const g = glbParse(await r.arrayBuffer()); g.url = new URL(f, location.href).href; g.v = assetVer(r); return g; });
+  if (!SK._loaded) return;
+  const setP = (k, frac, state, err) => { if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('vehicles', k, frac, state, err); };
   const one = async (key, setup, texMax) => {
+    if (VM3D[key]) { setP(key, 1, 'ok'); return; }
+    setP(key, 0, 'loading');
     const files = modelsLight() ? [VM_FILES_M[key], VM_FILES[key]] : [VM_FILES[key], VM_FILES_M[key]];
     for (let fi = 0; fi < files.length; fi++) try {
-      const g = await get(files[fi]);
+      const res = await assetFetchBuf(files[fi], (ld, tot) => {
+        const fr = tot > 0 ? Math.min(0.85, (ld / tot) * 0.85) : Math.min(0.80, (ld / (VM_EST[key] || 10e6)) * 0.80);
+        setP(key, fr, 'loading');
+      });
+      const g = glbParse(res.buf); g.url = res.url; g.v = res.v;
+      setP(key, 0.9, 'loading');
       /* las orugas del Panzer tienen 120 huesos: hace falta que la tarjeta los admita (se mira antes de subir nada) */
       const nj = Math.max(0, ...(g.j.skins || []).map(s => s.joints.length));
       if (!SK.vtf && nj * 3 + 12 > gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)) throw new Error('la tarjeta no admite ' + nj + ' huesos');
       const M = await vmBuild(g, texMax), X = setup(M);
       if (nj > SK.nj) { SK.nj = nj; skProgram(); }       // el programa de los soldados se rehace con sitio para ellos
       VM3D[key] = X;
-      if ((key === 'pz1' || key === 't26n' || key === 't26') && world.vm && world.vm[key]) Object.assign(world.vm[key], { pivot: X.pivot, muzzle: X.muzzle, gunAt: X.gunAt, tipOff: X.tipOff, mgOff: X.mgOff, vm3d: true });
-      X.file = files[fi]; return;
+      if (!SK.disabled) vmApplyWorldMeta(true);
+      X.file = files[fi];
+      setP(key, 1, 'ok');
+      return;
     } catch (e) {
       const last = fi === files.length - 1;
-      if (last) VM3D.err += key + ': ' + (e && e.message || e) + ' ';
-      console.warn('[' + key + ' 3D] ' + files[fi] + ' no carga' + (last ? ', se usa el modelo por código:' : ', se prueba la otra versión:'), e && e.message || e);
+      const msg = String(e && e.message || e);
+      if (last) {
+        VM3D.err += key + ': ' + msg + ' ';
+        setP(key, 1, 'err', (VM_NAMES[key] || key) + ': ' + msg);
+      }
+      console.warn('[' + key + ' 3D] ' + files[fi] + ' no carga' + (last ? ', se usa el modelo por código:' : ', se prueba la otra versión:'), msg);
     }
   };
-  await one('mosca', vmSetupMosca, gfxTexCap());       // texturas según «Calidad de las texturas»
-  await one('pz1', vmSetupPz1, gfxTexCap());
-  await one('t26n', vmSetupT26, gfxTexCap());
-  await one('t26', vmSetupT26, gfxTexCap());
+  const cap = gfxTexCap();
+  const tasks = [
+    () => one('mosca', vmSetupMosca, cap),
+    () => one('pz1', vmSetupPz1, cap),
+    () => one('t26n', vmSetupT26, cap),
+    () => one('t26', vmSetupT26, cap)
+  ];
+  let idx = 0;
+  const worker = async () => { while (idx < tasks.length) { const fn = tasks[idx++]; await fn(); } };
+  await Promise.all([worker(), worker()]);
 }
 
 /* ============ el «Naranjero» en primera persona (modelo de Blender) ============
@@ -11130,16 +11420,29 @@ const NFP = FPV.naranjero;       // nombre antiguo
 /* textura del modelo según la calidad elegida: lewis_1k / 2k / 4k / 8k */
 function gfxTexName(base) { return base + '_' + ['1k', '2k', '4k', '8k'][gfxTexLevel()] + '.jpg'; }
 async function fpvLoad(id) {
-  const F = FPV[id]; if (!F || F.M || F.busy || F.err) return;
+  if (SK.disabled) return;
+  const F = FPV[id]; if (!F || F.M || F.busy || F.err) {
+    if (F && F.M && typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', 'fpv:' + id, 1, 'ok');
+    return;
+  }
   F.busy = true;
+  const pk = 'fpv:' + id;
+  if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 0, 'loading');
   try {
-    const r = await assetFetch(F.file); if (!r.ok) throw new Error(F.file + ': ' + r.status);
-    const g = glbParse(await r.arrayBuffer()); g.url = new URL(F.file, location.href).href; g.v = assetVer(r);
+    const res = await assetFetchBuf(F.file, (ld, tot) => {
+      if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, tot > 0 ? Math.min(0.85, (ld / tot) * 0.85) : 0.4, 'loading');
+    });
+    const g = glbParse(res.buf); g.url = res.url; g.v = res.v;
     if (F.tex) for (const im of g.j.images || []) if (new RegExp('^' + F.tex + '_\\dk\\.jpg$').test(im.uri || '')) im.uri = gfxTexName(F.tex);
     const M = await vmBuild(g, gfxTexCap());
     for (const k of ['Cadera', 'Apuntar', 'Recarga']) if (!M.clips[k]) throw new Error('falta el clip ' + k);
     F.P = vmState(M); F.Q = vmState(M); F.P.fid = 0; F.M = M;
-  } catch (e) { F.err = String(e && e.message || e); console.warn('[' + id + ' 1P] se usa el de código:', F.err); }
+    if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 1, 'ok');
+  } catch (e) {
+    F.err = String(e && e.message || e);
+    if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 1, 'err', id + ' (1P): ' + F.err);
+    console.warn('[' + id + ' 1P] se usa el de código:', F.err);
+  }
   F.busy = false;
 }
 function nfpLoad() { fpvLoad('naranjero'); }
@@ -11202,14 +11505,28 @@ function nfpDraw(camWorld, p, w) { return fpvDraw('naranjero', camWorld, p, w, p
 /* armas texturadas de Blender en manos de los soldados, en el suelo y (si no hay brazos de Blender) en primera persona; de lejos, la de código.
    hd: textura según la calidad elegida (se ve de cerca en primera persona); si no, 2k o 1k. bolt: tiene el nodo «Cerrojo», que se anima */
 async function tpLoad(id) {
-  const T = TPM[id]; if (!T || T.M || T.busy || T.err) return; T.busy = true;
+  if (SK.disabled) return;
+  const T = TPM[id]; if (!T || T.M || T.busy || T.err) {
+    if (T && T.M && typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', 'tp:' + id, 1, 'ok');
+    return;
+  }
+  T.busy = true;
+  const pk = 'tp:' + id;
+  if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 0, 'loading');
   try {
-    const r = await assetFetch(T.file); if (!r.ok) throw new Error(T.file + ': ' + r.status);
-    const g = glbParse(await r.arrayBuffer()); g.url = new URL(T.file, location.href).href; g.v = assetVer(r);
+    const res = await assetFetchBuf(T.file, (ld, tot) => {
+      if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, tot > 0 ? Math.min(0.85, (ld / tot) * 0.85) : 0.4, 'loading');
+    });
+    const g = glbParse(res.buf); g.url = res.url; g.v = res.v;
     for (const im of g.j.images || []) im.uri = T.hd ? gfxTexName(T.tex) : T.tex + '_' + (gfxTexLevel() >= 1 ? '2k' : '1k') + '.jpg';
     const M = await vmBuild(g, gfxTexCap());
     T.P = vmState(M); vmWorld(M, T.P); T.P.fid = 1; T.bu = undefined; T.M = M;
-  } catch (e) { T.err = String(e && e.message || e); console.warn('[' + id + '] se usa la de código:', T.err); }
+    if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 1, 'ok');
+  } catch (e) {
+    T.err = String(e && e.message || e);
+    if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 1, 'err', id + ': ' + T.err);
+    console.warn('[' + id + '] se usa la de código:', T.err);
+  }
   T.busy = false;
 }
 function lewisTpLoad() { return tpLoad('lewis'); }
@@ -11362,6 +11679,9 @@ const planes = [], shells = [];
 function startMatch(team) {
   if (duo.role === 'guest') duoStop(true);       // quien estaba unido a otra partida empieza la suya
   audioInit();
+  VOZ.resetCooldowns();
+  if (typeof PRELOAD !== 'undefined') { clearTimeout(PRELOAD.enterTimer); PRELOAD.enterTimer = null; PRELOAD.pendingTeam = null; }
+  if ($('loadScreen')) $('loadScreen').hidden = true;
   Object.assign(game, { team, time: 0, tickets: [300, 300], bleedAcc: [0, 0], bleedT: 1, eventT: 45, eventI: 0, floodT: 0, winner: -1, firstDeploy: true, respawnT: 0, selClass: 0, shake: 0, killer: null, camOff: 0, vehTold: {} });
   resetVehicles(); resetAA(); towerOcc.length = 0; tommyReset();
   waterY = 0; pasarela.on = true; navBuild(); tnavBuild();
@@ -12096,7 +12416,7 @@ function duoUiBoot() {
   $('duoStop').addEventListener('click', () => { duoStop(); renderDuoSheet(); });
   $('duoLeave').addEventListener('click', () => { duoStop(); $('duosheet').hidden = true; });
   $('duoBack').addEventListener('click', () => { $('duosheet').hidden = true; if (game.state === 'pause') resumeGame(); });
-  document.querySelectorAll('[data-duoteam]').forEach(b => b.addEventListener('click', () => { $('duosheet').hidden = true; startMatch(+b.dataset.duoteam); }));
+  document.querySelectorAll('[data-duoteam]').forEach(b => b.addEventListener('click', () => { $('duosheet').hidden = true; requestPlay(+b.dataset.duoteam); }));
   /* un anfitrión que recibe a alguien por el canal local mientras busca: contesta a las preguntas */
   setInterval(() => { if (!$('duosheet').hidden) { if (!duo.role) try { duo.bc && duo.bc.postMessage({ k: 'ebro', from: duo.tab, ask: 1 }); } catch (e) { } renderDuoSheet(); } }, 1500);
   addEventListener('pagehide', () => { if (duo.role) duoStop(true); });
@@ -12529,13 +12849,14 @@ function uiDeployTick() {
 }
 function uiShowPlay() {
   $('deploy').hidden = true; $('hud').hidden = false; $('ov').hidden = false; $('touch').hidden = !input.touch; hudT = 0;
-  if (xr.on) { if (!uiShowPlay.vrTold) { uiShowPlay.vrTold = true; showHint('Apunta con el arma que llevas en la mano derecha y dispara con el gatillo. Acércala a la cara para mirar por el alza. Stick izquierdo para andar, derecho para girar. Y: pausa.'); } }
+  if (typeof PRELOAD !== 'undefined' && PRELOAD.no3d) showHint('Jugando sin modelos 3D: soldados, armas y vehículos en modo simplificado.');
+  else if (xr.on) { if (!uiShowPlay.vrTold) { uiShowPlay.vrTold = true; showHint('Apunta con el arma que llevas en la mano derecha y dispara con el gatillo. Acércala a la cara para mirar por el alza. Stick izquierdo para andar, derecho para girar. Y: pausa.'); } }
   else if (!input.touch && !input.pad && !input.locked && !lockOff()) showHint('Haz clic en la escena para capturar el ratón y apuntar con él. Esc pone el juego en pausa.');
   else if (input.touch && !uiShowPlay.told) { uiShowPlay.told = true; showHint(innerHeight > innerWidth ? 'Gira el teléfono: en horizontal se ve y se maneja mejor. En Pausa puedes activar el giroscopio para mirar moviendo el móvil.' : 'Izquierda: moverte. Derecha: mirar. En Pausa puedes activar el giroscopio para mirar moviendo el móvil.'); }
 }
 function showHint(t) { const h = $('hint'); h.textContent = t; h.hidden = false; clearTimeout(showHint.t); showHint.t = setTimeout(() => { h.hidden = true; }, 6000); }
 function uiResetMatch() {
-  $('feed').innerHTML = ''; $('parte').hidden = true; $('end').hidden = true; $('menu').hidden = true; $('archive').hidden = true; $('controls').hidden = true; $('scoreSheet').hidden = true;
+  $('feed').innerHTML = ''; $('parte').hidden = true; $('end').hidden = true; $('menu').hidden = true; $('loadScreen').hidden = true; $('archive').hidden = true; $('controls').hidden = true; $('scoreSheet').hidden = true; $('audsheet').hidden = true;
   $('flagRow').innerHTML = FLAGS.filter(f => f.base === undefined).map(f => '<li id="fl' + f.id + '">' + f.id + '</li>').join('');
 }
 function uiShowEnd() {
@@ -12579,14 +12900,14 @@ function uiResize() {
 /* cierra el panel lateral que esté abierto (marcador, archivo, controles); devuelve true si había alguno */
 function closeSheets() {
   let any = false;
-  for (const id of ['scoreSheet', 'archive', 'controls', 'padcfg', 'vrsheet', 'gfxsheet', 'duosheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; any = true; }
+  for (const id of ['scoreSheet', 'archive', 'controls', 'padcfg', 'vrsheet', 'gfxsheet', 'audsheet', 'duosheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; any = true; }
   return any;
 }
 function showScore(on) {
   scoreOn = on && game.state === 'play'; $('score').hidden = !scoreOn;
   if (scoreOn) renderScore();
 }
-function uiToMenu() { VOZ.stop(); game.state = 'menu'; for (const id of ['pause', 'end', 'deploy', 'hud', 'ov', 'touch', 'score', 'scoreSheet']) $(id).hidden = true; $('menu').hidden = false; menuProg = 1; drawMenuMap(); }
+function uiToMenu() { VOZ.stop(); VOZ.resetCooldowns(); game.state = 'menu'; for (const id of ['pause', 'end', 'deploy', 'hud', 'ov', 'touch', 'score', 'scoreSheet', 'loadScreen']) $(id).hidden = true; $('menu').hidden = false; menuProg = 1; drawMenuMap(); if (typeof PRELOAD !== 'undefined') { PRELOAD.pendingTeam = null; PRELOAD.renderMenu(); } }
 const STD_BTN = ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'Select', 'Start', 'L3', 'R3', 'Cruceta ↑', 'Cruceta ↓', 'Cruceta ←', 'Cruceta →'];
 const STD_AX = ['Palanca izquierda ↔', 'Palanca izquierda ↕', 'Palanca derecha ↔', 'Palanca derecha ↕'];
 function uiPad() {
@@ -13678,13 +13999,307 @@ function gfxUiBoot() {
   $('gFps').addEventListener('change', e => { GFX.fps = e.target.checked; gfxApply(); gfxSave(); });
 }
 
+/* ---- ajustes de sonido: panel ---- */
+function renderAudSheet() {
+  document.querySelectorAll('[data-audmute]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.audmute === '1') === AUD.mute ? 'true' : 'false'));
+  const box = $('audSliders'); if (box) box.classList.toggle('muted', AUD.mute);
+  document.querySelectorAll('[data-ak]').forEach(inp => {
+    const k = inp.dataset.ak, pct = Math.round(clamp(AUD[k], 0, 1) * 100);
+    inp.value = String(pct);
+    const out = $(inp.id + 'Out'); if (out) out.textContent = pct === 0 ? '0 %' : pct + ' %';
+  });
+}
+function audUiBoot() {
+  document.querySelectorAll('[data-audmute]').forEach(b => b.addEventListener('click', () => {
+    AUD.mute = b.dataset.audmute === '1';
+    audApply(); audSave(); renderAudSheet();
+    if (!AUD.mute) { audioInit(); SFX.click(); }
+  }));
+  document.querySelectorAll('[data-ak]').forEach(inp => inp.addEventListener('input', () => {
+    const k = inp.dataset.ak, v = clamp((+inp.value || 0) / 100, 0, 1);
+    AUD[k] = v;
+    if (v > 0 && AUD.mute && k === 'master') AUD.mute = false;
+    audApply(); audSave(); renderAudSheet();
+  }));
+  $('audTestShot').addEventListener('click', () => { if (AUD.mute) { AUD.mute = false; audApply(); audSave(); renderAudSheet(); } SFX.previewShot(); });
+  $('audTestVoice').addEventListener('click', () => { if (AUD.mute) { AUD.mute = false; audApply(); audSave(); renderAudSheet(); } VOZ.preview(); });
+  $('audReset').addEventListener('click', () => {
+    Object.assign(AUD, AUD_DEF);
+    audApply(); audSave(); renderAudSheet();
+    audioInit(); SFX.click();
+  });
+  renderAudSheet();
+}
+
+/* ---- precarga inmediata de modelos 3D y pantalla de carga con aviso de fallo ---- */
+const PRELOAD = {
+  started: false,
+  running: false,
+  done: false,
+  coreFailed: false,
+  no3d: false,
+  pendingTeam: null,
+  enterTimer: null,
+  groups: {
+    core:     { label: 'Soldados y armas base', weight: 0.48, keys: ['rep', 'nat', 'armas', 'leg'], items: {} },
+    vehicles: { label: 'Vehículos y aviación', weight: 0.30, keys: ['mosca', 'pz1', 't26n', 't26'], items: {} },
+    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24'], items: {} },
+    textures: { label: 'Texturas del terreno', weight: 0.08, keys: Object.keys(PBR).flatMap(k => ['mat_' + k + '_c', 'mat_' + k + '_n']), items: {} }
+  },
+  initItems() {
+    for (const gk in this.groups) {
+      const g = this.groups[gk];
+      for (const id of g.keys) if (!g.items[id]) g.items[id] = { frac: 0, state: 'pending', err: '' };
+    }
+  },
+  setItem(gk, id, frac, state, err) {
+    const g = this.groups[gk]; if (!g) return;
+    if (!g.items[id]) g.items[id] = { frac: 0, state: 'pending', err: '' };
+    const it = g.items[id];
+    it.frac = clamp(frac || 0, 0, 1);
+    if (state) it.state = state;
+    if (err !== undefined) it.err = err || '';
+    this.renderMenu();
+    if ($('loadScreen') && !$('loadScreen').hidden) this.renderLoadScreen();
+  },
+  groupStats(gk) {
+    const g = this.groups[gk], keys = g.keys, n = keys.length || 1;
+    let sum = 0, ok = 0, err = 0, skip = 0;
+    const errs = [];
+    for (const id of keys) {
+      const it = g.items[id] || { frac: 0, state: 'pending', err: '' };
+      sum += it.state === 'ok' || it.state === 'err' || it.state === 'skip' ? 1 : it.frac;
+      if (it.state === 'ok') ok++;
+      else if (it.state === 'err') { err++; if (it.err) errs.push(it.err); }
+      else if (it.state === 'skip') skip++;
+    }
+    return { label: g.label, total: n, ok, err, skip, done: ok + err + skip, frac: sum / n, errs };
+  },
+  overallProgress() {
+    let acc = 0, wSum = 0;
+    for (const gk in this.groups) {
+      const g = this.groups[gk], st = this.groupStats(gk);
+      acc += st.frac * g.weight; wSum += g.weight;
+    }
+    return clamp(wSum > 0 ? acc / wSum : 0, 0, 1);
+  },
+  modelErrors() {
+    const out = [];
+    if (SK.failed && SK.err) out.push('Soldados y armas: ' + SK.err);
+    for (const gk of ['core', 'vehicles', 'weapons']) {
+      for (const e of this.groupStats(gk).errs) if (!out.includes(e)) out.push(e);
+    }
+    return out;
+  },
+  setNo3D(on) {
+    this.no3d = !!on;
+    SK.disabled = !!on;
+    SK.ready = !on && SK._loaded;
+    vmApplyWorldMeta(!on);
+    this.renderMenu();
+  },
+  async preloadWeapons3D() {
+    if (!SK._loaded) return;
+    const tasks = [
+      ...Object.keys(FPV).map(id => () => fpvLoad(id)),
+      ...Object.keys(TPM).map(id => () => tpLoad(id))
+    ];
+    let idx = 0;
+    const worker = async () => { while (idx < tasks.length) { const fn = tasks[idx++]; await fn(); } };
+    await Promise.all([worker(), worker(), worker()]);
+  },
+  async runModels() {
+    if (this.running) return;
+    this.running = true;
+    this.done = false;
+    this.coreFailed = false;
+    this.renderMenu();
+    if ($('loadScreen') && !$('loadScreen').hidden) this.renderLoadScreen();
+    const ok = await skLoad();
+    if (ok && SK._loaded) {
+      this.coreFailed = false;
+      await Promise.all([vmLoad(), this.preloadWeapons3D()]);
+    } else {
+      this.coreFailed = true;
+      for (const gk of ['vehicles', 'weapons']) {
+        for (const id of this.groups[gk].keys) {
+          if (this.groups[gk].items[id]?.state !== 'ok') this.setItem(gk, id, 1, 'skip', '');
+        }
+      }
+    }
+    this.running = false;
+    this.done = true;
+    this.renderMenu();
+    if ($('loadScreen') && !$('loadScreen').hidden) {
+      this.renderLoadScreen();
+      this.maybeAutoEnter();
+    }
+  },
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.initItems();
+    stoneTexLoad();
+    VOZ.prefetchRaw();
+    this.runModels();
+  },
+  retry() {
+    if (this.running) return;
+    clearTimeout(this.enterTimer); this.enterTimer = null;
+    this.setNo3D(false);
+    if (!SK._loaded) { SK.failed = false; SK.err = ''; }
+    VM3D.err = '';
+    for (const id in FPV) if (!FPV[id].M) FPV[id].err = '';
+    for (const id in TPM) if (!TPM[id].M) TPM[id].err = '';
+    for (const gk of ['core', 'vehicles', 'weapons']) {
+      for (const id of this.groups[gk].keys) {
+        const it = this.groups[gk].items[id];
+        if (it && it.state !== 'ok') { it.frac = 0; it.state = 'pending'; it.err = ''; }
+      }
+    }
+    stoneTexLoad();
+    this.runModels();
+  },
+  cancelPlay() {
+    clearTimeout(this.enterTimer); this.enterTimer = null;
+    this.pendingTeam = null;
+    if ($('loadScreen')) $('loadScreen').hidden = true;
+  },
+  maybeAutoEnter() {
+    if (this.pendingTeam === null || !$('loadScreen') || $('loadScreen').hidden) return;
+    if (!this.done || this.coreFailed || this.no3d) return;
+    if (this.modelErrors().length > 0) return;
+    if (this.enterTimer) return;
+    const team = this.pendingTeam;
+    this.enterTimer = setTimeout(() => {
+      this.enterTimer = null;
+      if (this.pendingTeam === team && !$('loadScreen').hidden) startMatch(team);
+    }, 260);
+  },
+  renderMenu() {
+    const txt = $('menuPreloadText'), fill = $('menuPreloadFill'), bar = $('menuPreloadBar');
+    if (!txt || !fill || !bar) return;
+    const pct = Math.round(this.overallProgress() * 100);
+    fill.style.width = pct + '%';
+    const errs = this.modelErrors();
+    bar.classList.toggle('err', this.coreFailed || (this.done && errs.length > 0));
+    bar.classList.toggle('ok', !this.coreFailed && this.done && errs.length === 0 && !this.no3d);
+    if (this.no3d) {
+      txt.textContent = 'Modo sin modelos 3D activo (soldados y vehículos simplificados).';
+    } else if (this.coreFailed) {
+      txt.textContent = 'Aviso: no se pudieron cargar los modelos 3D. Al jugar podrás entrar sin ellos o reintentar.';
+    } else if (!this.done) {
+      txt.textContent = 'Precargando modelos 3D en segundo plano… ' + pct + ' %';
+    } else if (errs.length > 0) {
+      txt.textContent = 'Modelos principales cargados con ' + errs.length + (errs.length === 1 ? ' aviso.' : ' avisos.');
+    } else {
+      txt.textContent = 'Modelos 3D y texturas listos (' + pct + ' %).';
+    }
+  },
+  renderLoadScreen() {
+    const scr = $('loadScreen'); if (!scr || scr.hidden) return;
+    const pct = Math.round(this.overallProgress() * 100);
+    const errs = this.modelErrors();
+    const hasFail = this.coreFailed || (this.done && errs.length > 0);
+    $('loadPct').textContent = pct + ' %';
+    $('loadFill').style.width = pct + '%';
+    $('loadBar').classList.toggle('err', hasFail);
+    $('loadBar').classList.toggle('ok', !hasFail && this.done);
+
+    const rows = ['core', 'vehicles', 'weapons', 'textures'].map(gk => {
+      const st = this.groupStats(gk);
+      let tag = 'Pendiente', cls = '';
+      if (st.skip === st.total) { tag = 'No disponible'; cls = 'err'; }
+      else if (st.done >= st.total && st.err === 0) { tag = 'Listo (' + st.ok + '/' + st.total + ')'; cls = 'ok'; }
+      else if (st.done >= st.total && st.err > 0) { tag = st.ok > 0 ? 'Parcial (' + st.ok + '/' + st.total + ')' : 'Error'; cls = 'err'; }
+      else { tag = 'Cargando… ' + Math.round(st.frac * 100) + ' %'; }
+      return '<li><span>' + st.label + '</span><span class="load-tag ' + cls + '">' + tag + '</span></li>';
+    });
+    $('loadItems').innerHTML = rows.join('');
+
+    const warn = $('loadWarn'), wTitle = $('loadWarnTitle'), wBody = $('loadWarnBody'), wList = $('loadErrList');
+    const bCont = $('btnLoadContinue3D'), bNo3D = $('btnLoadNo3D'), bRetry = $('btnLoadRetry');
+
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if (this.coreFailed) {
+      $('loadSub').textContent = 'Ha ocurrido un fallo al cargar los modelos 3D.';
+      warn.hidden = false;
+      wTitle.textContent = 'No se han podido cargar los modelos 3D';
+      wBody.textContent = 'Motivo: ' + (SK.err || 'no se pudieron descargar los archivos 3D') + '. Puedes jugar igualmente sin los modelos 3D: los soldados, las armas y los vehículos se mostrarán con sus modelos simplificados hechos por código.';
+      wList.hidden = errs.length === 0;
+      wList.innerHTML = errs.slice(0, 5).map(e => '<li>' + esc(e) + '</li>').join('');
+      bCont.hidden = true;
+      bNo3D.hidden = false; bNo3D.className = 'primary'; bNo3D.textContent = 'Jugar sin modelos 3D';
+      bRetry.hidden = false;
+    } else if (this.done && errs.length > 0) {
+      $('loadSub').textContent = 'La carga ha terminado con avisos en algunos modelos 3D.';
+      warn.hidden = false;
+      wTitle.textContent = 'Algunos modelos 3D no se han podido cargar';
+      wBody.textContent = 'Los soldados principales sí están listos, pero fallaron algunos vehículos o armas. Puedes jugar con los modelos cargados (el resto usará modelos simplificados), jugar sin modelos 3D o reintentar.';
+      wList.hidden = false;
+      wList.innerHTML = errs.slice(0, 6).map(e => '<li>' + esc(e) + '</li>').join('');
+      bCont.hidden = false; bCont.className = 'primary'; bCont.textContent = 'Jugar con los modelos cargados';
+      bNo3D.hidden = false; bNo3D.className = 'second'; bNo3D.textContent = 'Jugar sin modelos 3D';
+      bRetry.hidden = false;
+    } else if (this.done && this.no3d) {
+      $('loadSub').textContent = 'Los modelos 3D ya están disponibles, aunque tenías activo el modo sin modelos 3D.';
+      warn.hidden = true;
+      bCont.hidden = false; bCont.className = 'primary'; bCont.textContent = 'Jugar con modelos 3D';
+      bNo3D.hidden = false; bNo3D.className = 'second'; bNo3D.textContent = 'Seguir sin modelos 3D';
+      bRetry.hidden = true;
+    } else if (this.done) {
+      $('loadSub').textContent = 'Modelos 3D listos. Preparando el despliegue…';
+      warn.hidden = true;
+      bCont.hidden = true; bNo3D.hidden = true; bRetry.hidden = true;
+    } else {
+      $('loadSub').textContent = SK._loaded ? 'Soldados listos. Terminando de cargar vehículos y armas…' : 'Cargando los modelos 3D de soldados, armas y vehículos…';
+      warn.hidden = true;
+      bCont.hidden = !SK._loaded;
+      if (SK._loaded) { bCont.className = 'second'; bCont.textContent = 'Entrar ya (seguir cargando)'; }
+      bNo3D.hidden = false; bNo3D.className = 'second'; bNo3D.textContent = 'Jugar sin modelos 3D';
+      bRetry.hidden = true;
+    }
+  }
+};
+
+function requestPlay(team) {
+  audioInit();
+  if (xr.on) { startMatch(team); return; }
+  PRELOAD.start();
+  clearTimeout(PRELOAD.enterTimer); PRELOAD.enterTimer = null;
+  PRELOAD.pendingTeam = team;
+  const fl = $('loadFlag');
+  fl.className = 'fl ' + (team === NAT ? 'fl-nat' : 'fl-rep');
+  $('loadTitle').textContent = TEAM[team].army;
+  $('loadTip').textContent = pick(FACTS);
+  $('loadScreen').hidden = false;
+  PRELOAD.renderLoadScreen();
+  PRELOAD.maybeAutoEnter();
+}
+
+function loadUiBoot() {
+  $('btnLoadContinue3D').addEventListener('click', () => {
+    if (PRELOAD.pendingTeam === null) return;
+    PRELOAD.setNo3D(false);
+    startMatch(PRELOAD.pendingTeam);
+  });
+  $('btnLoadNo3D').addEventListener('click', () => {
+    if (PRELOAD.pendingTeam === null) return;
+    PRELOAD.setNo3D(true);
+    const team = PRELOAD.pendingTeam;
+    startMatch(team);
+  });
+  $('btnLoadRetry').addEventListener('click', () => { PRELOAD.retry(); });
+  $('btnLoadBack').addEventListener('click', () => { PRELOAD.cancelPlay(); });
+}
+
 /* ---- arranque ---- */
 (function boot() {
-  stoneTexLoad();       // fotos de muro de piedra para las casas
+  PRELOAD.start();      // precarga inmediata de modelos 3D, texturas y voces al entrar en la página
   topo = buildTopo(); buildArchive();
-  document.querySelectorAll('.side').forEach(b => b.addEventListener('click', () => startMatch(+b.dataset.team)));
-  const open = id => () => { $(id).hidden = false; if (id === 'padcfg') renderPadCfg(); if (id === 'scoreSheet') renderScoreSheet(); if (id === 'vrsheet') { xr.err = ''; renderVrSheet(); } if (id === 'gfxsheet') renderGfxSheet(); if (id === 'duosheet') { duoListen(); renderDuoSheet(); } $(id).querySelector('.close').focus(); };
-  gfxUiBoot(); duoUiBoot();
+  document.querySelectorAll('.side').forEach(b => b.addEventListener('click', () => requestPlay(+b.dataset.team)));
+  const open = id => () => { $(id).hidden = false; if (id === 'padcfg') renderPadCfg(); if (id === 'scoreSheet') renderScoreSheet(); if (id === 'vrsheet') { xr.err = ''; renderVrSheet(); } if (id === 'gfxsheet') renderGfxSheet(); if (id === 'audsheet') renderAudSheet(); if (id === 'duosheet') { duoListen(); renderDuoSheet(); } $(id).querySelector('.close').focus(); };
+  gfxUiBoot(); audUiBoot(); loadUiBoot(); duoUiBoot();
   $('padcfg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !pad.map) return;
     if (b.dataset.bind) {
@@ -13740,10 +14355,10 @@ function gfxUiBoot() {
   new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme); } catch (e) { }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (game.state === 'menu') drawMenuMap(); });
-  vrBoot(); skLoad();
+  vrBoot();
   resize(); animateMenu();
   requestAnimationFrame(frame);
-  window.__ebro = { VM3D, game, soldiers, FLAGS, input, xr, SK, WEAPONS, groundAt, VEG, GFX, GRC, gfxPreset, gfxApply, cam, world, duo, vehicles, get P() { return P; }, skDbg: { SK_GRIPF, skBlend, skGlobals, m4joint, skLegDispBlend, _lfp, M4, SK_LEGSIGHT, skLegGrip, SK_LEGGRIP, skReach, skBonesTo, SK_LEG_FWD, SK_LEG_RELIEF, SK_LEG_HIP, gunDrops, gunNear, gunPick, gunGet }, tommy: { TOMMY, takeTommy, tommyNear, tommyCan }, aaDbg: { aaGuns, manAA, leaveAA }, navDbg: { NAV, navPath, navLine, navBuild, update, TNAV, tnavPath, tnavBuild } };
+  window.__ebro = { VM3D, game, soldiers, FLAGS, input, xr, SK, WEAPONS, groundAt, VEG, GFX, GRC, AUD, VOZ, PRELOAD, gfxPreset, gfxApply, cam, world, duo, vehicles, get P() { return P; }, skDbg: { SK_GRIPF, skBlend, skGlobals, m4joint, skLegDispBlend, _lfp, M4, SK_LEGSIGHT, skLegGrip, SK_LEGGRIP, skReach, skBonesTo, SK_LEG_FWD, SK_LEG_RELIEF, SK_LEG_HIP, gunDrops, gunNear, gunPick, gunGet }, tommy: { TOMMY, takeTommy, tommyNear, tommyCan }, aaDbg: { aaGuns, manAA, leaveAA }, navDbg: { NAV, navPath, navLine, navBuild, update, TNAV, tnavPath, tnavBuild } };
 })();
 
 </script>
