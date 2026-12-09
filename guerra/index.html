@@ -1899,7 +1899,7 @@ const GUN_DEF = {
   naranjero: q => gMp28(q, { wood: GNC.beech, magL: 0.23, housing: GNC.steel }),
   mp28: q => gMp28(q, { wood: GNC.wal, magL: 0.2, selector: true }),
   lewis: q => ({ ...gDp27(q), left: [0, -0.008, -0.5], muzzle: [0, 0.045, -0.99], back: 0.29 }),       // de lejos y mientras carga el modelo texturado
-  dp27: gDp27, tigre: gTigre, thompson: gThompson, astra: gAstra, breda30: gBreda
+  dp27: gDp27, tigre: gTigre, thompson: gThompson, astra: gAstra, revolver: gAstra, breda30: gBreda
 };
 
 /* ============ WebGL ============ */
@@ -2289,7 +2289,8 @@ const TPM = {
   mosin: { file: 'mosin.json', tex: 'mosin', hd: true, bolt: true, lift: 0.5, M: null, P: null, busy: false, err: '' },
   tigre: { file: 'tigre.json', tex: 'tigre', M: null, P: null, busy: false, err: '' },
   lafitte: { file: 'lafitte.json', tex: 'lafitte', M: null, P: null, busy: false, err: '' },
-  m24: { file: 'm24.json', tex: 'm24', M: null, P: null, busy: false, err: '' }
+  m24: { file: 'm24.json', tex: 'm24', M: null, P: null, busy: false, err: '' },
+  astra: { file: 'astra400.json', tex: 'astra400', M: null, P: null, busy: false, err: '' }
 };
 const LEWIS_TP = TPM.lewis;
 const POST = { fb: null, tex: null, rb: null, w: 0, h: 0, prog: null, buf: null, U: {} };
@@ -2648,12 +2649,13 @@ function sfxShotLayered(kind, x, y, z, wid) {
   const sp = sfxSpatial(x, y, z, 520); if (!sp) return;
   const { d, pan } = sp;
   if (sfxActive > 20 && d > 50) return;
-  const isTigre = wid === 'tigre';
+  const isTigre = wid === 'tigre', isRev = wid === 'revolver';
   const cfg = isTigre ? { v: 0.96, dur: 0.27, cut: 5800, crack: 3100, thump: 175, rate: 1.12, tail: 0.34 }
+    : isRev            ? { v: 0.66, dur: 0.19, cut: 4100, crack: 2900, thump: 190, rate: 1.24, tail: 0.20 }
     : kind === 'rifle' ? { v: 1.05, dur: 0.36, cut: 5400, crack: 2800, thump: 145, rate: 0.98, tail: 0.44 }
     : kind === 'lmg'   ? { v: 0.84, dur: 0.22, cut: 4400, crack: 2400, thump: 128, rate: 0.92, tail: 0.28 }
     : kind === 'smg'   ? { v: 0.64, dur: 0.14, cut: 3800, crack: 2600, thump: 185, rate: 1.26, tail: 0.18 }
-    :                    { v: 0.58, dur: 0.16, cut: 4400, crack: 3200, thump: 215, rate: 1.42, tail: 0.16 };
+    :                    { v: 0.58, dur: 0.15, cut: 4600, crack: 3350, thump: 225, rate: 1.44, tail: 0.16 };
   const t = AC.currentTime, v = cfg.v / (1 + d / 18);
   if (v < 0.004) return;
   const out = sfxPanNode(pan, busWpn);
@@ -3117,7 +3119,8 @@ const RELOAD_SND = {
   lewis: { D: 4.0, ev: RS_PAN(0.9).map(e => [e[0] * 0.91, ...e.slice(1)]) },
   breda30: { D: 4.2, ev: [[0.40, 'click', 2000], [0.45, 'slide', 600, 900, 0.3], [0.75, 'clank', 700], [1.0, 'rustle', 0.35], [1.78, 'slide', 2200, 1400, 0.35], [1.80, 'rattle', 2600, 6, 0.055], [2.12, 'clank', 1000],
     [2.20, 'slide', 1500, 2500, 0.15], [2.45, 'slide', 900, 600, 0.3], [2.80, 'clank', 650], [2.81, 'click', 1800], [3.0, 'slide', 1600, 1000, 0.15], [3.16, 'clank', 1200], [3.27, 'clank', 1500]] },
-  astra: { D: 1.7, ev: [[0.15, 'click', 2600], [0.22, 'slide', 1500, 900, 0.12], [0.45, 'rustle', 0.2], [0.95, 'slide', 900, 1500, 0.1], [1.08, 'clank', 1500], [1.09, 'thud', 280], [1.40, 'slide', 1800, 1200, 0.06], [1.47, 'clank', 2000]] }
+  astra: { D: 1.7, ev: [[0.15, 'click', 2600], [0.22, 'slide', 1500, 900, 0.12], [0.45, 'rustle', 0.2], [0.95, 'slide', 900, 1500, 0.1], [1.08, 'clank', 1500], [1.09, 'thud', 280], [1.40, 'slide', 1800, 1200, 0.06], [1.47, 'clank', 2000]] },
+  revolver: { D: 2.2, ev: [[0.18, 'click', 2400], [0.30, 'clank', 1650], [0.55, 'rattle', 2700, 5, 0.05], [0.85, 'rustle', 0.25], [1.18, 'click', 2900], [1.34, 'click', 2950], [1.50, 'click', 3000], [1.66, 'click', 3050], [1.92, 'clank', 1450], [2.02, 'click', 2300]] }
 };
 /* cerrojo y palanca tras cada disparo, al compás de su animación */
 const BOLT_SND = {
@@ -3193,8 +3196,10 @@ const WEAPONS = {
     origin: 'Reino Unido y Estados Unidos', cal: '.303 British (7,7 mm)', feed: 'Plato giratorio de 47 cartuchos encima del cajón, unos 550 disparos/min', note: 'Ametralladora ligera de la Gran Guerra, reconocible por el plato que gira encima del cajón a cada disparo. A España llegaron por compras sueltas en el extranjero y la usaron los dos bandos. Pesada para llevar a la cadera, pero muy precisa apuntando.' },
   breda30: { name: 'Fusil ametrallador Breda 30', kind: 'lmg', leg: 'breda', mag: 20, reserve: 160, dmg: 36, rate: 0.12, reload: 4.2, auto: true, hip: 0.055, ads: 0.011, kick: 0.011, zoom: 0.72, len: 1.23, botAcc: 0.34, botRange: 85,
     origin: 'Italia', cal: '6,5 × 52 mm', feed: 'Cargador fijo de 20 en el costado derecho, unos 500 disparos/min', note: 'Ametralladora ligera italiana de 1,23 m y 10,6 kg. Su cargador, en el costado derecho, no se quita: se abre hacia delante, se llena con un peine de veinte cartuchos y se vuelve a cerrar. Su mecanismo, que engrasaba cada cartucho, se encasquillaba con el polvo.' },
-  astra: { name: 'Pistola Astra 400', kind: 'pistol', mag: 8, reserve: 32, dmg: 30, rate: 0.2, reload: 1.7, auto: false, hip: 0.03, ads: 0.012, kick: 0.02, zoom: 0.85, len: 0.2, botAcc: 0.3, botRange: 25,
-    origin: 'España (Gernika)', cal: '9 mm Largo', feed: 'Cargador de 8 cartuchos', note: 'Pistola reglamentaria del ejército español desde 1921, usada por ambos bandos.' }
+  astra: { name: 'Pistola Astra 400', kind: 'pistol', leg: 'astra', mag: 8, reserve: 32, dmg: 30, rate: 0.2, reload: 1.7, auto: false, hip: 0.03, ads: 0.011, kick: 0.02, zoom: 0.82, len: 0.225, botAcc: 0.32, botRange: 25,
+    origin: 'España (Gernika)', cal: '9 mm Largo', feed: 'Cargador de 8 cartuchos', note: 'Pistola reglamentaria del ejército español desde 1921 («El Puro»), de corredera tubular y gran robustez, muy empleada por el bando nacional.' },
+  revolver: { name: 'Revólver Santa Bárbara', kind: 'pistol', leg: 'revolver', mag: 6, reserve: 30, dmg: 36, rate: 0.32, reload: 2.2, auto: false, hip: 0.032, ads: 0.012, kick: 0.028, zoom: 0.78, len: 0.33, botAcc: 0.3, botRange: 25,
+    origin: 'España', cal: '.44 (11 mm)', feed: 'Tambor de 6 cartuchos', note: 'Revólver pesado de tambor de seis recámaras y cachas de nogal, empleado junto a las pistolas Astra 400 en el frente.' }
 };
 const GRENADE = { name: 'Granada Lafitte M1921', note: 'Granada española de impacto: una cinta se desenrolla en vuelo y libera el seguro, de modo que estalla al chocar. La usaron los dos bandos.' };
 const GREN_TYPES = {
@@ -6204,7 +6209,8 @@ function makeSoldier(team, idx, isPlayer) {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, aimPitch: 0, alive: false, hp: 0, fall: 1, fallDir: 1, crouch: false, crouchT: 0, walkPhase: Math.random() * 6, speed: 0, swim: false,
     kills: 0, deaths: 0, caps: 0, respawnT: isPlayer ? 0 : rnd(0, 3), lastShot: -99,
     enemy: null, thinkT: Math.random() * 0.4, aimT: 0, fireT: 0, burst: 0, ammo: 0, reloadT: 0, strafe: 0, strafeT: 0, stuckT: 0, sx: 0, sz: 0, avoidT: 0, avoidDir: 1,
-    holdT: 0, holdCrouch: false, nades: 1, tgt: null, dx: 0, dz: 0, retargetT: 0, atFlagT: 0, defender: Math.random() < 0.15, first: false
+    holdT: 0, holdCrouch: false, nades: 1, tgt: null, dx: 0, dz: 0, retargetT: 0, atFlagT: 0, defender: Math.random() < 0.15, first: false,
+    sidearm: team === NAT ? (idx % 2 === 0 ? 'astra' : 'revolver') : 'astra'
   };
   setClass(s, ci);
   s.torsoM = torsoMesh(team, ui, skin); s.legM = legMesh(team, ui);
@@ -6654,7 +6660,8 @@ function puff(x, y, z, water) {
   addPart(x, y + 0.1, z, rnd(-0.4, 0.4), rnd(0.8, 1.6), rnd(-0.4, 0.4), 0.3, 1.6, 0.7, 0.72, 0.62, 0.45, 0.6, 1.5, 1.5);
 }
 function botSidearm(s, on) {
-  if (on) { s.prim = s.wid; s.wid = 'astra'; s.wpn = WEAPONS.astra; s.ammo = s.wpn.mag; s.fireT = rnd(0.45, 0.7); s.burst = 0; }
+  const sid = s.sidearm || (s.team === NAT && (s.id & 1) ? 'revolver' : 'astra');
+  if (on) { s.prim = s.wid; s.wid = sid; s.wpn = WEAPONS[sid]; s.ammo = s.wpn.mag; s.fireT = rnd(0.45, 0.7); s.burst = 0; }
   else if (s.prim) { s.wid = s.prim; s.wpn = WEAPONS[s.wid]; s.ammo = s.wpn.mag; s.prim = null; s.fireT = rnd(0.5, 0.8); s.burst = 0; s.reloadT = 0; }
 }
 function botFire(s, e, d, moving) {
@@ -7983,10 +7990,10 @@ const SK_GRIPF = {
   stock: { f: [[26, 38, 24], [70, 80, 50], [74, 82, 52], [78, 84, 54]], t: null },      // garganta de la culata o empuñadura: el índice en el gatillo
   stockMosin: { f: [[-4, 18, 12], [70, 80, 50], [74, 82, 52], [78, 84, 54]], t: [20, 5, 10, 8], is: 22 },      // Mosin-Nagant: pulgar sobre el lomo e índice hacia el guardamonte sin atravesar la madera
   fore: { f: [[50, 58, 34], [54, 60, 36], [58, 62, 38], [62, 64, 40]], t: [30, 8, 10, 6] },       // el pulgar, estirado por el costado       // guardamanos o cargador: los dedos lo rodean
-  pistol: { f: [[22, 32, 24], [76, 84, 52], [80, 86, 54], [84, 88, 56]], t: null },     // culata de pistola o revólver
-  /* el revólver del legionario: el índice no llega al gatillo sin atravesar el armazón (el nudillo queda casi al lado del gatillo), así que
-     va estirado por el costado derecho, junto al guardamonte y por debajo del tambor. is: grados que baja el índice girando sobre la palma */
-  revolver: { f: [[-21, 23, 3], [76, 84, 52], [80, 86, 54], [84, 88, 56]], t: null, is: 17 },
+  pistol: { f: [[22, 32, 24], [76, 84, 52], [80, 86, 54], [84, 88, 56]], t: [28, 12, 18, 12] },     // culata de pistola o revólver: pulgar recogido a lo largo del armazón
+  /* el revólver Santa Bárbara: palma asentada limpia bajo el lomo de la culata, dedos cerrados sobre las cachas de nogal, índice
+     por el costado derecho junto al guardamonte y pulgar acortado/natural pegado al flanco izquierdo de la empuñadura */
+  revolver: { f: [[-14, 18, 12], [82, 92, 60], [86, 94, 62], [88, 94, 62]], t: [10, 32, -36, 2], ty: 20, ts: [0.92, 0.82, 0.78, 0.78], is: 12 },
   relax: { f: [[16, 24, 14], [22, 28, 16], [26, 30, 18], [30, 32, 20]], t: null },       // mano libre, algo cerrada
   spade: { f: [[48, 62, 36], [56, 66, 40], [60, 68, 42], [64, 70, 44]], t: [48, 18, 24, 14] }       // empuñadura vertical de la antiaérea: los dedos alrededor y el pulgar encima
 };
@@ -8016,15 +8023,17 @@ function skFingerRig(C) {
   return (C.fingerRig = rig);
 }
 const _fpos = [0, 0, 0];
-function skFingerChain(st, R, H, Rh, c, pre, axis, angs) {
+function skFingerChain(C, st, R, H, Rh, c, pre, axis, angs, sc) {
   const gq = st.gq, gp = st.gp;
   let p = v3add([gp[H * 3], gp[H * 3 + 1], gp[H * 3 + 2]], qRot(Rh, v3sub(R.P[c[0]], R.P[H]))), cum = 0;
+  if (sc) { if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1); if (!st.scOn) { st.sc.fill(1); st.scOn = true; } }
   for (let k = 0; k < c.length; k++) {
-    const j = c[k]; cum += (angs[k] || 0) * DEG;
+    const j = c[k], s = sc && sc[k] !== undefined ? sc[k] : 1; cum += (angs[k] || 0) * DEG;
     const Q = qMul(qMul(Rh, pre), qAA(axis, cum));
     gp[j * 3] = p[0]; gp[j * 3 + 1] = p[1]; gp[j * 3 + 2] = p[2];
     const g = qMul(Q, R.Q[j]); for (let i = 0; i < 4; i++) gq[j * 4 + i] = g[i]; qNorm(gq, j * 4);
-    if (k + 1 < c.length) p = v3add(p, qRot(Q, v3sub(R.P[c[k + 1]], R.P[j])));
+    if (sc) st.sc[j] = s;
+    if (k + 1 < c.length) p = v3add(p, qRot(Q, v3mul(v3sub(R.P[c[k + 1]], R.P[j]), s)));
   }
 }
 /* grips: { Left: 'fore', Right: 'stock' } (las claves de SK_GRIPF) */
@@ -8033,8 +8042,12 @@ function skFingers(C, st, grips) {
   for (const side in grips) {
     const G = SK_GRIPF[grips[side]], S = R[side]; if (!G || !S) continue;
     const H = S.H, Rh = qMul([st.gq[H * 4], st.gq[H * 4 + 1], st.gq[H * 4 + 2], st.gq[H * 4 + 3]], qConj(R.Q[H])), I = [0, 0, 0, 1];
-    S.fingers.forEach((f, i) => { if (f) skFingerChain(st, R, H, Rh, f.c, i === 0 && G.is ? qAA(S.n, G.is * DEG) : I, f.a, G.f[i]); });
-    if (S.thumb && G.t) skFingerChain(st, R, H, Rh, S.thumb.c, qAA(S.thumb.o, G.t[0] * DEG), S.thumb.a, G.t.slice(1));
+    S.fingers.forEach((f, i) => { if (f) skFingerChain(C, st, R, H, Rh, f.c, i === 0 && G.is ? qAA(S.n, G.is * DEG) : I, f.a, G.f[i]); });
+    if (S.thumb && G.t) {
+      let tp = qAA(S.thumb.o, G.t[0] * DEG);
+      if (G.ty) tp = qMul(qAA(S.n, G.ty * DEG), tp);
+      skFingerChain(C, st, R, H, Rh, S.thumb.c, tp, S.thumb.a, G.t.slice(1), G.ts);
+    }
   }
 }
 /* el agarre de cada mano de un soldado en tercera persona según su arma (null: se deja lo del clip) */
@@ -8046,7 +8059,7 @@ function skGripsFor(s, C) {
     if ((k === 'carcano' || k === 'mauser' || k === 'mosin') && (s.reloadT > 0 || (s.ammo > 0 && game.time - (s.lastShot || -99) < 1.0))) return null;       // la derecha en la manija del cerrojo
     if (k === 'mp' && s.reloadT > 0 && (1 - s.reloadT / s.wpn.reload) > 0.70) return null;       // la derecha monta el cerrojo lateral del MP 28 / Naranjero
     if (k === 'rifle' && s.reloadT > 0) return null;       // la derecha mete los cartuchos
-    return { Right: k === 'revolver' ? 'revolver' : k === 'mosin' ? 'stockMosin' : 'stock' }; }       // la izquierda del legionario ya se apoya en el arma (skLegGrip)
+    return { Right: skIsHandgun(k) ? 'revolver' : k === 'mosin' ? 'stockMosin' : 'stock' }; }       // la izquierda del legionario ya se apoya en el arma (skLegGrip)
   if (s.wid === 'breda30' && C.breda) return null;       // la Breda trae en sus clips las manos hechas para ella
   if (s.wpn && s.wpn.kind === 'pistol') return { Right: 'pistol', Left: 'relax' };
   return { Right: 'stock', Left: s.reloadT > 0 ? 'relax' : 'fore' };
@@ -8076,7 +8089,7 @@ function skBones(s, C, st) {
   const nadeAct = C.leg && s.alive && (s.nadeHeld || (s.nadeThrowAt && game.time - s.nadeThrowAt < 0.72));
   if (C.leg && !nadeAct) {      // la mano izquierda del legionario agarra el arma (menos al cambiar el tambor de la Thompson o recargar con la izquierda)
     const k = skLegKey(s);
-    if (k !== 'revolver' && s.alive) { const r = (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda') && s.reloadT > 0 ? clamp(1 - s.reloadT / s.wpn.reload, 0, 1) : -1; skLegGrip(C, st, k, r < 0 ? 1 : 1 - Math.min(1, r * 10, (1 - r) * 10)); }
+    if (!skIsHandgun(k) && s.alive) { const r = (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda') && s.reloadT > 0 ? clamp(1 - s.reloadT / s.wpn.reload, 0, 1) : -1; skLegGrip(C, st, k, r < 0 ? 1 : 1 - Math.min(1, r * 10, (1 - r) * 10)); }
   }
   st.gun = null;
   if (C.leg) { st.weapon = null; st.wpk = s.alive && !nadeAct ? skLegKey(s) : null; }       // el arma del legionario va cosida a sus huesos: se dibuja con ellos (muerto o con granada, no)
@@ -8233,7 +8246,7 @@ function gunGet(id) {
       const k = 1 / SK_REAL.rifle, m = M4.create(); M4.translate(m, 0.585, 0.025, -0.022); M4.scale(m, k, k, k);
       _gunA = { rifle: M4.mul(M4.create(), m, new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1])), pistol: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1]) };
     }
-    const q = new Mdl(); q.mat('gunsteel'); const ref = GUN_DEF[id](q), base = id === 'astra' ? 'pistol' : 'rifle';
+    const q = new Mdl(); q.mat('gunsteel'); const ref = GUN_DEF[id](q), base = (id === 'astra' || id === 'revolver') ? 'pistol' : 'rifle';
     g = GUNS[id] = { id, model: q.mesh(), ref, base, A: _gunA[base], ik: !!(WEAPONS[id] && (WEAPONS[id].kind === 'smg' || WEAPONS[id].kind === 'lmg')) };
   }
   return g;
@@ -8529,23 +8542,25 @@ function skLegTexHD(g) {
     if (best) im.uri = best[1];
   }
 }
-const SK_LEGPRE = { rifle: 'Rifle_Palanca__', thompson: 'Thompson__', mp: 'MP__', revolver: 'Revolver__', carcano: 'Carcano__', breda: 'Breda__', mauser: 'Mauser__', mosin: 'Mosin__' };       // Mauser M1893 y Mosin-Nagant M1891/30, con sus propios clips de cerrojo y peine de 5 cartuchos
-const skLegKey = s => s.wpn.kind === 'pistol' ? 'revolver' : (s.wpn.leg || 'rifle');
+const SK_LEGPRE = { rifle: 'Rifle_Palanca__', thompson: 'Thompson__', mp: 'MP__', revolver: 'Revolver__', astra: 'Revolver__', carcano: 'Carcano__', breda: 'Breda__', mauser: 'Mauser__', mosin: 'Mosin__' };       // Mauser M1893, Mosin-Nagant M1891/30 y Astra 400 (esta última comparte las animaciones de arma corta con el revólver)
+const skIsHandgun = k => k === 'revolver' || k === 'astra';
+const skLegKey = s => s.wpn.kind === 'pistol' ? (s.wpn.leg || 'revolver') : (s.wpn.leg || 'rifle');
 /* miras de cada arma en el espacio de su hueso raíz (alza y punto de mira): al apuntar, la línea que las une se lleva al centro de la vista */
 /* los clips «Apuntar» suben el arma en dos segundos y la mantienen al final; «Sujetar» es el arma bajada. En primera persona, a la cadera se
    usa una mezcla de las dos (cuánto de «Apuntar» en cada arma) para que el arma se vea */
-const SK_LEG_HOLD = 0.985, SK_LEG_HIP = { rifle: 0.42, thompson: 0.42, mp: 0.42, revolver: 0.62, carcano: 0.42, breda: 0.42, mauser: 0.42, mosin: 0.42 };
+const SK_LEG_HOLD = 0.985, SK_LEG_HIP = { rifle: 0.42, thompson: 0.42, mp: 0.42, revolver: 0.62, astra: 0.62, carcano: 0.42, breda: 0.42, mauser: 0.42, mosin: 0.42 };
 /* al apuntar, el alza queda a esta distancia del ojo (la cámara del modelo iba casi sobre la cantonera) */
-const SK_LEG_RELIEF = { rifle: 0.32, thompson: 0.28, mp: 0.36, revolver: 0.40, carcano: 0.42, breda: 0.26, mauser: 0.50, mosin: 0.48 };
+const SK_LEG_RELIEF = { rifle: 0.32, thompson: 0.28, mp: 0.36, revolver: 0.40, astra: 0.36, carcano: 0.42, breda: 0.26, mauser: 0.50, mosin: 0.48 };
 /* a la cadera y al recargar, la cámara va este tanto más adelante (hacia las manos) que la del modelo: el hombro izquierdo, que con el
    cuerpo de perfil queda delante del ojo, y el corte de la manga pasan a quedar a un lado y detrás, también en pantallas muy anchas.
    Al apuntar no se toca (la mira la coloca fpFix) */
-const SK_LEG_FWD = { rifle: 0.12, thompson: 0.06, mp: 0.12, revolver: 0, carcano: 0.12, breda: 0.08, mauser: 0.10, mosin: 0.10 };       // (la Thompson sube mucho para cambiar el tambor: con 6 cm basta)
+const SK_LEG_FWD = { rifle: 0.12, thompson: 0.06, mp: 0.12, revolver: 0, astra: 0, carcano: 0.12, breda: 0.08, mauser: 0.10, mosin: 0.10 };       // (la Thompson sube mucho para cambiar el tambor: con 6 cm basta)
 function skLegFwdNow(p) { const lk = skLegFpKey(p); return lk ? (SK_LEG_FWD[lk] || 0) * (1 - (p.aimT || 0)) : 0; }
 /* medidas en la malla: la carabina, del borde de arriba de la muesca del alza (la que se le pone, ver skLegSights) a la punta del punto de
    mira; la Thompson, de lo alto de las orejas del alza Lyman a la punta de su hoja; el revólver, de la ranura del puente a la punta del
-   guion. Así la punta del punto de mira queda justo en el centro de la vista, que es por donde sale la bala */
-const SK_LEGSIGHT = { rifle: [[0.026, -0.0027, 0.0954], [0.486, -0.0027, 0.0958]], thompson: [[-0.16, 0, 0.131], [0.42, 0, 0.1457]], mp: [[0.00775, 0, 0.104], [0.3815, 0, 0.106]], revolver: [[0.0858, 0.124, 0], [0.322, 0.124, 0]],
+   guion; la Astra 400, de la muesca en U de su alza trasera a la cima de su punto de mira semicircular. Así la punta del punto de mira queda justo en el centro de la vista, que es por donde sale la bala */
+const SK_LEGSIGHT = { rifle: [[0.026, -0.0027, 0.0954], [0.486, -0.0027, 0.0958]], thompson: [[-0.16, 0, 0.131], [0.42, 0, 0.1457]], mp: [[0.00775, 0, 0.104], [0.3815, 0, 0.106]], revolver: [[0.0855, 0.1232, 0], [0.3212, 0.1232, 0]],
+  astra: [[0.0215, 0.1292, 0], [0.2075, 0.1292, 0]],       // Pistola Astra 400 (Modelo 1921, de Blender): muesca del alza trasera y cima del punto de mira de media luna
   carcano: [[0.06, 0, 0.0995], [0.42175, 0, 0.0955]], breda: [[-0.255, 0, 0.1665], [0.357, 0, 0.1625]],
   mauser: [[0.0745, 0, 0.0996], [0.696, 0, 0.1004]],       // Mauser M1893 (de Blender): muesca en V del alza y punta del grano de cebada del punto de mira
   mosin: [[0.036, 0, 0.0988], [0.681, 0, 0.1004]] };       // Mosin-Nagant M1891/30 (de Blender): muesca en V del alza tangente y punta del guion dentro del túnel redondo
@@ -8581,24 +8596,35 @@ function skLegSights(C) {
       if (ch && part.buf.vbo) { gl.bindBuffer(gl.ARRAY_BUFFER, part.buf.vbo); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); }
     } }
   /* la carabina «El Tigre» nueva de Blender ya trae su alza graduada con muesca en V y punto de mira con grano de latón */
-  /* el revólver: la mira era la ranura del puente, rasante con todo el arma, y el guion apenas asomaba. Se le ponen dos orejas de acero
-     al principio del puente (una muesca de 3,4 mm) y un guion de alpaca (claro, para verlo sobre lo negro) más alto, a la misma altura: se ve el guion dentro de la muesca
+  /* el revólver Santa Bárbara: dos orejas bajas y biseladas de acero pavonado en el puente (muesca limpia de 3,8 mm) y un guion fino
+     de alpaca/latón afinado en cuña (0,92 mm en la punta) para apuntar con precisión con buena luz a ambos lados
      (en el marco del revólver: x hacia la boca, y arriba, z al costado) */
-  { const yt = SK_LEGSIGHT.revolver[0][1], x0 = 0.0835, x1 = 0.088;
-    skLegBoxes(C, 'revolver', [[x0, x1, 0.1186, yt, 0.0017, 0.0052], [x0, x1, 0.1186, yt, -0.0052, -0.0017]]);
-    skLegBoxes(C, 'revolver', [[0.317, 0.327, 0.1128, SK_LEGSIGHT.revolver[1][1], -0.0015, 0.0015]], [enc(0.86), enc(0.8), enc(0.62)]); }
+  { const yt = SK_LEGSIGHT.revolver[0][1], x0 = 0.0835, x1 = 0.0875;
+    skLegBoxes(C, 'revolver', [
+      [x0, x1, 0.1188, yt, 0.0016, 0.0048, 0.0019, 0.0044],
+      [x0, x1, 0.1188, yt, -0.0048, -0.0016, -0.0044, -0.0019]
+    ]);
+    skLegBoxes(C, 'revolver', [
+      [0.317, 0.3265, 0.1128, SK_LEGSIGHT.revolver[1][1], -0.0008, 0.0008, -0.00046, 0.00046, 0.3182, 0.3242]
+    ], [enc(0.88), enc(0.82), enc(0.64)]); }
 }
-/* piezas de acero pavonado (cajas en el marco del arma: x hacia la boca, y a la izquierda, z arriba) pegadas al hueso raíz del arma */
+/* piezas de acero pavonado (cajas o prismas afinados en el marco del arma) pegadas al hueso raíz del arma */
 function skLegBoxes(C, key, boxes, col) {
   const r = C.wroot[key], slot = Array.prototype.indexOf.call(C.pal, r); if (slot < 0 || !C.wp[key]) return;
   const IBi = m4inv(M4.create(), C.ibm.subarray(r * 16, r * 16 + 16));
   const V = [], I = [];
   const tp = (p) => [IBi[0] * p[0] + IBi[4] * p[1] + IBi[8] * p[2] + IBi[12], IBi[1] * p[0] + IBi[5] * p[1] + IBi[9] * p[2] + IBi[13], IBi[2] * p[0] + IBi[6] * p[1] + IBi[10] * p[2] + IBi[14]];
   const tn = (n) => v3nrm([IBi[0] * n[0] + IBi[4] * n[1] + IBi[8] * n[2], IBi[1] * n[0] + IBi[5] * n[1] + IBi[9] * n[2], IBi[2] * n[0] + IBi[6] * n[1] + IBi[10] * n[2]]);
-  for (const [x0, x1, y0, y1, z0, z1] of boxes) {
-    const F = [[[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]], [[-1, 0, 0], [[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]]],
-      [[0, 1, 0], [[x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]]], [[0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]],
-      [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]], [[0, 0, -1], [[x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [x0, y0, z0]]]];
+  for (const bx of boxes) {
+    const [x0, x1, y0, y1, z0, z1] = bx, zt0 = bx[6] !== undefined ? bx[6] : z0, zt1 = bx[7] !== undefined ? bx[7] : z1, xt0 = bx[8] !== undefined ? bx[8] : x0, xt1 = bx[9] !== undefined ? bx[9] : x1;
+    const F = [
+      [[1, 0, 0], [[x1, y0, z0], [xt1, y1, zt0], [xt1, y1, zt1], [x1, y0, z1]]],
+      [[-1, 0, 0], [[xt0, y1, zt0], [x0, y0, z0], [x0, y0, z1], [xt0, y1, zt1]]],
+      [[0, 1, 0], [[xt1, y1, zt0], [xt0, y1, zt0], [xt0, y1, zt1], [xt1, y1, zt1]]],
+      [[0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]],
+      [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [xt1, y1, zt1], [xt0, y1, zt1]]],
+      [[0, 0, -1], [[xt0, y1, zt0], [xt1, y1, zt0], [x1, y0, z0], [x0, y0, z0]]]
+    ];
     for (const [n, q] of F) { const b = V.length / 16, nn = tn(n);
       for (const p of q) { const m = tp(p); V.push(m[0], m[1], m[2], nn[0], nn[1], nn[2], 0, 0, slot, 0, 0, 0, 1, 0, 0, 0); }
       I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
@@ -8619,6 +8645,8 @@ function skSetupLeg(C, J) {
   const ex = (J.asset && J.asset.extras) || {}, root = ex.root || {}, muz = ex.muzzle || {};
   C.wroot = {}; C.wmuz = {};
   for (const k in SK_LEGPRE) { C.wroot[k] = C.jx[root[k]] !== undefined ? C.jx[root[k]] : -1; C.wmuz[k] = C.jx[muz[k]] !== undefined ? C.jx[muz[k]] : -1; }
+  /* revólver Santa Bárbara: sube 8,5 mm, adelanta 5 mm y centra 1,5 mm respecto a la mano para que la palma abrace limpia la culata sin sobresalir */
+  if (C.wroot.revolver >= 0) { const o = C.wroot.revolver * 3; C.restT[o] -= 0.0015; C.restT[o + 1] += 0.005; C.restT[o + 2] += 0.0085; }
   for (const k in SK_LEGPRE) if (!C.clips[SK_LEGPRE[k] + 'Apuntar'] || !C.clips[SK_LEGPRE[k] + 'Walking'] || !C.wp[k] || !C.wp[k].near || C.wroot[k] < 0) throw new Error('legionario incompleto: ' + k);
   if (!C.arms) throw new Error('legionario sin brazos');
   C.footRest = skFootY(C, C.clips.Rifle_Palanca__Apuntar);
@@ -9175,8 +9203,9 @@ function skLegDispBlend(clip, time, w) {
 /* ¿el jugador lleva el esqueleto del legionario (un arma nacional)?: devuelve su arma (rifle, carcano, mp, thompson, breda o revolver) */
 function skLegFpKey(p) {
   if (!SK.ready || !p || !skLegOk(p) || glLost || !p.weps) return null;
-  const ws = p.weps[p.cur], prim = p.weps[0] && p.weps[0].def; if (!ws || !prim || !prim.leg) return null;
-  return ws.def.kind === 'pistol' ? 'revolver' : ws.def.leg || null;
+  const ws = p.weps[p.cur], prim = p.weps[0] && p.weps[0].def; if (!ws) return null;
+  if (ws.def.kind === 'pistol') return ws.def.leg || 'revolver';
+  return prim && prim.leg ? (ws.def.leg || null) : null;
 }
 function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
   const C = SK.leg, cl = C.clips, pre = SK_LEGPRE[key], ws = p.weps[p.cur], w = ws.def, now = game.time, car = key === 'carcano' || key === 'mauser' || key === 'mosin';
@@ -9209,8 +9238,8 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
     skBlend(C, st, capa, since, cw, C.capa[pre]);
   }
   skGlobals(C, st);
-  if (key !== 'revolver') skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
-  if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: key === 'revolver' ? 'revolver' : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
+  if (!skIsHandgun(key)) skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
+  if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: skIsHandgun(key) ? 'revolver' : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
   if (key === 'rifle' && ow < 0.05) skHideFinger(C, st, 'Right', 'Index');       // con la carabina, el índice derecho atravesaba el cajón del arma: no se ve
   if (key === 'mauser' || key === 'mosin') skMauserHideParts(C, st, bolt > 0 ? boltU : -1, ow > 0 ? relU : -1, key === 'mosin');
   if (key === 'mp') skMpHideMag(C, st, ow > 0 ? relU : -1);
@@ -9719,10 +9748,19 @@ function fpMesh(wid, team) {
     const m = makeMesh(g.a); m.zm = zm; return m;
   });
 }
+/* arma corta del jugador: en el bando nacional, la mitad de las clases (Fusilero y Asalto) salen con la Astra 400 y la otra mitad con el revólver, y se puede cambiar en el despliegue */
+function playerSidearm(team, ci) {
+  if (team !== NAT) return 'astra';
+  const k = (game.sidearmSel || {})[ci];
+  if (k === 'astra' || k === 'revolver') return k;
+  return ci < 2 ? 'astra' : 'revolver';
+}
 function giveLoadout(p, ci) {
   setClass(p, ci);
   const mk = id => ({ id, def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mesh: fpMesh(id, p.team) });
-  p.weps = [mk(p.wid), mk('astra')]; p.cur = 0; p.fireT = 0.4; p.reloadT = 0; p.boltT = 0; p.kick = 0; p.recoil = 0; p.spreadAdd = 0; p.switchT = 0.3; p.aimT = 0; p.nadeT = 0; p.onGround = true; p.hitT = 0;
+  const sid = playerSidearm(p.team, ci);
+  p.sidearm = sid;
+  p.weps = [mk(p.wid), mk(sid)]; p.cur = 0; p.fireT = 0.4; p.reloadT = 0; p.boltT = 0; p.kick = 0; p.recoil = 0; p.spreadAdd = 0; p.switchT = 0.3; p.aimT = 0; p.nadeT = 0; p.onGround = true; p.hitT = 0;
   p.nadeHeld = false; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false; p.nadeQuick = false; p.nadeType = p.team === NAT ? 'm24' : 'lafitte';
 }
 function startReload() {
@@ -12687,7 +12725,7 @@ function camSetup(dt) {
       cam.y = Math.max(a.y + 0.42 - Math.sin(P.pitch) * 0.7, groundAt(cam.x, cam.z) + 0.6); cam.yaw = P.yaw; cam.pitch = P.pitch; fov = BASE_FOV * 0.85;
     } else if (P.alive) {
       const c = camBasis(); cam.x = c.ex; cam.y = c.ey; cam.z = c.ez; cam.yaw = c.yaw; cam.pitch = c.pitch;
-      fov = BASE_FOV * lerp(1, skLegFpKey(P) === 'revolver' ? 0.76 : P.weps[P.cur].def.zoom, P.aimT); fp = true;       // con el revólver se acerca algo más: la mira es muy pequeña
+      fov = BASE_FOV * lerp(1, skIsHandgun(skLegFpKey(P)) ? 0.76 : P.weps[P.cur].def.zoom, P.aimT); fp = true;       // con arma corta se acerca algo más: la mira es muy pequeña
     } else deathCamera(dt);
   } else {
     const f = game.selSpawn || FLAGS[3], a = performance.now() / 1000 * 0.07, gy = terrainH(f.x, f.z);
@@ -12998,8 +13036,10 @@ function classSelWeapon(team, ci) {
 function renderClassCard() {
   const cl = CLASSES[game.team][game.selClass], w = WEAPONS[classSelWeapon(game.team, game.selClass)];
   const alt = cl.alt ? '<div class="altw" role="group" aria-label="Arma del ' + cl.name.toLowerCase() + '">' + cl.alt.map(id => '<button type="button" data-alt="' + id + '" aria-pressed="' + (WEAPONS[id] === w) + '">' + WEAPONS[id].name.replace(/^(Fusil ametrallador|Subfusil) /, '') + '</button>').join('') + '</div>' : '';
+  const sid = playerSidearm(game.team, game.selClass), sw = WEAPONS[sid];
+  const salt = game.team === NAT ? '<div class="altw" role="group" aria-label="Arma corta" style="margin-top:.55rem">' + ['astra', 'revolver'].map(id => '<button type="button" data-sidearm="' + id + '" aria-pressed="' + (id === sid) + '">' + WEAPONS[id].name + '</button>').join('') + '</div>' : '';
   const gn = game.team === NAT ? 'dos granadas de palo M24' : 'dos granadas Lafitte M1921 de impacto';
-  $('wCard').innerHTML = alt + '<h3>' + w.name + '</h3><dl><dt>Origen</dt><dd>' + w.origin + '</dd><dt>Calibre</dt><dd>' + w.cal + '</dd><dt>Alimentación</dt><dd>' + w.feed + '</dd></dl><p>' + w.note + '</p><p class="quiet">Llevas además la pistola Astra 400 y ' + gn + ' (pulsa 4 para verla y lanzar, o G).</p>';
+  $('wCard').innerHTML = alt + '<h3>' + w.name + '</h3><dl><dt>Origen</dt><dd>' + w.origin + '</dd><dt>Calibre</dt><dd>' + w.cal + '</dd><dt>Alimentación</dt><dd>' + w.feed + '</dd></dl><p>' + w.note + '</p>' + salt + '<p class="quiet">Llevas además ' + (sid === 'revolver' ? 'el revólver Santa Bárbara' : 'la pistola Astra 400') + ' (' + sw.cal + ', ' + sw.mag + ' cartuchos) y ' + gn + ' (pulsa 4 para verla y lanzar, o G).</p>';
   document.querySelectorAll('#classes button').forEach((b, i) => b.setAttribute('aria-pressed', i === game.selClass ? 'true' : 'false'));
 }
 function uiShowDeploy() {
@@ -14232,7 +14272,7 @@ const PRELOAD = {
   groups: {
     core:     { label: 'Soldados y armas base', weight: 0.48, keys: ['rep', 'nat', 'armas', 'leg'], items: {} },
     vehicles: { label: 'Vehículos y aviación', weight: 0.30, keys: ['mosca', 'pz1', 't26n', 't26'], items: {} },
-    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24'], items: {} },
+    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24', 'tp:astra'], items: {} },
     textures: { label: 'Texturas del terreno', weight: 0.08, keys: Object.keys(PBR).flatMap(k => ['mat_' + k + '_c', 'mat_' + k + '_n']), items: {} }
   },
   initItems() {
@@ -14567,6 +14607,12 @@ function loadUiBoot() {
   document.querySelectorAll('.close').forEach(b => b.addEventListener('click', () => { b.closest('.sheet').hidden = true; }));
   $('classes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; game.selClass = +b.dataset.i; renderClassCard(); });
   $('wCard').addEventListener('click', e => {
+    const sb = e.target.closest('button[data-sidearm]');
+    if (sb) {
+      game.sidearmSel = game.sidearmSel || {}; game.sidearmSel[game.selClass] = sb.dataset.sidearm;
+      try { localStorage.setItem('ebro1938side', JSON.stringify(game.sidearmSel)); } catch (er) { }
+      renderClassCard(); SFX.click(); return;
+    }
     const b = e.target.closest('button[data-alt]'); if (!b) return;
     game.altSel = game.altSel || {}; game.altSel[game.team + ':' + game.selClass] = b.dataset.alt;
     try { localStorage.setItem('ebro1938alt', JSON.stringify(game.altSel)); } catch (er) { }
@@ -14574,6 +14620,7 @@ function loadUiBoot() {
     renderClassCard(); SFX.click();
   });
   try { game.altSel = JSON.parse(localStorage.getItem('ebro1938alt') || '{}') || {}; } catch (er) { game.altSel = {}; }
+  try { game.sidearmSel = JSON.parse(localStorage.getItem('ebro1938side') || '{}') || {}; } catch (er) { game.sidearmSel = {}; }
   $('deployMap').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect(), s = r.width / 720, x = (e.clientX - r.left) / s + W.X0, z = (e.clientY - r.top) / s + W.Z0;
     let best = null, bd = 40 / Math.max(s, 0.3), bv = null, vd = 11 / Math.max(s, 0.3);
