@@ -205,7 +205,7 @@ p{margin:0}
 .tb-swap{right:calc(env(safe-area-inset-right,0px) + 5.4rem); bottom:calc(env(safe-area-inset-bottom,0px) + 10.2rem); width:3.2rem; height:3.2rem; font-size:.82rem}
 .tb-use{right:calc(env(safe-area-inset-right,0px) + 9.6rem); bottom:calc(env(safe-area-inset-bottom,0px) + 9.4rem); width:3.4rem; height:3.4rem; font-size:.9rem; border-color:#ffe08a; color:#ffe08a}
 .tf{display:none}
-body.fly .tf{display:block}
+body.fly .tf,#tbMoscaCam:not([hidden]){display:block}
 body.touch.fly #weapon{display:none}
 body.fly .tb-swap,body.fly .tb-nade,body.fly .tb-reload,body.fly .tb-crouch,body.fly .tb-prone,body.fly .tb-jump,body.fly .tb-aim{display:none}
 /* en el caza: motor a la derecha, como en un tablero; la palanca de vuelo es la de la izquierda */
@@ -789,7 +789,7 @@ body.nogl #fatal{max-width:none}
       <dt>E</dt><dd>Recoger armas o granadas del suelo, subir a un camión, carro o caza, o ponerte a una ametralladora antiaérea.</dd>
       <dt>Camión y carro</dt><dd>W y S aceleran y frenan, A y D giran. En el carro, el ratón apunta la torre, también bastante hacia arriba y hacia abajo. La cruz del centro es el punto al que apuntas; el círculo marca dónde caería el disparo con la pieza como está y, cuando alcanza la cruz, se pone amarillo. El cañón corrige solo la caída del proyectil, así que el disparo cae donde marca la cruz; debajo se lee la distancia. Clic izquierdo dispara el cañón y el derecho la ametralladora (en el Panzer I, los dos disparan las ametralladoras).</dd>
       <dt>Caza</dt><dd>W y S suben y bajan el motor. A y D (o el ratón a los lados) inclinan las alas: el avión vira hacia el lado al que se inclina. Las flechas ↓ y ↑ (o el ratón adelante y atrás) mueven el morro; por defecto, hacia atrás sube. Z y C son el timón y Espacio los frenos. Para despegar, da motor y, a unos 80 o 95 km/h según el avión, tira hacia atrás. Si subes demasiado el morro o te quedas sin velocidad entras en pérdida: el morro cae y el avión se hunde; bájalo y da motor. Para aterrizar, llega despacio, con las alas niveladas y sin caer a plomo. Clic izquierdo dispara y G suelta una bomba.</dd>
-      <dt>V en la Mosca</dt><dd>Alternar entre cámara exterior y cabina. En el móvil, toca «Cámara».</dd>
+      <dt>V en la Mosca o antiaérea</dt><dd>Alternar entre primera y tercera persona (o cabina y exterior en la Mosca). En el móvil, toca «Cámara».</dd>
       <dt>Caza en el móvil</dt><dd>La palanca de la izquierda da alabeo y cabeceo. A la derecha, «Motor +» y «Motor −», «Frenos», «Bajar», «Fuego» y «Bomba»; abajo, los dos botones de timón. Arrastrar por la derecha gira la cámara alrededor del avión.</dd>
       <dt>Cada caza vuela distinto</dt><dd>Los biplanos (Chato y Fiat CR.32) son lentos, despegan antes y viran muy cerrado. Los monoplanos (Mosca y Bf 109) son más rápidos, necesitan más velocidad para sostenerse y viran más abierto; el Mosca alabea vivísimo y el Bf 109 es el que más corre.</dd>
       <dt>Tab</dt><dd>Marcador: mantenlo pulsado en combate. En la pausa y al acabar la ronda lo abre y lo cierra, igual que el botón «Ver el marcador».</dd>
@@ -2291,7 +2291,9 @@ const TPM = {
   lafitte: { file: 'lafitte.json', tex: 'lafitte', M: null, P: null, busy: false, err: '' },
   m24: { file: 'm24.json', tex: 'm24', M: null, P: null, busy: false, err: '' },
   astra: { file: 'astra400.json', tex: 'astra400', M: null, P: null, busy: false, err: '' },
-  star: { file: 'stara.json', tex: 'stara', M: null, P: null, busy: false, err: '' }
+  star: { file: 'stara.json', tex: 'stara', M: null, P: null, busy: false, err: '' },
+  hotch: { file: 'hotchkiss.json', tex: 'hotchkiss', hd4: true, M: null, P: null, busy: false, err: '' },
+  maxim: { file: 'maxim.json', tex: 'maxim', hd4: true, M: null, P: null, busy: false, err: '' }
 };
 const LEWIS_TP = TPM.lewis;
 const POST = { fb: null, tex: null, rb: null, w: 0, h: 0, prog: null, buf: null, U: {} };
@@ -4666,14 +4668,11 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
     (world.rocks = world.rocks || []).push([x, z, s]);
   }
   for (const f of FLAGS) pole(f.x, f.z);
-  for (const a of AAPOS) {       // emplazamiento antiaéreo: anillo de sacos terreros y trípode
-    const y = terrainH(a.x, a.z), dk = hex(0x2a2a28);
+  for (const a of AAPOS) {       // emplazamiento antiaéreo: anillo de sacos terreros (el trípode viene en el modelo 3D o en world.aaTripod si no hay 3D)
     for (let i = 0; i < 9; i++) {
       const an = i / 9 * Math.PI * 2, m = M4.create(); M4.translate(m, a.x + Math.cos(an) * 1.75, terrainH(a.x + Math.cos(an) * 1.75, a.z + Math.sin(an) * 1.75), a.z + Math.sin(an) * 1.75); M4.rotY(m, -an);
       stone('sacos', () => g.with(m, () => { g.box(0, -0.05, 0, 0.5, 1.4, 1.3, BURLAP, shade(BURLAP, 1.08)); g.box(0, 0.68, 0, 0.42, 0.26, 1.1, shade(BURLAP, 0.9)); }));
     }
-    for (let i = 0; i < 3; i++) { const an = i / 3 * Math.PI * 2 + 0.5; g.limb([a.x, y + 1.3, a.z], [a.x + Math.cos(an) * 0.75, y, a.z + Math.sin(an) * 0.75], 0.07, 0.07, dk); }
-    g.box(a.x, y + 1.32, a.z, 0.16, 0.14, 0.16, dk); g.box(a.x + 0.9, y + 0.2, a.z + 0.5, 0.5, 0.35, 0.3, hex(0x5a5d48));
     addCircle(a.x, a.z, 1.95);
   }
   for (const t of trees) {   // sombra bajo las copas
@@ -4811,6 +4810,10 @@ const world = { houses: [], interiors: [] };       // interiors: los muebles de 
       q.box(0, 0, 0.1, 0.09, 0.15, 0.52, DK); q.box(0.16, 0.02, -0.05, 0.28, 0.015, 0.06, hex(0xb08a3c)); q.box(0, -0.08, 0.36, 0.05, 0.14, 0.06, GUNW);
       q.box(0, -0.05, 0.31, 0.26, 0.03, 0.03, DK); for (const x of [-0.12, 0.12]) q.box(x, -0.11, 0.31, 0.035, 0.12, 0.035, GUNW);       // travesaño con dos empuñaduras para el afuste antiaéreo
       q.limb([0, 0.08, -0.25], [0, 0.2, -0.25], 0.012, 0.012, DK); q.box(0, 0.24, -0.25, 0.12, 0.012, 0.012, DK); q.box(0, 0.24, -0.25, 0.012, 0.12, 0.012, DK);
+    }),
+    tripod: mk(q => {       // trípode simplificado de respaldo (solo cuando no hay modelo 3D)
+      for (let i = 0; i < 3; i++) { const an = i / 3 * Math.PI * 2 + 0.5; q.limb([0, -0.12, 0], [Math.cos(an) * 0.75, -1.42, Math.sin(an) * 0.75], 0.07, 0.07, DK); }
+      q.box(0, -0.10, 0, 0.16, 0.14, 0.16, DK); q.box(0.9, -1.22, 0.5, 0.5, 0.35, 0.3, hex(0x5a5d48));
     })
   };
   world.vm = { t26: mkT26(REP), t26n: mkT26(NAT), pz1: mkPz1(), chato: mkChato(), fiat: mkFiat(), bf109: mkBf109() };
@@ -7902,9 +7905,9 @@ function skPose(s, C) {
   st.run = skEase(st.run, clamp((spd - 2.9) / 1.2, 0, 1), kk);
   st.aim = skEase(st.aim, alive && (s.enemy || s.isPlayer || s.aa) ? 1 : 0, Math.min(1, dt * 5));       // (el de la antiaérea, con las manos en las empuñaduras)
   st.t += dt;
+  st.adjOn.fill(0); for (let j = 0; j < C.NJ; j++) { const o = j * 4; st.adjQ[o] = st.adjQ[o + 1] = st.adjQ[o + 2] = 0; st.adjQ[o + 3] = 1; }
   if (s.aa && alive && C.aaClips) return skAAPose(s, C, st);
   const cyc = s.walkPhase / (2 * Math.PI), cl = C.clips, hold = clip => clip.dur * (SK_HOLD[clip.name] || 0.6);
-  st.adjOn.fill(0); for (let j = 0; j < C.NJ; j++) { const o = j * 4; st.adjQ[o] = st.adjQ[o + 1] = st.adjQ[o + 2] = 0; st.adjQ[o + 3] = 1; }
   const breda = !C.leg && C.breda && SK.W.breda30 && s.wid === 'breda30';
   const mv = alive ? st.mv : 0, aim = st.aim, pre = C.leg ? SK_LEGPRE[skLegKey(s)] : '', aimC = C.leg ? cl[pre + 'Apuntar'] : breda ? cl.Breda30__Apuntar : pistol ? cl.pistola_apuntar : cl.rifle_apuntar;
   const hips = C.J.Hips, spine = C.J.Spine;
@@ -8217,12 +8220,13 @@ function skDrawSoldiers(list, vp, ex, ey, ez, newFrame) {
   const fz = (FOG_F + 15) * (FOG_F + 15);
   for (const s of list) {
     const C = skChar(s); if (!C) continue;
+    const aaFpSelf = s === P && s.aa && aaFirstPerson();
     const pr = s.alive && (s.proneT || 0) > 0.3;
-    if ((s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez) > fz || !skInView(vp, s.x, s.y + 0.9, s.z, pr || !s.alive ? 1.9 : 1.3)) continue;
+    if (!aaFpSelf && ((s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez) > fz || !skInView(vp, s.x, s.y + 0.9, s.z, pr || !s.alive ? 1.9 : 1.3))) continue;
     let st = s.sk;
     if (!st || st.fid !== SK.fid) {
       /* la postura se recalcula cada fotograma de cerca, uno de cada dos a media distancia y uno de cada cuatro lejos; la posición, siempre */
-      const d2 = (s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez), every = d2 < (lowVR ? 20 * 20 : ML.ev * ML.ev) ? 1 : d2 < 90 * 90 ? 2 : 4;
+      const d2 = (s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez), every = aaFpSelf ? 1 : d2 < (lowVR ? 20 * 20 : ML.ev * ML.ev) ? 1 : d2 < 90 * 90 ? 2 : 4;
       if (!s.gunDropped && st && st.C === C && st.alive && !s.alive && st.fid >= SK.fid - 8) gunDrop(s, st);
       if (!st || st.C !== C || (SK.fid + s.id) % every === 0 || st.alive !== s.alive || st.wk !== s.wid || (!s.alive && st.dieT < 1.6)) { st = skPose(s, C); skBones(s, C, st); st.alive = s.alive; st.wk = s.wid; }
       skModel(s, C, st); st.fid = SK.fid;
@@ -8233,7 +8237,9 @@ function skDrawSoldiers(list, vp, ex, ey, ez, newFrame) {
   for (const s of vis) {
     const st = s.sk, C = st.C, d2 = (s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez);
     skSetB(st.bones); gl.uniformMatrix4fv(SK.U.uM, false, st.model);
-    const bd = skBodyOf(s, C); skParts((bd ? bd.lod : C.lod)[d2 < d0 ? 0 : d2 < d1 ? 1 : 2]);
+    const bd = skBodyOf(s, C);
+    if (s === P && s.aa && aaFirstPerson() && (bd ? bd.arms : C.arms)) skParts(bd ? bd.arms : C.arms);
+    else skParts((bd ? bd.lod : C.lod)[d2 < d0 ? 0 : d2 < d1 ? 1 : 2]);
     if (C.leg && st.wpk && C.wp[st.wpk]) skParts(d2 < dw ? C.wp[st.wpk].near : C.wp[st.wpk].far);
   }
   /* la Thompson escondida en el campanario, tumbada sobre su lado izquierdo encima de la caja */
@@ -8767,52 +8773,6 @@ function skLeverT(u) {
 }
 const SK_AA = { p0: -0.12, dp: 0.38, n: 5,
   fix: {
-    'CodoSuave_Left_01': [0,0,0,1],
-    'CodoSuave_Left_02': [0,0,0,1],
-    'CodoSuave_Left_03': [-.0356,-.3198,-.1945,.9266],
-    'CodoSuave_Left_04': [-.0475,-.3743,-.1938,.9056],
-    'CodoSuave_Left_05': [-.059,-.4277,-.1906,.8816],
-    'CodoSuave_Left_06': [-.0703,-.4794,-.1868,.8546],
-    'CodoSuave_Left_07': [-.0831,-.5377,-.1814,.8192],
-    'CodoSuave_Left_08': [-.1124,-.6679,-.1649,.717],
-    'CodoSuave_Left_09': [-.1297,-.7421,-.1516,.6399],
-    'CodoSuave_Left_10': [-.1453,-.8067,-.1368,.5563],
-    'CodoSuave_Left_11': [-.1521,-.8341,-.1292,.5143],
-    'CodoSuave_Left_12': [-.1531,-.8383,-.1279,.5075],
-    'CodoSuave_Right_01': [0,0,0,1],
-    'CodoSuave_Right_02': [0,0,0,1],
-    'CodoSuave_Right_03': [-.5698,.0084,.6294,.5283],
-    'CodoSuave_Right_04': [-.5808,.0095,.6378,.5058],
-    'CodoSuave_Right_05': [-.5826,.011,.6361,.5057],
-    'CodoSuave_Right_06': [-.5844,.0124,.6345,.5057],
-    'CodoSuave_Right_07': [-.5866,.0141,.6325,.5057],
-    'CodoSuave_Right_08': [-.5917,.0182,.6277,.5055],
-    'CodoSuave_Right_09': [-.595,.0209,.6246,.5054],
-    'CodoSuave_Right_10': [-.5982,.0235,.6215,.5053],
-    'CodoSuave_Right_11': [-.5997,.0248,.62,.5053],
-    'CodoSuave_Right_12': [-.6,.025,.6198,.5053],
-    'ElbowArc_Left_01': [.0175,0,-.0189,.9997],
-    'ElbowArc_Left_02': [.019,-.0003,-.0398,.999],
-    'ElbowArc_Left_03': [.0204,-.0005,-.0607,.9979],
-    'ElbowArc_Left_04': [.0219,-.0006,-.0816,.9964],
-    'ElbowArc_Left_06': [.0248,-.0015,-.1233,.9921],
-    'ElbowArc_Left_07': [.0199,-.0461,-.1446,.9882],
-    'ElbowArc_Left_08': [.0027,-.1512,-.1661,.9744],
-    'ElbowArc_Left_09': [-.0215,-.265,-.1857,.946],
-    'ElbowArc_Right_01': [-.0379,.0011,.0672,.997],
-    'ElbowArc_Right_02': [-.1116,.0025,.1481,.9827],
-    'ElbowArc_Right_03': [-.1838,.0034,.2273,.9563],
-    'ElbowArc_Right_04': [-.2537,.004,.3038,.9183],
-    'ElbowArc_Right_06': [-.383,.0038,.4451,.8094],
-    'ElbowArc_Right_07': [-.442,.0048,.5073,.7398],
-    'ElbowArc_Right_08': [-.4973,.0071,.5617,.6611],
-    'ElbowArc_Right_09': [-.5473,.0085,.6087,.5744],
-    'ElbowVolume_Left': [.0234,-.0006,-.1024,.9945],
-    'ElbowVolume_Right': [-.3204,.0041,.3767,.8692],
-    'ForeArmTwist_Left': [0,.3624,0,.932],
-    'ForeArmTwist_Right': [0,-.0027,0,1],
-    'ShoulderRound_Left': [-.3655,-.0615,-.372,.851],
-    'ShoulderRound_Right': [-.2228,.034,.1171,.9672],
     'headfront': [-.6983,0,0,.7158],
     '~HeadTop_End': [.0123,0,0,.9999],
     '~Hips': [0,-.9994,.0343,0],
@@ -8904,30 +8864,116 @@ function skAAPose(s, C, st) {
   skGlobals(C, st);
   return st;
 }
-/* las manos, justo en las empuñaduras: la postura de Blender ya las deja ahí, salvo lo que se pierde al mezclar entre dos elevaciones
-   y algún centímetro por el terreno; el brazo se corrige con el mismo cálculo que el resto del juego */
+/* las manos en las empuñaduras verticales de la antiaérea: IK anatómica de dos huesos con codos naturales hacia fuera/abajo,
+   orientación limpia de palmas hacia dentro y pulgares arriba junto al disparador, y reparto suave de torsión y flexión por
+   todos los huesos de ayuda del brazo (ShoulderRound, ElbowArc, ElbowVolume, ForeArmTwist y CodoSuave_01..12) */
 function skAAHands(s, C, st) {
   const a = s.aa, h = AA_HAND[a.home.t] || AA_HAND.maxim;
+  const gp = st.gp, gq = st.gq, P = j => [gp[j * 3], gp[j * 3 + 1], gp[j * 3 + 2]];
+  const Qj = j => [gq[j * 4], gq[j * 4 + 1], gq[j * 4 + 2], gq[j * 4 + 3]];
+  const qMix = (qA, qB, t) => {
+    const sg = (qA[0] * qB[0] + qA[1] * qB[1] + qA[2] * qB[2] + qA[3] * qB[3]) < 0 ? -1 : 1;
+    const r = [qA[0] * (1 - t) + qB[0] * t * sg, qA[1] * (1 - t) + qB[1] * t * sg, qA[2] * (1 - t) + qB[2] * t * sg, qA[3] * (1 - t) + qB[3] * t * sg];
+    const l = Math.hypot(r[0], r[1], r[2], r[3]) || 1; return [r[0] / l, r[1] / l, r[2] / l, r[3] / l];
+  };
+  const o = [0, 0, 0];
+  const rotSub = (list, q, pv) => { for (const j of list) { const v = [gp[j * 3] - pv[0], gp[j * 3 + 1] - pv[1], gp[j * 3 + 2] - pv[2]]; qrotV(q, 0, v, o);
+    gp[j * 3] = pv[0] + o[0]; gp[j * 3 + 1] = pv[1] + o[1]; gp[j * 3 + 2] = pv[2] + o[2]; qmulTo(gq, j * 4, q, 0, gq, j * 4); qNorm(gq, j * 4); } };
   /* del mundo al espacio del esqueleto (el mismo cálculo que skModel, sin giro de apuntar ni agachado) */
   const m = _jm; M4.identity(m); M4.translate(m, s.x, s.y, s.z); M4.rotY(m, s.yaw + Math.PI); M4.scale(m, C.scale, C.scale, C.scale); M4.translate(m, 0, -C.foot, 0);
   M4.mul(_jm2, m, C.base); const inv = m4inv(M4.create(), _jm2);
   const G = M4.create(); M4.translate(G, a.x, a.y, a.z); M4.rotY(G, a.yaw); M4.rotX(G, a.pitch);
+  const recZ = a.fireT > 0.005 ? Math.sin(clamp(a.fireT / 0.09, 0, 1) * Math.PI) * 0.018 : 0;
+  const toSk = p => M4.tp(inv, M4.tp(G, p)), oSk = toSk([0, 0, 0]), dirSk = v => v3nrm(v3sub(toSk(v), oSk));
+  const uG = dirSk([0, 1, 0]), uTilt = clamp(a.pitch / 1.4, 0, 1);
   for (const [side, sx] of [['Right', 1], ['Left', -1]]) {
-    const w = M4.tp(G, [h[0] * sx, h[1], h[2]]), t = M4.tp(inv, w), pl = skGripPt(C, st, side), H = C.J[side + 'Hand'];
-    if (!pl || H < 0 || v3len(v3sub(t, pl)) < 0.004) continue;
-    const pole = v3sub([st.gp[C.J[side + 'ForeArm'] * 3], st.gp[C.J[side + 'ForeArm'] * 3 + 1], st.gp[C.J[side + 'ForeArm'] * 3 + 2]], [st.gp[C.J[side + 'Arm'] * 3], st.gp[C.J[side + 'Arm'] * 3 + 1], st.gp[C.J[side + 'Arm'] * 3 + 2]]);
-    skReach(C, st, t, pl, side, pole);
-    /* los huesos de ayuda del codo y del antebrazo siguen a los suyos */
-    const S = C.J[side + 'Arm'], E = C.J[side + 'ForeArm'], gq = st.gq, gp = st.gp;
-    for (const j of C.order) {
-      const p = C.parent[j]; if ((p !== S && p !== E) || j === E || j === H) continue;
-      for (const k of C.order) if (k === j || (C.under(k, j) && k !== j)) {
-        const q = C.parent[k], o4 = k * 4, o3 = k * 3;
-        qmulTo(gq, o4, gq, q * 4, st.lr, o4);
-        _v3[0] = st.lt[o3] * C.restS[q]; _v3[1] = st.lt[o3 + 1] * C.restS[q]; _v3[2] = st.lt[o3 + 2] * C.restS[q]; qrotV(gq, q * 4, _v3, _v3b);
-        gp[o3] = gp[q * 3] + _v3b[0]; gp[o3 + 1] = gp[q * 3 + 1] + _v3b[1]; gp[o3 + 2] = gp[q * 3 + 2] + _v3b[2];
+    const g = side === 'Right' ? C.gripR : C.grip;
+    const pcW = toSk([h[0] * sx, h[1], h[2] + recZ]);
+    if (!g) {
+      const pl = skGripPt(C, st, side), H = C.J[side + 'Hand'];
+      if (pl && H >= 0) skReach(C, st, pcW, pl, side, [-0.62 * sx, -1.0, -0.35]);
+      continue;
+    }
+    const S = g.S, E = g.E, H = g.H, Bd = g.Bd;
+    /* eje vertical de la empuñadura (pulgar arriba); en elevaciones extremas se cede un poco hacia la vertical para no quebrar la muñeca */
+    const uHand = v3nrm(v3add(v3mul(uG, 1 - 0.35 * uTilt), v3mul(Bd.up, 0.35 * uTilt)));
+    const fwd0 = dirSk([-0.24 * sx, 0, -0.97]);
+    const ft0 = v3nrm(v3sub(fwd0, v3mul(uHand, v3dot(fwd0, uHand))));
+    const palmFor = f => v3nrm(sx > 0 ? v3cross(uHand, f) : v3cross(f, uHand));
+    const wristFor = (f, n) => v3sub(v3sub(pcW, v3mul(f, g.hl * 0.92)), v3mul(n, 0.032));
+    let ft = ft0, nt = palmFor(ft), T = wristFor(ft, nt);
+    /* adelanto suave de la clavícula si la empuñadura queda lejos */
+    const ln = g.eLen + g.flLen;
+    if (g.subCL) {
+      const pc = P(g.CL), ps0 = P(S), need = v3len(v3sub(T, ps0)) - ln * 0.92, cl = v3len(v3sub(ps0, pc));
+      if (need > 0 && cl > 1e-3) {
+        const k = v3cross(v3sub(ps0, pc), v3sub(T, ps0)), kl = v3len(k);
+        if (kl > 1e-6) rotSub(g.subCL, qAxis(v3mul(k, 1 / kl), Math.min(0.42, need / cl)), pc);
       }
     }
+    const ps = P(S), aLen = g.eLen, bLen = g.flLen, hint = [-0.62 * sx, -1.0, -0.35];
+    const solveIK = tW => {
+      let d = v3sub(tW, ps), L = v3len(d);
+      const Lmax = (aLen + bLen) * 0.985, Lmin = Math.abs(aLen - bLen) + 0.025;
+      if (L > Lmax) { d = v3mul(d, Lmax / L); L = Lmax; }
+      else if (L < Lmin) { d = v3mul(v3nrm(d), Lmin); L = Lmin; }
+      const dir = v3nrm(d), x = (aLen * aLen - bLen * bLen + L * L) / (2 * L), hh = Math.sqrt(Math.max(aLen * aLen - x * x, 0));
+      let pole = v3sub(hint, v3mul(dir, v3dot(hint, dir)));
+      pole = v3len(pole) > 1e-5 ? v3nrm(pole) : [0, -1, 0];
+      return { pe2: v3add(v3add(ps, v3mul(dir, x)), v3mul(pole, hh)), Tr: v3add(ps, d) };
+    };
+    let ik = solveIK(T);
+    for (let it = 0; it < 2; it++) {
+      const ax0 = v3nrm(v3sub(ik.Tr, ik.pe2));
+      const axP = v3sub(ax0, v3mul(uHand, v3dot(ax0, uHand)));
+      if (v3len(axP) > 1e-4) {
+        ft = v3nrm(v3add(v3mul(v3nrm(axP), 0.72), v3mul(ft0, 0.28)));
+        nt = palmFor(ft); T = wristFor(ft, nt); ik = solveIK(T);
+      }
+    }
+    const pe2 = ik.pe2, Tr = ik.Tr, u1 = v3nrm(v3sub(pe2, ps)), ax = v3nrm(v3sub(Tr, pe2));
+    /* orientación anatómica sin torsión en hombro y codo directamente desde la pose en T */
+    const uB = v3nrm(v3sub(Bd.p[E], Bd.p[S])), fB = v3nrm(v3sub(Bd.p[H], Bd.p[E]));
+    const hB = v3nrm(v3cross(uB, v3sub(Bd.fwd, v3mul(uB, v3dot(Bd.fwd, uB)))));
+    let h1 = v3cross(u1, ax); if (v3len(h1) < 1e-5) h1 = v3cross(u1, hint); h1 = v3nrm(h1);
+    const D_S = skFrameQ(skFrame(uB, hB), skFrame(u1, h1));
+    const D_E_notw = skFrameQ(skFrame(fB, hB), skFrame(ax, h1));
+    const fHandB = v3nrm(v3sub(Bd.p[g.mid], Bd.p[H])), nHandB = v3mul(Bd.up, -1);
+    const D_H = skFrameQ(skFrame(fHandB, nHandB), skFrame(ft, nt));
+    const twTot = clamp(skTwist(qMul(D_H, qConj(D_E_notw)), ax).ang, -1.70, 1.70);
+    /* brazo, hombro redondo, codo suave, arco del codo, antebrazo, torsión del antebrazo y mano */
+    gq.set(qMul(D_S, Bd.q[S]), S * 4); qNorm(gq, S * 4);
+    if (g.jSR >= 0 && g.CL !== undefined) {
+      const D_CL = qMul(Qj(g.CL), qConj(Bd.q[g.CL])), D_SR = qMix(D_CL, D_S, 0.5);
+      gp.set(ps, g.jSR * 3); gq.set(qMul(D_SR, Bd.q[g.jSR]), g.jSR * 4); qNorm(gq, g.jSR * 4);
+    }
+    for (const k of g.upperCodo) {
+      gp.set(v3add(ps, qRot(D_S, v3sub(Bd.p[k], Bd.p[S]))), k * 3);
+      gq.set(qMul(D_S, Bd.q[k]), k * 4); qNorm(gq, k * 4);
+    }
+    if (g.elbowArc.length) {
+      const P0 = v3add(ps, v3mul(u1, 0.55 * aLen)), P2 = v3add(pe2, v3mul(ax, 0.40 * bLen));
+      for (const [k, fBend, bd] of g.elbowArc) {
+        const sU = clamp((bd - 0.55 * aLen) / (0.45 * aLen + 0.40 * bLen), 0, 1), is = 1 - sU;
+        gp[k * 3] = is * is * P0[0] + 2 * is * sU * pe2[0] + sU * sU * P2[0];
+        gp[k * 3 + 1] = is * is * P0[1] + 2 * is * sU * pe2[1] + sU * sU * P2[1];
+        gp[k * 3 + 2] = is * is * P0[2] + 2 * is * sU * pe2[2] + sU * sU * P2[2];
+        let Dk = qMix(D_S, D_E_notw, fBend);
+        if (bd > aLen) Dk = qMul(qAxis(ax, twTot * clamp((bd - aLen) / (bLen || 1), 0, 1) * 0.85), Dk);
+        gq.set(qMul(Dk, Bd.q[k]), k * 4); qNorm(gq, k * 4);
+      }
+    }
+    gp.set(pe2, E * 3); gq.set(qMul(qMul(qAxis(ax, twTot * 0.72), D_E_notw), Bd.q[E]), E * 4); qNorm(gq, E * 4);
+    if (g.jFT >= 0) {
+      const uFT = clamp(g.ftAlong / (bLen || 1), 0, 1), qFT = qMul(qMul(qAxis(ax, twTot * uFT), D_E_notw), Bd.q[g.jFT]);
+      gp.set(v3add(pe2, v3mul(ax, g.ftAlong)), g.jFT * 3); gq.set(qFT, g.jFT * 4); qNorm(gq, g.jFT * 4);
+    }
+    for (const [k, along, uFore] of g.foreCodo) {
+      const su = uFore * uFore * (3 - 2 * uFore), Dk = qMul(qAxis(ax, twTot * (0.20 + 0.74 * su)), D_E_notw);
+      gp.set(v3add(pe2, v3mul(ax, along)), k * 3);
+      gq.set(qMul(Dk, Bd.q[k]), k * 4); qNorm(gq, k * 4);
+    }
+    gp.set(Tr, H * 3); gq.set(qMul(D_H, Bd.q[H]), H * 4); qNorm(gq, H * 4);
   }
 }
 /* capas encima del cuerpo: el retroceso de cada disparo, la palanca después de disparar y el cambio de tambor de la Thompson */
@@ -9026,6 +9072,7 @@ function skSetupGrip(C, side) {
   const Bd = skBind(C), eLen = v3len(v3sub(Bd.p[E], Bd.p[S])), flLen = v3len(v3sub(Bd.p[H], Bd.p[E])), e = Math.hypot(C.restT[E * 3], C.restT[E * 3 + 1], C.restT[E * 3 + 2]), fl = Math.hypot(C.restT[H * 3], C.restT[H * 3 + 1], C.restT[H * 3 + 2]), helpers = [];
   const upperCodo = [], elbowArc = [], foreCodo = [];
   const jFT = C.jx['ForeArmTwist_' + side] !== undefined ? C.jx['ForeArmTwist_' + side] : -1;
+  const jSR = C.jx['ShoulderRound_' + side] !== undefined ? C.jx['ShoulderRound_' + side] : -1;
   const ftAlong = jFT >= 0 ? v3len(v3sub(Bd.p[jFT], Bd.p[E])) : 0;
   /* ayudas: [huesos, cuánto siguen al antebrazo, cuánto del giro de la mano se llevan] + clasificación exacta para reparto sin torsión en muñeca */
   for (let k = 0; k < C.NJ; k++) {
@@ -9045,7 +9092,7 @@ function skSetupGrip(C, side) {
   }
   const inE = new Uint8Array(C.NJ); for (let k = 0; k < C.NJ; k++) if (C.under(k, E)) inE[k] = 1;
   const chain = f => [1, 2, 3, 4].map(i => jx('LeftHand' + f + i)).filter(j => j !== undefined);
-  return { S, E, H, jFT, ftAlong, eLen, flLen, Bd, upperCodo, elbowArc, foreCodo, inE, subE: sub(E), CL: jx('LeftShoulder'), subCL: jx('LeftShoulder') !== undefined ? sub(jx('LeftShoulder')) : null, mid: jx('LeftHandMiddle1'), idx: jx('LeftHandIndex1'), pky: jx('LeftHandPinky1'), subH: sub(H), all: sub(S), helpers,
+  return { S, E, H, jFT, jSR, ftAlong, eLen, flLen, Bd, upperCodo, elbowArc, foreCodo, inE, subE: sub(E), CL: jx('LeftShoulder'), subCL: jx('LeftShoulder') !== undefined ? sub(jx('LeftShoulder')) : null, mid: jx('LeftHandMiddle1'), idx: jx('LeftHandIndex1'), pky: jx('LeftHandPinky1'), subH: sub(H), all: sub(S), helpers,
     hl: v3len(v3sub(Bd.p[jx('LeftHandMiddle1')], Bd.p[H])), fingers: ['Index', 'Middle', 'Ring', 'Pinky'].map(chain).filter(c => c.length > 1), thumb: chain('Thumb'),
     sub: Object.fromEntries(['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'].flatMap(f => [1, 2, 3].map(i => jx('LeftHand' + f + i))).filter(j => j !== undefined).map(j => [j, sub(j)])),
     save: { q: new Float32Array(C.NJ * 4), p: new Float32Array(C.NJ * 3) } };
@@ -9514,7 +9561,7 @@ addEventListener('keydown', e => {
     if ((P.veh || P.aa) && !['KeyE', 'KeyF', 'KeyV', 'Tab', 'Escape', 'KeyP'].includes(e.code)) return;
     switch (e.code) {
       case 'KeyE': case 'KeyF': useVehicle(); break;
-      case 'KeyV': toggleMoscaCamera(); break;
+      case 'KeyV': if (P.aa) toggleAaCamera(); else toggleMoscaCamera(); break;
       case 'KeyR': startReload(); break;
       case 'KeyI': if (P.alive && P.reloadT <= 0 && P.switchT <= 0 && skBredaCharacter(P.team, P.weps[P.cur].def)) P.bredaInspectAt = game.time; break;
       case 'Digit1': switchWeapon(0); break;
@@ -9569,12 +9616,12 @@ document.addEventListener('contextmenu', e => { if (game.state === 'play') e.pre
     if (a === 'use') { if (on) useVehicle(); return; }
     if (a === 'pause') { if (on) pauseGame(); return; }
     if (a === 'recenter') { if (on) gyroRecenter(); return; }
-    if (a === 'moscaCam') { if (on) toggleMoscaCamera(); return; }
+    if (a === 'moscaCam') { if (on) { if (P.aa) toggleAaCamera(); else toggleMoscaCamera(); } return; }
     if (a === 'thrUp' || a === 'thrDn') { input.thr = on ? (a === 'thrUp' ? 1 : -1) : 0; return; }
     if (a === 'brake') { input.brake = on; return; }
     if (a === 'rudL' || a === 'rudR') { input.rud = on ? (a === 'rudL' ? -1 : 1) : 0; return; }
     if (a === 'bomb') { if (on) input.bomb = true; return; }
-    if (P.aa) { if (a === 'fire') input.fire = on; return; }
+    if (P.aa) { if (a === 'fire') input.fire = on; else if (on && a === 'aim') input.aim = !input.aim; return; }
     if (P.veh) {
       if (P.veh.kind === 'truck') return;
       if (a === 'fire') input.fire = on; else if (on && a === 'aim') input.aim = !input.aim; else if (on && a === 'nade') input.bomb = true;
@@ -10048,14 +10095,14 @@ function updatePlayer(dt) {
   }
   /* muerto, el ratón, el mando, las flechas o el giroscopio ya no giran nada: ni la cámara de muerte ni el cuerpo caído */
   if (!p.alive) { input.lookX = input.lookY = 0; p.fall = Math.min(1, p.fall + dt * 2.6); return; }
-  const sens = 0.0023 * (1 - 0.5 * (p.aimT || 0) * (1 - (p.weps ? p.weps[p.cur].def.zoom : 1)) * 2);
+  const sens = 0.0023 * (p.aa ? lerp(1, 0.52, p.aimT || 0) : (1 - 0.5 * (p.aimT || 0) * (1 - (p.weps ? p.weps[p.cur].def.zoom : 1)) * 2));
   if (!gyroLook(p, dt, -1.45, 1.45, sens)) { p.yaw -= input.lookX * sens; p.pitch = clamp(p.pitch - input.lookY * sens, -1.45, 1.45); }
   input.lookX = input.lookY = 0;
   edgeLook(p, dt, -1.45, 1.45);
   p.yaw += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * 1.9 * dt;
   p.pitch = clamp(p.pitch + ((k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0)) * 1.2 * dt, -1.45, 1.45);
   if (!p.alive) { p.fall = Math.min(1, p.fall + dt * 2.6); return; }
-  if (p.aa) { p.pitch = clamp(p.pitch, -0.12, 1.4); [p.x, p.z] = aaSeat(p.aa); p.y = p.aa.y - 1.42; p.aimPitch = clamp(p.pitch * 0.45, -0.1, 0.55); p.speed = 0; p.aimT = 0; p.crouchT = 0; p.proneT = 0; p.prone = false; input.jump = false; return; }      // sirviendo la antiaérea
+  if (p.aa) { p.pitch = clamp(p.pitch, -0.12, 1.4); [p.x, p.z] = aaSeat(p.aa); p.y = p.aa.y - 1.42; p.aimPitch = clamp(p.pitch * 0.45, -0.1, 0.55); p.speed = 0; p.aimT = clamp((p.aimT || 0) + (aaFirstPerson() && input.aim ? 1 : -1) * dt * 7, 0, 1); p.crouchT = 0; p.proneT = 0; p.prone = false; input.jump = false; return; }      // sirviendo la antiaérea
   if (p.ride) {       // en la caja de un camión: no anda, pero mira, apunta y dispara
     const aiming = input.aim && p.reloadT <= 0 && p.switchT <= 0;
     p.aimT = clamp(p.aimT + (aiming ? 1 : -1) * dt * 6.5, 0, 1);
@@ -11802,7 +11849,7 @@ async function tpLoad(id) {
       if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, tot > 0 ? Math.min(0.85, (ld / tot) * 0.85) : 0.4, 'loading');
     });
     const g = glbParse(res.buf); g.url = res.url; g.v = res.v;
-    for (const im of g.j.images || []) im.uri = T.hd ? gfxTexName(T.tex) : T.tex + '_' + (gfxTexLevel() >= 1 ? '2k' : '1k') + '.jpg';
+    for (const im of g.j.images || []) im.uri = T.hd ? gfxTexName(T.tex) : T.hd4 ? T.tex + '_' + ['1k', '2k', '4k'][Math.min(gfxTexLevel(), 2)] + '.jpg' : T.tex + '_' + (gfxTexLevel() >= 1 ? '2k' : '1k') + '.jpg';
     const M = await vmBuild(g, gfxTexCap());
     T.P = vmState(M); vmWorld(M, T.P); T.P.fid = 1; T.bu = undefined; T.M = M;
     if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 1, 'ok');
@@ -11851,9 +11898,24 @@ function resetAA() {
    silenciar la antiaérea). Sin sirviente, la antiaérea calla hasta que llega otro: el soldado más cercano que no tenga otra tarea.
    Si la sirve el jugador, la cámara se pone detrás de él y se le ve a los mandos. */
 /* empuñaduras de cada antiaérea (centro de la derecha, en el marco del arma: x a la derecha, y arriba, z hacia atrás; la izquierda, en -x) */
-const AA_HAND = { maxim: [0.085, -0.01, 0.42], hotch: [0.12, -0.11, 0.31] }, AA_PMIN = -0.12, AA_PMAX = 1.4;
+const AA_HAND = { maxim: [0.095, -0.01, 0.40], hotch: [0.115, -0.04, 0.36] }, AA_PMIN = -0.12, AA_PMAX = 1.4;
+/* ojo en primera persona en cada antiaérea (marco del arma: x=0, y arriba, z hacia atrás): normal y apuntando por el alza antiaérea de telaraña */
+const AA_FP_EYE = {
+  hotch: { hip: [0, 0.202, 0.80], ads: [0, 0.185, 0.44] },
+  maxim: { hip: [0, 0.248, 0.84], ads: [0, 0.235, 0.47] }
+};
+function aaFirstPerson() {
+  return !!(P && P.alive && P.aa && P.aaFp !== false && !xr.on && (game.state === 'play' || game.state === 'pause'));
+}
+function toggleAaCamera() {
+  if (game.state !== 'play' || xr.on || !P || !P.alive || !P.aa) return;
+  P.aaFp = !aaFirstPerson();
+  if (!P.aaFp) { P.aimT = 0; input.aim = false; }
+  const b = $('tbMoscaCam'); if (b) b.setAttribute('aria-pressed', String(P.aaFp));
+  SFX.click();
+}
 /* el sirviente, detrás: a un brazo cómodo de las empuñaduras (más cerca cuanto más alta apunta, que las empuñaduras bajan) */
-function aaSeatD(a) { const h = AA_HAND[a.home.t] || AA_HAND.maxim, p = clamp(a.pitch, AA_PMIN, AA_PMAX); return Math.max(0.3, h[1] * Math.sin(p) + h[2] * Math.cos(p) + 0.4 - 0.12 * Math.max(0, Math.sin(p))); }
+function aaSeatD(a) { const h = AA_HAND[a.home.t] || AA_HAND.maxim, p = clamp(a.pitch, AA_PMIN, AA_PMAX); return Math.max(0.36, h[1] * Math.sin(p) + h[2] * Math.cos(p) + 0.4 - 0.12 * Math.max(0, Math.sin(p))); }
 const aaSeat = a => { const d = aaSeatD(a); return [a.x + Math.sin(a.yaw) * d, a.z + Math.cos(a.yaw) * d]; };
 function aaDuty(dt) {
   for (const a of aaGuns) {
@@ -11882,7 +11944,7 @@ function nearAA(p) {
 }
 function manAA(p, a) {
   if (a.claim) { if (a.claim.goAA === a) a.claim.goAA = null; a.claim = null; }
-  a.driver = p; p.aa = a; p.crouch = false; p.prone = false; p.reloadT = 0; p.aimT = 0; input.fire = false; input.aim = false; p.yaw = a.yaw; p.pitch = a.pitch; p.vx = p.vz = 0; [p.x, p.z] = aaSeat(a); p.y = a.y - 1.42;
+  a.driver = p; p.aa = a; if (p.isPlayer && p.aaFp === undefined) p.aaFp = true; p.crouch = false; p.prone = false; p.reloadT = 0; p.aimT = 0; input.fire = false; input.aim = false; p.yaw = a.yaw; p.pitch = a.pitch; p.vx = p.vz = 0; [p.x, p.z] = aaSeat(a); p.y = a.y - 1.42;
   gyroSync();
   if (!game.vehTold[a.home.t] && pushCard(a.def.name, a.def.hist)) game.vehTold[a.home.t] = true;
   SFX.click();
@@ -11896,8 +11958,9 @@ function leaveAA(p) {
 }
 function aaFire(a, att, spread) {
   a.fireT = 0.09;
-  const cp = Math.cos(a.pitch), dx = -Math.sin(a.yaw) * cp, dy = Math.sin(a.pitch), dz = -Math.cos(a.yaw) * cp;
-  vehShot(a, att, a.x + dx * 1.15, a.y + dy * 1.15, a.z + dz * 1.15, dx, dy, dz, spread, 38, att.isPlayer ? 11 : 8, a.def.name);
+  const cp = Math.cos(a.pitch), sp = Math.sin(a.pitch), dx = -Math.sin(a.yaw) * cp, dy = sp, dz = -Math.cos(a.yaw) * cp;
+  const mf = 1.15 * cp - 0.026 * sp, my = 1.15 * sp + 0.026 * cp;
+  vehShot(a, att, a.x - Math.sin(a.yaw) * mf, a.y + my, a.z - Math.cos(a.yaw) * mf, dx, dy, dz, spread, 38, att.isPlayer ? 11 : 8, a.def.name);
 }
 function updateAA(dt) {
   for (const a of aaGuns) {
@@ -11912,7 +11975,7 @@ function updateAA(dt) {
     }
     if (a.driver && a.driver.isPlayer) {
       const p = a.driver; a.yaw = p.yaw; a.pitch = clamp(p.pitch, -0.12, 1.4);
-      if (input.fire && a.fireT <= 0 && game.state === 'play') aaFire(a, p, 0.012);
+      if (input.fire && a.fireT <= 0 && game.state === 'play') aaFire(a, p, lerp(0.012, 0.006, p.aimT || 0));
       continue;
     }
     if (a.team < 0 || !a.driver) { a.tgt = null; a.pitch += (0.15 - a.pitch) * Math.min(1, dt); continue; }       // sin sirviente, calla
@@ -11939,10 +12002,26 @@ function updateAA(dt) {
     } else { a.tgt = null; a.yaw += 0.15 * dt; a.pitch += (0.6 - a.pitch) * Math.min(1, dt); }
   }
 }
-function drawAA() {
+function drawAA(vp, ex, ey, ez) {
   for (const a of aaGuns) {
-    M4.identity(_vm); M4.translate(_vm, a.x, a.y, a.z); M4.rotY(_vm, a.yaw); M4.rotX(_vm, a.pitch);
-    matState(1, 1, 0.08, a.downT > 0 ? [0.3, 0.28, 0.26] : null); drawMesh(world.aa[a.home.t], _vm);
+    const id = a.home.t, T = TPM[id], tint = a.downT > 0 ? [0.32, 0.30, 0.28] : null;
+    if (T && !T.M && !T.busy && !T.err && SK.ready && !glLost) tpLoad(id);
+    if (T && T.M && SK.ready && !glLost) {
+      const M = T.M, P = T.P;
+      vmRest(M, P);
+      if (M.ix.Horquilla !== undefined) vmTurn(M, P, M.ix.Horquilla, [0, 1, 0], a.yaw, true);
+      if (M.ix.Cuerpo !== undefined) {
+        vmTurn(M, P, M.ix.Cuerpo, [1, 0, 0], a.pitch, true);
+        if (a.fireT > 0.005) P.t[M.ix.Cuerpo * 3 + 2] += Math.sin(clamp(a.fireT / 0.09, 0, 1) * Math.PI) * 0.018;
+      }
+      vmWorld(M, P); P.fid++;
+      M4.identity(_vm); M4.translate(_vm, a.x, a.y, a.z);
+      vmDraw(M, P, _vm, 0, tint, vp, ex, ey, ez);
+      continue;
+    }
+    matState(1, 1, 0.08, tint);
+    M4.identity(_vm); M4.translate(_vm, a.x, a.y, a.z); drawMesh(world.aa.tripod, _vm);
+    M4.rotY(_vm, a.yaw); M4.rotX(_vm, a.pitch); drawMesh(world.aa[id], _vm);
   }
 }
 
@@ -12781,10 +12860,21 @@ function camSetup(dt) {
         cam.x = v.x + Math.sin(yaw) * cp * back; cam.z = v.z + Math.cos(yaw) * cp * back; cam.y = Math.max(v.y + up - Math.sin(pit) * back, Math.max(groundAt(cam.x, cam.z), waterY) + 0.7);
         cam.yaw = yaw; cam.pitch = pit;
       }
-    } else if (P.alive && P.aa) {       // tras la ametralladora antiaérea
-      const a = P.aa, back = 2.5 - Math.max(0, P.pitch) * 0.6, side = 0.6;       // detrás del sirviente y algo a su derecha, por encima del hombro: se le ve a los mandos
-      cam.x = a.x + Math.sin(P.yaw) * (0.78 + back) + Math.cos(P.yaw) * side; cam.z = a.z + Math.cos(P.yaw) * (0.78 + back) - Math.sin(P.yaw) * side;
-      cam.y = Math.max(a.y + 0.42 - Math.sin(P.pitch) * 0.7, groundAt(cam.x, cam.z) + 0.6); cam.yaw = P.yaw; cam.pitch = P.pitch; fov = BASE_FOV * 0.85;
+    } else if (P.alive && P.aa) {       // sirviendo la ametralladora antiaérea: primera persona (por defecto, con miras de telaraña) o tercera persona (V)
+      const a = P.aa;
+      if (aaFirstPerson()) {
+        const E = AA_FP_EYE[a.home.t] || AA_FP_EYE.maxim, at = P.aimT || 0, sm = at * at * (3 - 2 * at);
+        const rec = a.fireT > 0.005 ? Math.sin(clamp(a.fireT / 0.09, 0, 1) * Math.PI) : 0;
+        const ey = lerp(E.hip[1], E.ads[1], sm), ez = lerp(E.hip[2], E.ads[2], sm) + rec * 0.012;
+        M4.identity(_vm); M4.translate(_vm, a.x, a.y, a.z); M4.rotY(_vm, a.yaw); M4.rotX(_vm, a.pitch);
+        const w = M4.tp(_vm, [0, ey, ez]);
+        cam.x = w[0]; cam.y = Math.max(w[1], groundAt(w[0], w[2]) + 0.25); cam.z = w[2];
+        cam.yaw = a.yaw; cam.pitch = a.pitch + rec * 0.0035; fov = BASE_FOV * lerp(0.98, 0.56, sm);
+      } else {
+        const back = 2.5 - Math.max(0, P.pitch) * 0.6, side = 0.6;       // detrás del sirviente y algo a su derecha, por encima del hombro: se le ve a los mandos
+        cam.x = a.x + Math.sin(P.yaw) * (0.78 + back) + Math.cos(P.yaw) * side; cam.z = a.z + Math.cos(P.yaw) * (0.78 + back) - Math.sin(P.yaw) * side;
+        cam.y = Math.max(a.y + 0.42 - Math.sin(P.pitch) * 0.7, groundAt(cam.x, cam.z) + 0.6); cam.yaw = P.yaw; cam.pitch = P.pitch; fov = BASE_FOV * 0.85;
+      }
     } else if (P.alive) {
       const c = camBasis(); cam.x = c.ex; cam.y = c.ey; cam.z = c.ez; cam.yaw = c.yaw; cam.pitch = c.pitch;
       fov = BASE_FOV * lerp(1, skIsHandgun(skLegFpKey(P)) ? 0.76 : P.weps[P.cur].def.zoom, P.aimT); fp = true;       // con arma corta se acerca algo más: la mira es muy pequeña
@@ -12865,8 +12955,8 @@ function render(dt) {
   resize();
   const fp = camSetup(dt), fov = game.fov;
   const asp = canvas.width / canvas.height;
-  const cockpit = moscaCockpit();
-  M4.perspective(PROJ, fov, asp, cockpit ? .055 : 0.15, 3200);
+  const cockpit = moscaCockpit(), nearZ = cockpit || aaFirstPerson() ? 0.045 : 0.15;
+  M4.perspective(PROJ, fov, asp, nearZ, 3200);
   /* con el giroscopio, la cámara también se ladea con el teléfono para que el horizonte del juego siga nivelado con el real */
   cam.roll = P && P.alive && (game.state === 'play' || game.state === 'pause') ? (!P.veh || P.veh.kind === 'tank' ? (P.roll || 0) : P.veh.kind === 'plane' && !cockpit ? (game.pcamRoll || 0) : 0) : 0;
   if (cockpit) m4inv(VIEW, _moscaEye);
@@ -12907,10 +12997,10 @@ function drawWorld(vp, ex, ey, ez, pscale, dt, hideP, cull) {
   matState(1, 1, 0.02); drawStone(); drawWood(ex, ez); matState(1, 1, 0.1);
   vegDrawAll(vp, ex, ey, ez, dt > 0, cull ? xr.headFw : null);
   matState(1, 1, 0.05);
-  drawVehicles(vp, ex, ey, ez); drawAA(); matState(1, 1, 0.05);
+  drawVehicles(vp, ex, ey, ez); drawAA(vp, ex, ey, ez); matState(1, 1, 0.05);
   const vis = _visSoldiers; vis.length = 0;
   for (const s of soldiers) if (s.spawned && !s.veh && !(s.wreck && !s.alive) && !(hideP && s === P) && !(s.aa && s === P && xr.on) && (!cull || cull(s))) vis.push(s);
-  if (!skDrawSoldiers(vis, vp, ex, ey, ez, dt > 0)) for (const s of vis) drawSoldier(s);
+  if (!skDrawSoldiers(vis, vp, ex, ey, ez, dt > 0)) for (const s of vis) if (!(s === P && aaFirstPerson())) drawSoldier(s);
   for (const p of projectiles) {
     M4.identity(TMP); M4.translate(TMP, p.x, p.y, p.z);
     if (p.kind === 'nade') {
@@ -13267,7 +13357,10 @@ function uiTick(dt) {
   $('hp').textContent = Math.max(0, Math.ceil(p.hp));
   const ws = p.weps[p.cur], nv = p.alive && !p.veh && !p.aa && !p.ride ? (nearVehicle(p) || nearAA(p)) : null, pr = $('prompt');
   const padX = input.pad || xr.on;       // en las gafas, el botón X del mando izquierdo hace lo mismo que la X del mando
-  if (p.aa) { $('wName').textContent = p.aa.def.name; $('ammo').textContent = 'Antiaérea'; $('extra').textContent = input.touch ? 'Toca Bajar para dejarla' : padX ? 'X para dejarla' : 'E para dejarla'; }
+  if (p.aa) {
+    $('wName').textContent = p.aa.def.name; $('ammo').textContent = 'Antiaérea';
+    $('extra').textContent = input.touch ? 'Toca Bajar para dejarla' : padX ? 'X para dejarla · LT: apuntar' : 'E para dejarla · V: ' + (aaFirstPerson() ? 'tercera persona · Clic der.: apuntar' : 'primera persona');
+  }
   else if (p.veh) {
     const v = p.veh, st = Math.max(0, Math.round(v.hp / v.def.hp * 100)) + ' %';
     $('wName').textContent = v.name;
@@ -13296,9 +13389,9 @@ function uiTick(dt) {
   const ub = $('tbUse'); ub.hidden = !(nv || p.veh || p.aa || ntOk || p.ride || nd || gn); ub.textContent = p.veh || p.aa || p.ride ? 'Bajar' : nv ? 'Subir' : 'Coger';
   const fly = !!(p.alive && p.veh && p.veh.kind === 'plane'), fh = $('flyHud');
   document.body.classList.toggle('fly', fly); fh.hidden = !fly;
-  const moscaButton = $('tbMoscaCam');
-  moscaButton.hidden = !input.touch || xr.on || !moscaPilot();
-  moscaButton.setAttribute('aria-pressed', String(!!moscaCockpit()));
+  const moscaButton = $('tbMoscaCam'), camBtnOn = !!(moscaPilot() || (p.alive && p.aa));
+  moscaButton.hidden = !input.touch || xr.on || !camBtnOn;
+  moscaButton.setAttribute('aria-pressed', String(p.aa ? aaFirstPerson() : !!moscaCockpit()));
   $('tbRec').hidden = !(opts.gyro && gyro.ok) || fly || !!(p.veh && p.veh.kind === 'truck');
   if (fly) {
     const v = p.veh;
@@ -13355,7 +13448,7 @@ function drawOverlay() {
     /* punto de mira */
     const ws = p.weps[p.cur], w = ws.def;
     if (p.aimT < 0.6 && p.reloadT <= 0 && !p.veh) {
-      const g = 5 + playerSpread(p, w) * ch / (2 * Math.tan(game.fov / 2));
+      const g = 5 + (p.aa ? 0.012 : playerSpread(p, w)) * ch / (2 * Math.tan(game.fov / 2));
       c.globalAlpha = 1 - p.aimT / 0.6;
       for (const col of ['rgba(15,17,13,.7)', '#f0edda']) {
         c.strokeStyle = col; c.lineWidth = col[0] === '#' ? 1.5 : 3.5; c.beginPath();
@@ -14336,7 +14429,7 @@ const PRELOAD = {
   groups: {
     core:     { label: 'Soldados y armas base', weight: 0.48, keys: ['rep', 'nat', 'armas', 'leg'], items: {} },
     vehicles: { label: 'Vehículos y aviación', weight: 0.30, keys: ['mosca', 'pz1', 't26n', 't26'], items: {} },
-    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24', 'tp:astra', 'tp:star'], items: {} },
+    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24', 'tp:astra', 'tp:star', 'tp:hotch', 'tp:maxim'], items: {} },
     textures: { label: 'Texturas del terreno', weight: 0.08, keys: Object.keys(PBR).flatMap(k => ['mat_' + k + '_c', 'mat_' + k + '_n']), items: {} }
   },
   initItems() {
