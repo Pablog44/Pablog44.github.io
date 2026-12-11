@@ -39,6 +39,15 @@ button{cursor:pointer}
 .pill{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-weight:600;font-size:14px}
 .pill.on{background:var(--felt);border-color:var(--felt)}
 </style>
+<style>
+body.ui-off #topbar,body.ui-off #hud,body.ui-off #help,body.ui-off .win,body.ui-off #player,body.ui-off #cross{display:none!important}
+body.no-hud #hud,body.no-help #help,body.no-player #player{display:none!important}
+#uiShow{position:fixed;right:10px;top:10px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(20,16,15,.45);color:var(--ivory);font-size:18px;line-height:1;opacity:.55;display:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#uiShow:hover,#uiShow:focus-visible{opacity:1}
+body.ui-off #uiShow{display:block}
+@media(max-height:520px){.win,body.has-player .win{top:58px!important;bottom:8px!important}.win.center{z-index:6}#hud{display:none}}
+</style>
+<button id="uiShow" aria-label="Mostrar los menús" title="Mostrar los menús (tecla º)">☰</button>
 <header id="hud"><div class="brand">Jahoska <em>piano de cola</em></div><div class="room" id="roomName">Sala de conciertos</div><div class="chip" id="modeChip">Sentado · tocando</div></header>
 <div id="topbar"><button class="pill" id="repQuick" aria-controls="repWin" aria-expanded="false">Repertorio</button><button class="pill" id="scoreQuick" aria-controls="scoreWin" aria-expanded="false">Partitura</button><button class="pill" id="setQuick" aria-controls="setWin" aria-expanded="false">Ajustes</button><button class="pill" id="vrQuick">VR</button><button class="pill" id="arQuick">Realidad mixta</button></div>
 
@@ -126,7 +135,7 @@ input[type=range]{width:100%;accent-color:var(--felt);height:44px}
 
 <aside id="setWin" class="win right" aria-label="Ajustes">
   <div class="win-h"><h2>Ajustes</h2><button class="x" data-close="setWin" aria-label="Cerrar los ajustes">✕</button></div>
-  <div class="tabs" role="tablist"><button data-tab="tGfx" class="on">Gráficos</button><button data-tab="tSnd">Sonido</button><button data-tab="tPiano">Sala y piano</button><button data-tab="tXr">VR</button><button data-tab="tInfo">Créditos</button></div>
+  <div class="tabs" role="tablist"><button data-tab="tGfx" class="on">Gráficos</button><button data-tab="tSnd">Sonido</button><button data-tab="tPiano">Sala y piano</button><button data-tab="tUi">Pantalla</button><button data-tab="tXr">VR</button><button data-tab="tInfo">Créditos</button></div>
   <div class="win-b">
     <section class="tab" id="tGfx">
       <label class="cap">Calidad</label>
@@ -183,6 +192,16 @@ input[type=range]{width:100%;accent-color:var(--felt);height:44px}
     <button id="midiBtn" hidden>Conectar teclado MIDI</button>
     <p class="note" id="midiNote">Teclado MIDI: …</p>
     </section>
+    <section class="tab" id="tUi" hidden>
+      <div class="btns"><button id="fsBtn">⛶ Pantalla completa</button><button id="uiHideBtn">Ocultar todo y ver solo el piano</button></div>
+      <p class="note" id="fsNote">La música sigue sonando. Para volver, toca el botoncito ☰ de la esquina o pulsa la tecla º.</p>
+      <h3 style="margin-top:14px">Qué se ve en pantalla</h3>
+      <label class="tg"><input type="checkbox" id="uiHud"> Nombre del piano, sala y cámara</label>
+      <label class="tg"><input type="checkbox" id="uiHelp"> Ayuda de teclas abajo</label>
+      <label class="tg"><input type="checkbox" id="uiPlayer"> Barra de reproducción mientras suena una obra</label>
+      <label class="tg"><input type="checkbox" id="uiXrPanel"> Panel flotante en las gafas (VR y realidad mixta)</label>
+      <p class="note">En las gafas, pulsar el stick derecho muestra u oculta el panel.</p>
+    </section>
     <section class="tab" id="tXr" hidden><div class="btns"><button id="vr">Entrar en VR</button><button id="ar">Entrar en realidad mixta</button></div>
     <p class="note" id="xrNote">En VR tocas con un dedo virtual en cada mando; con seguimiento de manos, con tus diez dedos. Gatillo: pedal. Stick izquierdo: moverse. Stick derecho: girar y altura. A/X: siguiente sala. B/Y: sentarse o recolocar el piano.</p></section>
     <section class="tab" id="tInfo" hidden><div class="credits">
@@ -210,7 +229,7 @@ input[type=range]{width:100%;accent-color:var(--felt);height:44px}
 #help{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:min(980px,calc(100% - 140px));font-size:13px;pointer-events:none}
 #help span{padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.5);border:1px solid var(--line);white-space:nowrap}
 #help kbd{font:600 12px Manrope,sans-serif;color:var(--ivory)}
-#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-8px);padding:10px 18px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font-weight:600;font-size:14px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:9;max-width:calc(100% - 24px);text-align:center}
+#toast{position:fixed;left:50%;top:72px;transform:translate(-50%,-8px);padding:10px 18px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font-weight:600;font-size:14px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:9;max-width:calc(100% - 24px);text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:600px){#help{display:none}}
 #cross{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid rgba(255,255,255,.75);border-radius:50%;display:none;pointer-events:none}
@@ -236,10 +255,14 @@ input[type=range]{width:100%;accent-color:var(--felt);height:44px}
 
 #plTip{margin:4px 0 0;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #plTip.wait{color:#ffb48a;font-weight:600}
-@media(max-width:600px){#player{bottom:66px;padding:10px 12px}.pl-speed input{width:100px}#plMode{width:100%}}
+@media(max-width:600px){#player{bottom:8px;padding:8px 10px;width:calc(100% - 16px)}.pl-speed input{width:100px}#plMode{width:100%}#plMode button{flex:1 1 auto;padding:0 6px}.pl-title b{font-size:19px}#plSub{display:none}}
+@media(max-height:520px){#player{bottom:6px;padding:6px 10px;width:calc(100% - 16px);display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}#player[hidden]{display:none}.pl-top{order:2;flex:0 1 34%;min-width:0}.pl-row{margin-top:0}.pl-row:not(.wrap){order:1;flex:1 1 55%}.pl-row.wrap{order:3;flex:1 1 100%;gap:4px 12px}.pl-btn{height:36px;min-width:38px;font-size:14px}.pl-btn.main{min-width:46px}.pl-title b{font-size:17px}#plSub{display:none}#plTip{display:none}.pl-speed input{width:90px}#plMode .seg,#plMode button{min-height:34px}.tg{min-height:34px}}
+body.touch #help{display:none!important}
+.tabs{flex-wrap:wrap;overflow:visible!important}
+.tabs{padding-top:6px}
 </style>
 <div id="player" hidden role="region" aria-label="Reproductor de lecciones">
-  <div class="pl-top"><div class="pl-title"><b id="plTitle">—</b><span id="plSub"></span></div><button class="pl-btn" id="plClose" aria-label="Cerrar la lección">✕</button></div>
+  <div class="pl-top"><div class="pl-title"><b id="plTitle">—</b><span id="plSub"></span></div><button class="pl-btn" id="plHide" aria-label="Ocultar los menús y ver solo el piano" title="Ver solo el piano (sigue sonando)">⤢</button><button class="pl-btn" id="plClose" aria-label="Cerrar la lección">✕</button></div>
   <div class="pl-row">
     <button class="pl-btn main" id="plPlay" aria-label="Reproducir">▶&#xFE0E;</button>
     <button class="pl-btn" id="plRestart">Inicio</button>
@@ -336,14 +359,14 @@ const QNOTE = {
 const S = {
   quality: IS_PHONE ? 'bajo' : IS_MOBILE ? 'medio' : 'alto', gfx: null, exposure: 1, tone: 'aces', fovDeg: 50, room: 'concierto', finish: 'negro', lid: 'abierta',
   labels: !IS_MOBILE, glow: false, volume: 0.85, reverb: 1, mech: 0.6, audioQ: IS_MOBILE ? 'ligera' : 'alta',
-  dyn: 0.62, base: 60, dynRange: 'amplio', velCurve: 'normal', treble: 0, bass: 0, stereo: 'pianista', resonance: 0.5, tuning: 440, transpose: 0, poly: 0, scoreDesk: true,
+  dyn: 0.62, base: 60, dynRange: 'amplio', velCurve: 'normal', treble: 0, bass: 0, stereo: 'pianista', resonance: 0.5, tuning: 440, transpose: 0, poly: 0, scoreDesk: true, ui: { hud: true, help: true, player: true, xrPanel: true },
   // estado en tiempo real (no se guarda)
   mode: 'sit', view: 1, xr: null, sustain: false, soft: false, sostenuto: false,
 };
 const PREF_KEY = 'aurora-piano-v1';  // se mantiene para conservar los ajustes guardados
 try { Object.assign(S, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'), { mode: 'sit', view: 1, xr: null }); } catch (e) {}
 function savePrefs() {
-  try { const keep = ['quality', 'gfx', 'exposure', 'tone', 'fovDeg', 'room', 'finish', 'lid', 'labels', 'glow', 'volume', 'reverb', 'mech', 'audioQ', 'dyn', 'base', 'dynRange', 'velCurve', 'treble', 'bass', 'stereo', 'resonance', 'tuning', 'transpose', 'poly', 'scoreDesk'];
+  try { const keep = ['quality', 'gfx', 'exposure', 'tone', 'fovDeg', 'room', 'finish', 'lid', 'labels', 'glow', 'volume', 'reverb', 'mech', 'audioQ', 'dyn', 'base', 'dynRange', 'velCurve', 'treble', 'bass', 'stereo', 'resonance', 'tuning', 'transpose', 'poly', 'scoreDesk', 'ui'];
     localStorage.setItem(PREF_KEY, JSON.stringify(Object.fromEntries(keep.map(k => [k, S[k]])))); } catch (e) {}
 }
 if (!S.gfx || typeof S.gfx !== 'object') S.gfx = { ...(PRESETS[S.quality] || PRESETS.alto) };
@@ -1715,6 +1738,8 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input,select,textarea')) return;
   if (!started) return;
   if (e.code === 'Tab') { if (e.target === document.body || e.target === canvas) { e.preventDefault(); setMode(S.mode === 'walk' ? 'sit' : 'walk'); } return; }
+  if (e.code === 'Backquote') { e.preventDefault(); setUiOff(!document.body.classList.contains('ui-off')); return; }
+  if (e.code === 'Escape' && document.body.classList.contains('ui-off')) { setUiOff(false); return; }
   if (e.code === 'Escape' && anyWinOpen()) { togglePanel(false); return; }
   if (/^Digit[1-6]$/.test(e.code)) { setView(+e.code.slice(5)); return; }
   if (e.code === 'Enter' && (e.target === document.body || e.target === canvas)) { if (LES.piece) { LES.playing ? lesPause() : lesPlay(); } return; }
@@ -2765,6 +2790,8 @@ function updateXRInput(dt) {
       if (y) adjustHeight(-y * 0.35 * dt);
     }
     const b = gp.buttons, pressed = i => !!(b[i] && b[i].pressed);
+    if (pressed(3) && !inp.prev[3] && !left) { S.ui.xrPanel = !S.ui.xrPanel; PANEL.mesh.visible = S.ui.xrPanel; if (S.ui.xrPanel) drawPanel(); savePrefs(); }
+    inp.prev[3] = pressed(3);
     if (pressed(4) && !inp.prev[4]) panelAction('next');
     if (pressed(5) && !inp.prev[5]) panelAction('seat');
     inp.prev[4] = pressed(4); inp.prev[5] = pressed(5);
@@ -2798,7 +2825,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   CAM.saved = { pos: camera.position.clone(), q: camera.quaternion.clone() };
   camera.position.set(0, 0, 0); camera.quaternion.identity();
   if (S.xr === 'ar') { XR.needPlace = true; } else { XR.needSeat = true; pianoRoot.position.set(0, 0, 0); pianoRoot.rotation.set(0, 0, 0); }
-  PANEL.mesh.visible = true; drawPanel();
+  PANEL.mesh.visible = S.ui.xrPanel !== false; drawPanel();
   applyRoomLook(); if (S.xr === 'ar') scene.environment = getNeutralEnv();
   setSpatial(0.85); updateLabels(); document.body.classList.add('in-xr');
 });
@@ -2887,7 +2914,7 @@ function uiLessonTick(force) {
   }
 }
 const HELP = {
-  sit: ['<kbd>A S D F G H J K L Ñ</kbd> blancas', '<kbd>W E T Y U O P</kbd> negras', '<kbd>Z X</kbd> octava', '<kbd>C V</kbd> dinámica', '<kbd>Espacio</kbd> pedal', '<kbd>Mayús</kbd> una corda', '<kbd>Tab</kbd> caminar', '<kbd>1–6</kbd> cámaras', '<kbd>R</kbd> grabar'],
+  sit: ['<kbd>A S D F G H J K L Ñ</kbd> blancas', '<kbd>W E T Y U O P</kbd> negras', '<kbd>Z X</kbd> octava', '<kbd>C V</kbd> dinámica', '<kbd>Espacio</kbd> pedal', '<kbd>Mayús</kbd> una corda', '<kbd>Tab</kbd> caminar', '<kbd>1–6</kbd> cámaras', '<kbd>R</kbd> grabar', '<kbd>º</kbd> ocultar menús'],
   walk: ['<kbd>W A S D</kbd> moverse', '<kbd>Mayús</kbd> correr', '<kbd>Ratón</kbd> mirar', '<kbd>Clic</kbd> en una tecla para tocarla', '<kbd>Tab</kbd> sentarse'],
 };
 function uiMode() {
@@ -3037,6 +3064,14 @@ function uiInit() {
   $('#plPlay').onclick = () => { if (LES.playing) lesPause(); else lesPlay(); };
   $('#plRestart').onclick = () => lesSeek(0);
   $('#plClose').onclick = () => lesClose();
+  $('#plHide').onclick = () => setUiOff(true);
+  $('#uiShow').onclick = () => setUiOff(false);
+  $('#uiHideBtn').onclick = () => setUiOff(true);
+  $('#fsBtn').onclick = toggleFullscreen;
+  if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) { $('#fsBtn').hidden = true; $('#fsNote').textContent = 'Este navegador no deja poner la página a pantalla completa (en iPhone: Compartir → Añadir a pantalla de inicio y ábrela desde ese icono). Puedes ocultar los menús igualmente: para volver, toca ☰.'; }
+  const fsLabel = () => { $('#fsBtn').textContent = fsEl() ? '⛶ Salir de pantalla completa' : '⛶ Pantalla completa'; };
+  document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
+  for (const [id, k] of [['uiHud', 'hud'], ['uiHelp', 'help'], ['uiPlayer', 'player'], ['uiXrPanel', 'xrPanel']]) $('#' + id).onchange = e => { S.ui[k] = e.target.checked; applyUiPrefs(); savePrefs(); };
   $('#plSeek').addEventListener('pointerdown', () => { seekDrag = true; });
   $('#plSeek').addEventListener('change', () => { seekDrag = false; });
   $('#plSeek').oninput = e => { if (LES.piece) lesSeek(+e.target.value / 1000 * LES.piece.dur); };
@@ -3056,6 +3091,21 @@ function uiInit() {
     started = true; audioInit(); A.ctx.resume(); $('#start').remove(); canvas.focus({ preventScroll: true });
     toast(IS_MOBILE ? 'Toca las teclas con el dedo' : 'Toca con A S D F G H J… o haz clic en las teclas', 3000);
   };
+}
+function setUiOff(off) {
+  document.body.classList.toggle('ui-off', off);
+  if (off) { for (const k in WINS) setWinState(k, false); canvas.focus({ preventScroll: true }); toast(IS_PHONE ? 'Toca ☰ para volver a los menús' : 'Pulsa º o toca ☰ para volver a los menús', 2200); }
+}
+function applyUiPrefs() {
+  const u = S.ui; document.body.classList.toggle('no-hud', !u.hud); document.body.classList.toggle('no-help', !u.help); document.body.classList.toggle('no-player', !u.player);
+  $('#uiHud').checked = u.hud; $('#uiHelp').checked = u.help; $('#uiPlayer').checked = u.player; $('#uiXrPanel').checked = u.xrPanel;
+  if (renderer.xr.isPresenting) PANEL.mesh.visible = u.xrPanel;
+}
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function toggleFullscreen() {
+  const d = document.documentElement;
+  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else { const r = d.requestFullscreen || d.webkitRequestFullscreen; if (r) Promise.resolve(r.call(d, { navigationUI: 'hide' })).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => toast('El navegador no ha dejado poner pantalla completa')); }
 }
 function uiGfxLabel(id, v) {
   const map = { gScale: () => Math.round(v * 100) + ' %', gSoft: () => v, gAOI: () => v.toFixed(2), gBloomI: () => v.toFixed(2) };
@@ -3086,7 +3136,9 @@ async function init() {
   renderer.shadowMap.enabled = Q().shadow > 0;
   buildPiano(); buildFall(); buildDeskScore(); buildComposer(); buildRoom(S.room);
   CAM.fov = S.fovDeg; setView(1, true); CAM.fov = S.fovDeg; CAM.pos.copy(CAM.tPos); CAM.yaw = CAM.tYaw; CAM.pitch = CAM.tPitch;
-  uiInit(); uiAll(); updateLabels(); drawPanel(); renderScoreWin();
+  document.body.classList.toggle('touch', IS_PHONE || matchMedia('(pointer:coarse)').matches);
+  if (!S.ui || typeof S.ui !== 'object') S.ui = { hud: true, help: true, player: true, xrPanel: true };
+  uiInit(); uiAll(); applyUiPrefs(); updateLabels(); drawPanel(); renderScoreWin();
   renderer.setAnimationLoop(frame);
   $('#loadTxt').textContent = 'Descargando muestras del piano…';
   audioInit(); loadSamples(progress); initMIDI(); checkXR();
