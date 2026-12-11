@@ -180,7 +180,8 @@ input[type=range]{width:100%;accent-color:var(--felt);height:44px}
       <div class="row"><label for="dyn">Dinámica</label><input type="range" id="dyn" min="0.05" max="1" step="0.01"></div>
     <div class="row"><span>Octava base</span><div class="step"><button id="octDown" aria-label="Bajar octava">−</button><b id="octVal">C4</b><button id="octUp" aria-label="Subir octava">+</button></div></div>
     <div class="pedals"><button id="pSus" aria-pressed="false">Pedal derecho</button><button id="pSoft" aria-pressed="false">Una corda</button></div>
-    <p class="note" id="midiNote">Teclado MIDI: buscando…</p>
+    <button id="midiBtn" hidden>Conectar teclado MIDI</button>
+    <p class="note" id="midiNote">Teclado MIDI: …</p>
     </section>
     <section class="tab" id="tXr" hidden><div class="btns"><button id="vr">Entrar en VR</button><button id="ar">Entrar en realidad mixta</button></div>
     <p class="note" id="xrNote">En VR tocas con un dedo virtual en cada mando; con seguimiento de manos, con tus diez dedos. Gatillo: pedal. Stick izquierdo: moverse. Stick derecho: girar y altura. A/X: siguiente sala. B/Y: sentarse o recolocar el piano.</p></section>
@@ -315,6 +316,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const DPR = window.devicePixelRatio || 1;
 const IS_HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
 const IS_MOBILE = IS_HEADSET || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const IS_PHONE = !IS_HEADSET && (/Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
 
 const PRESETS = {
   bajo:    { aa: 'fxaa',  scale: 0.75, shadow: 0,    soft: 1, ao: false, aoI: 0.85, bloom: false, bloomI: 1, vol: false, cube: 64,   tex: 512,  anis: 2,  hrtf: false, xrScale: 0.8, fov: 1,   detail: 0.5,  seg: 16 },
@@ -332,7 +334,7 @@ const QNOTE = {
   personalizado: 'Ajustes a tu medida.',
 };
 const S = {
-  quality: IS_MOBILE ? 'medio' : 'alto', gfx: null, exposure: 1, tone: 'aces', fovDeg: 50, room: 'concierto', finish: 'negro', lid: 'abierta',
+  quality: IS_PHONE ? 'bajo' : IS_MOBILE ? 'medio' : 'alto', gfx: null, exposure: 1, tone: 'aces', fovDeg: 50, room: 'concierto', finish: 'negro', lid: 'abierta',
   labels: !IS_MOBILE, glow: false, volume: 0.85, reverb: 1, mech: 0.6, audioQ: IS_MOBILE ? 'ligera' : 'alta',
   dyn: 0.62, base: 60, dynRange: 'amplio', velCurve: 'normal', treble: 0, bass: 0, stereo: 'pianista', resonance: 0.5, tuning: 440, transpose: 0, poly: 0, scoreDesk: true,
   // estado en tiempo real (no se guarda)
@@ -1333,10 +1335,12 @@ const A = {
 };
 function audioInit() {
   if (A.ctx) return;
-  const ctx = A.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const ctx = A.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: IS_PHONE ? 'balanced' : 'interactive' });  // en el móvil un búfer algo mayor evita chasquidos y distorsión
   A.master = ctx.createGain(); A.master.gain.value = S.volume;
   A.limiter = ctx.createDynamicsCompressor();
-  Object.entries({ threshold: -4, knee: 4, ratio: 12, attack: 0.002, release: 0.2 }).forEach(([k, v]) => { A.limiter[k].value = v; });
+  A.head = ctx.createGain(); A.head.gain.value = IS_PHONE ? 0.55 : 1;  // margen para el altavoz del móvil
+  A.head.connect(A.limiter);
+  Object.entries({ threshold: -6, knee: 6, ratio: 12, attack: 0.006, release: 0.25 }).forEach(([k, v]) => { A.limiter[k].value = v; });
   A.limiter.connect(A.master); A.master.connect(ctx.destination);
   A.toneIn = ctx.createGain();
   A.lidShelf = ctx.createBiquadFilter(); A.lidShelf.type = 'highshelf'; A.lidShelf.frequency.value = 2600;
@@ -1346,12 +1350,14 @@ function audioInit() {
   A.bassShelf = ctx.createBiquadFilter(); A.bassShelf.type = 'lowshelf'; A.bassShelf.frequency.value = 180;
   A.trebleShelf = ctx.createBiquadFilter(); A.trebleShelf.type = 'highshelf'; A.trebleShelf.frequency.value = 3800;
   A.toneIn.connect(A.bassShelf); A.bassShelf.connect(A.trebleShelf); A.trebleShelf.connect(A.lidShelf); A.lidShelf.connect(A.lidLP); A.lidLP.connect(A.softShelf); A.softShelf.connect(A.lidGain);
-  A.dry = ctx.createGain(); A.lidGain.connect(A.dry); A.dry.connect(A.limiter);
+  A.dry = ctx.createGain(); A.lidGain.connect(A.dry); A.dry.connect(A.head);
   A.revSend = ctx.createGain(); A.lidGain.connect(A.revSend);
-  for (let i = 0; i < 2; i++) { const c = ctx.createConvolver(); c.normalize = false; const g = ctx.createGain(); g.gain.value = 0; A.revSend.connect(c); c.connect(g); g.connect(A.limiter); A.convs.push(c); A.convGains.push(g); }
+  for (let i = 0; i < 2; i++) { const c = ctx.createConvolver(); c.normalize = false; const g = ctx.createGain(); g.gain.value = 0; A.revSend.connect(c); c.connect(g); g.connect(A.head); A.convs.push(c); A.convGains.push(g); }
   A.resSend = ctx.createGain(); A.resSend.gain.value = 0; A.resConv = ctx.createConvolver(); A.resConv.normalize = false;
-  A.resConv.buffer = makeIR(ctx, { rt60: 3.2, pre: 0.001, early: 0, size: 0.1, bright: 0.85, seed: 99 });
-  A.lidGain.connect(A.resSend); A.resSend.connect(A.resConv); A.resConv.connect(A.limiter);
+  if (!IS_PHONE) {  // la resonancia por convolución es cara: en el móvil se omite
+    A.resConv.buffer = makeIR(ctx, { rt60: 3.2, pre: 0.001, early: 0, size: 0.1, bright: 0.85, seed: 99 });
+    A.lidGain.connect(A.resSend); A.resSend.connect(A.resConv); A.resConv.connect(A.head);
+  }
   A.stereoBus = ctx.createGain(); A.spatialBus = ctx.createGain(); A.spatialBus.connect(A.toneIn);
   A.stereoBus.channelCount = 2; A.stereoBus.channelCountMode = 'explicit'; A.stereoBus.channelInterpretation = 'speakers';
   A.split = ctx.createChannelSplitter(2); A.merge = ctx.createChannelMerger(2); A.mx = {};
@@ -1396,7 +1402,7 @@ function updateAudioSpace() {
 
 // --- respuesta de impulso sintética a partir del RT60 de cada sala
 function makeIR(ctx, p) {
-  const sr = ctx.sampleRate, len = Math.max(0.25, Math.min(9, p.rt60 * 1.35 + p.pre + 0.05)), N = Math.floor(len * sr);
+  const sr = ctx.sampleRate, len = Math.max(0.25, Math.min(IS_PHONE ? 3 : 9, p.rt60 * 1.35 + p.pre + 0.05)), N = Math.floor(len * sr);
   const buf = ctx.createBuffer(2, N, sr), r = rng((p.seed || 1) * 7919), earlyT = 0.008 + p.size * 0.07, preN = Math.floor(p.pre * sr);
   const a0 = 0.2 + 0.75 * p.bright, a1 = 0.015 + 0.12 * p.bright;
   for (let c = 0; c < 2; c++) {
@@ -1429,6 +1435,8 @@ function setAudioRoom(ac, snap) {
   A.revSend.gain.setTargetAtTime(1, t, 0.01);
   A.dry.gain.setTargetAtTime(1 - Math.min(0.35, wet * 0.45 * S.reverb), t, 0.2);
   A.active = next; A.curAc = ac;
+  // la reverb que se apaga deja de calcularse al terminar el fundido (ahorra la mitad de CPU)
+  const old = 1 - next; clearTimeout(A.relT); A.relT = setTimeout(() => { if (A.active === next) A.convs[old].buffer = null; }, snap ? 50 : 1800);
 }
 function setReverbAmount() { if (!A.ctx || !A.curAc) return; const wet = A.customIR ? 0.35 : A.curAc.wet, t = A.ctx.currentTime; A.convGains[A.active].gain.setTargetAtTime(wet * S.reverb * 1.6, t, 0.1); A.dry.gain.setTargetAtTime(1 - Math.min(0.35, wet * 0.45 * S.reverb), t, 0.1); }
 
@@ -1486,7 +1494,7 @@ async function loadSamples(onProgress) {
 }
 
 // --- voces
-const maxVoices = () => S.poly || ({ ligera: 48, alta: 96, ultra: 160 })[S.audioQ] || 96;
+const maxVoices = () => S.poly || (IS_PHONE ? 28 : 0) || ({ ligera: 48, alta: 96, ultra: 160 })[S.audioQ] || 96;
 const DYN_RANGE = { comprimido: 3, normal: 10, amplio: 18, concierto: 26 };
 const VEL_CURVE = { suave: 0.7, normal: 1, dura: 1.45 };
 const damperTau = m => 0.055 + 0.26 * Math.pow(1 - clamp((m - 21) / 68, 0, 1), 2);
@@ -1780,9 +1788,16 @@ document.addEventListener('pointerlockchange', () => { $('#cross').style.display
 // ============================================================
 //  TECLADO MIDI (Web MIDI)
 // ============================================================
-function initMIDI() {
-  const note = $('#midiNote');
+async function initMIDI(asked) {
+  const note = $('#midiNote'), btn = $('#midiBtn');
   if (!navigator.requestMIDIAccess) { note.textContent = 'Teclado MIDI: este navegador no tiene Web MIDI.'; return; }
+  btn.onclick = () => initMIDI(true);
+  // solo se pide permiso cuando lo pides tú: así el navegador no muestra avisos al abrir la página
+  if (!asked) {
+    let st = 'prompt'; try { st = (await navigator.permissions.query({ name: 'midi' })).state; } catch (e) {}
+    if (st !== 'granted') { btn.hidden = false; note.textContent = 'Teclado MIDI: si tienes uno enchufado, pulsa «Conectar teclado MIDI».'; return; }
+  }
+  btn.hidden = true; note.textContent = 'Teclado MIDI: buscando…';
   navigator.requestMIDIAccess().then(acc => {
     const bind = () => {
       const names = [];
@@ -1790,7 +1805,7 @@ function initMIDI() {
       note.textContent = names.length ? 'Teclado MIDI: ' + names.join(', ') : 'Teclado MIDI: conecta uno y se detecta solo.';
     };
     bind(); acc.onstatechange = bind;
-  }).catch(() => { note.textContent = 'Teclado MIDI: sin permiso en esta página.'; });
+  }).catch(() => { note.textContent = 'Teclado MIDI: sin permiso en esta página.'; btn.hidden = false; });
 }
 function onMIDI(ev) {
   const [st, d1, d2] = ev.data, cmd = st & 0xf0;
@@ -3078,6 +3093,7 @@ async function init() {
   window.__piano = { PANEL, drawPanel, panelAction, XR, updatePokers, contactKey, KEY, X0, PRESETS, Q, S, A, P, SC, press, release, setRoom, setQuality, applyGfx, setView, setLid, LES, openLesson, lesClose, lesSeek, lesPlay, lesPause, lesSetSpeed, lesSetMode, REPERTOIRE, EXERCISES, STYLES, DEMO_META, FALL, scoreForPiece, openWin, handleScoreFile, parseMusicXML, parseMIDIFile, renderer, scene, camera };
 }
 init();
+
 </script>
 </body>
 </html>
