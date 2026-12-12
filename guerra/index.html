@@ -7167,6 +7167,7 @@ async function skBuild(g, tag, maxU) {
     const build = lite => {
       const map = Int16Array.from({ length: NJ }, (_, j) => j);
       if (lite) C.names.forEach((n, j) => {
+        if (n === 'Rifle_Palanca__Portilla') { const ar = C.jx.Rifle_Palanca__Arma_Raiz; if (ar !== undefined) map[j] = ar; return; }
         const m = /^(ElbowArc|CodoSuave|ElbowVolume)_(Left|Right)/.exec(n); if (!m) return;
         const arm = C.jx['mixamorig:' + m[2] + 'Arm'], fore = C.jx['mixamorig:' + m[2] + 'ForeArm']; if (arm === undefined || fore === undefined) return;
         const d = Math.hypot(C.restT[j * 3], C.restT[j * 3 + 1], C.restT[j * 3 + 2]), e = Math.hypot(C.restT[fore * 3], C.restT[fore * 3 + 1], C.restT[fore * 3 + 2]);
@@ -8332,7 +8333,7 @@ function skBones(s, C, st) {
   const nadeAct = C.leg && s.alive && (s.nadeHeld || (s.nadeThrowAt && game.time - s.nadeThrowAt < 0.72));
   if (C.leg && !nadeAct) {      // la mano izquierda del legionario agarra el arma (menos al cambiar el tambor de la Thompson o recargar con la izquierda)
     const k = skLegKey(s);
-    if (!skIsHandgun(k) && s.alive) { const r = (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda') && s.reloadT > 0 ? clamp(1 - s.reloadT / s.wpn.reload, 0, 1) : -1; skLegGrip(C, st, k, r < 0 ? 1 : 1 - Math.min(1, r * 10, (1 - r) * 10)); }
+    if (!skIsHandgun(k) && s.alive) { const r = (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda' || k === 'rifle') && s.reloadT > 0 ? clamp(1 - s.reloadT / s.wpn.reload, 0, 1) : -1; skLegGrip(C, st, k, r < 0 ? 1 : 1 - Math.min(1, r * 10, (1 - r) * 10)); }
   }
   st.gun = null;
   if (C.leg) { st.weapon = null; st.wpk = s.alive && !nadeAct ? skLegKey(s) : null; }       // el arma del legionario va cosida a sus huesos: se dibuja con ellos (muerto o con granada, no)
@@ -8355,6 +8356,7 @@ function skBones(s, C, st) {
   skFingers(C, st, skGripsFor(s, C));
   if (C.leg && (st.wpk === 'mauser' || st.wpk === 'mosin')) skMauserHideParts(C, st, st.mzBoltU, st.mzRelU, st.wpk === 'mosin');
   if (C.leg && st.wpk === 'mp') skMpHideMag(C, st, st.mpRelU);
+  if (C.leg && st.wpk === 'rifle') skTigreHideCartridge(C, st, st.rgRelU);
   skBonesTo(C, st, st.bones);
   /* agachado: cuánto hay que bajar el cuerpo para que los pies sigan en el suelo */
   st.drop = 0;
@@ -9367,7 +9369,7 @@ function skAAHands(s, C, st) {
 }
 /* capas encima del cuerpo: el retroceso de cada disparo, la palanca después de disparar y el cambio de tambor de la Thompson */
 function skLegOverlays(s, C, st, pre, since) {
-  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1;
+  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1; st.rgRelU = -1;
   const cl = C.clips, hips = C.J.Hips, hq = _hq; for (let c = 0; c < 4; c++) hq[c] = st.lr[hips * 4 + c];
   if (s.nadeHeld && cl.Granada__Sujetar) {
     const gc = s.nadeStage === 2 ? cl.Granada__Lanzar : s.nadeStage === 1 ? cl.Granada__Preparar : cl.Granada__Sujetar;
@@ -9400,7 +9402,7 @@ function skLegOverlays(s, C, st, pre, since) {
   }
   if ((pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__' || pre === 'Breda__' || pre === 'Rifle_Palanca__') && s.reloadT > 0) {       // Carcano/Mauser/Mosin: peine por arriba; Breda: cargador lateral; carabina: cartuchos por la portilla
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl[(pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__') ? pre + 'Recargar_Peine' : pre + 'Recargar'];
-    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; }
+    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; else if (pre === 'Rifle_Palanca__') st.rgRelU = r; }
   }
   if (pre === 'MP__' && s.reloadT > 0) {       // MP 28 / Naranjero: saca el cargador lateral, coge otro del correaje, golpe seco y monta el cerrojo
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl.MP__Recargar_Cargador;
@@ -9506,6 +9508,15 @@ function skMpHideMag(C, st, relU) {
   if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1);
   if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
   st.sc[jm] = 0.0001;
+}
+/* muestra el cartucho .44-40 de la carabina «El Tigre» solo durante los tres ciclos activos de carga por la portilla lateral */
+function skTigreHideCartridge(C, st, relU) {
+  const show = (relU >= 0.126 && relU <= 0.299) || (relU >= 0.380 && relU <= 0.552) || (relU >= 0.633 && relU <= 0.803);
+  if (show) return;
+  const jc = C.jx.Rifle_Palanca__Cartucho; if (jc === undefined) return;
+  if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1);
+  if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
+  st.sc[jc] = 0.0001;
 }
 /* corre la mano (y lo que cuelga de ella) d, con el brazo y el antebrazo girados lo mínimo (el codo hacia donde estaba) y la mano
    con el mismo giro que traía; las ayudas del codo siguen al antebrazo como en skLegGrip */
@@ -9724,11 +9735,12 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
   }
   skLegApplyWoff(C, st, key);
   skGlobals(C, st);
-  if (!skIsHandgun(key)) skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
+  if (!skIsHandgun(key)) skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' || (key === 'rifle' && p.reloadT > 0) ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
   if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: skIsHandgun(key) ? (SK_GRIPF[key] ? key : 'revolver') : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
   if (key === 'rifle' && ow < 0.05) skHideFinger(C, st, 'Right', 'Index');       // con la carabina, el índice derecho atravesaba el cajón del arma: no se ve
   if (key === 'mauser' || key === 'mosin') skMauserHideParts(C, st, bolt > 0 ? boltU : -1, ow > 0 ? relU : -1, key === 'mosin');
   if (key === 'mp') skMpHideMag(C, st, ow > 0 ? relU : -1);
+  if (key === 'rifle') skTigreHideCartridge(C, st, ow > 0 ? relU : -1);
   skBonesTo(C, st, _lfp.B);
   m4trs(_lfp.D, _lfp.t, _lfp.q, 1);
   /* al apuntar, la corrección que alinea las miras con el centro de la vista */
