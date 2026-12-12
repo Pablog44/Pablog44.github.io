@@ -2915,7 +2915,22 @@ const VOZ = {
     this.lastClip[lk] = pick;
     return { clip: pick, url: this.dir + '/' + folder + '/' + pick + '.mp3' };
   },
-  playBuf(buf, x, y, z, isPlayer, isDeath) {
+  voiceEnv(buf) {
+    if (!buf) return null;
+    if (buf._env) return buf._env;
+    const ch = buf.getChannelData(0), sr = buf.sampleRate || 22050, step = Math.max(1, Math.floor(sr / 25)), n = Math.max(4, Math.ceil(ch.length / step));
+    const env = new Float32Array(n);
+    let mx = 0.04;
+    for (let i = 0; i < n; i++) {
+      let s = 0, i0 = i * step, i1 = Math.min(ch.length, i0 + step);
+      for (let k = i0; k < i1; k++) { const v = ch[k]; s += v * v; }
+      const r = Math.sqrt(s / Math.max(1, i1 - i0));
+      env[i] = r; if (r > mx) mx = r;
+    }
+    for (let i = 0; i < n; i++) env[i] = clamp(Math.pow(env[i] / mx, 0.72), 0, 1);
+    return (buf._env = env);
+  },
+  playBuf(buf, x, y, z, isPlayer, isDeath, seed, cat) {
     if (!buf || !AC || AC.state !== 'running') return;
     let vol = isDeath ? 1.05 : 0.92;
     let pan = 0, lpFreq = 0;
@@ -2949,7 +2964,16 @@ const VOZ = {
       this.active.delete(src);
       if (this.playerSrc === src) this.playerSrc = null;
     };
-    try { src.start(AC.currentTime); } catch (e) { this.active.delete(src); }
+    try {
+      src.start(AC.currentTime);
+      /* sincronización labial real con la envolvente de voz del soldado que habla */
+      if (!isPlayer && typeof seed === 'number' && typeof soldiers !== 'undefined' && typeof game !== 'undefined') {
+        const spk = seed >= 0 && seed < soldiers.length ? soldiers[seed] : null;
+        if (spk && !spk.isPlayer && Math.hypot(spk.x - x, spk.z - z) < 3.5) {
+          spk.talk = { t0: game.time, dur: buf.duration || 1.2, env: this.voiceEnv(buf), cat: cat || '' };
+        }
+      }
+    } catch (e) { this.active.delete(src); }
   },
   preview() {
     audioInit();
@@ -2990,7 +3014,7 @@ const VOZ = {
     else this.lastBotAt = now;
     const cached = this.cache.get(url);
     if (cached) {
-      this.playBuf(cached, x, y, z, isPlayer, isDeath);
+      this.playBuf(cached, x, y, z, isPlayer, isDeath, seed, cat);
     } else {
       const reqAt = now;
       this.load(url).then(buf => {
@@ -3001,7 +3025,7 @@ const VOZ = {
           }
           return;
         }
-        this.playBuf(buf, x, y, z, isPlayer, isDeath);
+        this.playBuf(buf, x, y, z, isPlayer, isDeath, seed, cat);
       });
     }
   }
@@ -7154,7 +7178,7 @@ async function skBuild(g, tag, maxU) {
       return { pal: Int16Array.from(pal), sl };
     };
     let b = build(false);
-    if (maxU && b.pal.length * 3 + 12 > maxU) { b = build(true); C.lite = true; }
+    if (maxU && b.pal.length * 3 + 16 > maxU) { b = build(true); C.lite = true; }
     C.pal = b.pal; slot = b.sl;
   }
   let minY = 1e9, maxY = -1e9;
@@ -7222,6 +7246,9 @@ async function skBuild(g, tag, maxU) {
   C.J.Arma = C.jx.Arma_R !== undefined ? C.jx.Arma_R : -1;
   C.ibmJ = Array.from({ length: NJ }, (_, j) => C.ibm.subarray(j * 16, j * 16 + 16));
   C.order = []; { const seen = new Uint8Array(NJ), visit = j => { if (seen[j]) return; seen[j] = 1; if (C.parent[j] >= 0) visit(C.parent[j]); C.order.push(j); }; for (let j = 0; j < NJ; j++) visit(j); }
+  C.lower = new Uint8Array(NJ);
+  for (const k of SK_STRAFE.b) { const j = C.jx['mixamorig:' + k]; if (j !== undefined) C.lower[j] = 1; }
+  C.strafeClips = skStrafeClips(C);
   if (leg) { skSetupLeg(C, J); return C; }
   C.need = ['rifle_apuntar', 'rifle_andar', 'correr', 'andar', 'pistola_reposo', 'pistola_apuntar', 'pistola_apuntar_andando'].filter(k => !C.clips[k]);
   if (C.need.length || C.J.Arma < 0) throw new Error('faltan animaciones: ' + C.need.join(', '));
@@ -7669,7 +7696,7 @@ function skVTF() {
   try { return gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0 && !!gl.getExtension('OES_texture_float'); } catch (e) { return false; }
 }
 function skProgram() {
-  const NJ = SK.nj, tex = SK.vtf && NJ * 3 + 12 > gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS);
+  const NJ = SK.nj, tex = SK.vtf && NJ * 3 + 16 > gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS);
   SK.tb = tex ? { pool: [], i: 0, fid: -1, W: NJ * 3 } : null;
   const bone = tex
     ? `uniform highp sampler2D uBT; uniform float uBW;
@@ -7682,10 +7709,33 @@ function skProgram() {
   SK.prog = compile(
     `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; attribute vec4 aJ; attribute vec4 aW;
      uniform mat4 uVP; uniform mat4 uM;
+     uniform vec4 uFv0; uniform vec4 uFv1; uniform vec4 uFv2;
      ${bone}
-     varying vec2 vUV; varying vec3 vNor; varying vec3 vW;
+     varying vec2 vUV; varying vec3 vNor; varying vec3 vW; varying vec3 vLoc;
      void main(){
-       vec4 p = vec4(aPos,1.0); vec3 sp = vec3(0.0), sn = vec3(0.0);
+       vec4 p = vec4(aPos,1.0);
+       if (uFv2.x + uFv2.y + uFv2.z + uFv2.w > 0.001 && p.z > uFv0.w && p.y > uFv1.y - 0.075 && p.y < uFv1.w + 0.045) {
+         float eyeG = smoothstep(uFv0.z + 0.0055, uFv0.z + 0.012, p.y);
+         float dby = (p.y - uFv1.w) / 0.012;
+         float dRIn = exp(max(-16.0, -((p.x - (uFv0.x + 0.008)) * (p.x - (uFv0.x + 0.008)) / 0.000225 + dby * dby)));
+         float dLIn = exp(max(-16.0, -((p.x - (uFv0.y - 0.008)) * (p.x - (uFv0.y - 0.008)) / 0.000225 + dby * dby)));
+         float dRAll = exp(max(-16.0, -((p.x - uFv0.x) * (p.x - uFv0.x) / 0.000484 + dby * dby * 0.85)));
+         float dLAll = exp(max(-16.0, -((p.x - uFv0.y) * (p.x - uFv0.y) / 0.000484 + dby * dby * 0.85)));
+         p.y += (-0.0034 * uFv2.x * (dRIn + dLIn) + 0.0034 * uFv2.y * (dRAll + dLAll)) * eyeG;
+         p.x += (0.0014 * uFv2.x * (dRIn - dLIn)) * eyeG;
+         float dxm = p.x - uFv1.x, dym = p.y - uFv1.y, mw15 = uFv1.z * 1.5;
+         float belowLip = smoothstep(0.002, -0.008, dym) * exp(max(-16.0, -(dxm * dxm) / (mw15 * mw15))) * smoothstep(-0.068, -0.030, dym);
+         p.y -= 0.0072 * uFv2.z * belowLip;
+         p.z -= 0.0020 * uFv2.z * belowLip;
+         float aboveLip = smoothstep(-0.002, 0.005, dym) * smoothstep(0.018, 0.006, dym) * exp(max(-16.0, -(dxm * dxm) / (uFv1.z * uFv1.z)));
+         p.y += (0.0015 * uFv2.z + 0.0012 * uFv2.w) * aboveLip;
+         float cdx = abs(dxm) - uFv1.z * 0.85;
+         float cornerW = exp(max(-16.0, -(cdx * cdx / 0.000196 + dym * dym / 0.000144)));
+         p.x += (dxm >= 0.0 ? 1.0 : -1.0) * 0.0020 * uFv2.w * cornerW;
+         p.y -= 0.0014 * uFv2.w * cornerW;
+       }
+       vLoc = p.xyz - vec3(0.5 * (uFv0.x + uFv0.y), uFv0.z, uFv0.w);
+       vec3 sp = vec3(0.0), sn = vec3(0.0);
        IDX i; vec4 r0, r1, r2;
        BONE(aJ.x) sp += aW.x*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.x*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
        BONE(aJ.y) sp += aW.y*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.y*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
@@ -7693,12 +7743,110 @@ function skProgram() {
        BONE(aJ.w) sp += aW.w*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.w*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
        vec4 w = uM*vec4(sp,1.0); vW = w.xyz; vNor = (uM*vec4(sn,0.0)).xyz; vUV = aUV; gl_Position = uVP*w;
      }`,
-    PREC + `varying vec2 vUV; varying vec3 vNor; varying vec3 vW;
+    PREC + `varying vec2 vUV; varying vec3 vNor; varying vec3 vW; varying vec3 vLoc;
      uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uCam; uniform vec3 uFogC; uniform vec2 uFog; uniform vec3 uTint; uniform float uA; uniform float uMet;
+     uniform vec4 uFf0; uniform vec4 uFf1; uniform vec4 uFf2; uniform vec4 uFf3; uniform vec4 uFf4; uniform vec4 uFf5; uniform vec4 uFf6;
+     vec3 skEye(vec3 baseC, inout float lidN, vec2 lp, float ex, vec2 er, float side, float tilt, float blk, vec2 gaze, vec3 exSt, vec3 lidC, vec3 irisC, float fw){
+       float u = (lp.x - ex) / er.x;
+       if (abs(u) > 1.05) return baseC;
+       float v = lp.y / er.y - tilt * (side * u);
+       if (v > 1.35 || v < -1.15) return baseC;
+       float uIn = -side * u;
+       float openS = 1.0 + 0.14 * exSt.y - 0.12 * exSt.x - 0.10 * exSt.z;
+       float arch = max(0.0, 1.0 - u * u);
+       float aTop = arch * (1.14 - 0.14 * arch);
+       float aBot = arch * (1.10 - 0.10 * arch);
+       float vTop = aTop * (1.02 + 0.10 * uIn) * openS;
+       float vBot = -aBot * (0.86 - 0.08 * uIn);
+       float mSock = smoothstep(0.0, 0.20, vTop - v) * smoothstep(0.0, 0.20, v - vBot) * smoothstep(1.02, 0.80, abs(u)) * fw;
+       if (mSock <= 0.002) return baseC;
+       float b = clamp(blk, 0.0, 1.0);
+       float meet = vBot + 0.18 * (vTop - vBot);
+       float vUp = mix(vTop, meet, b);
+       float vLo = mix(vBot, meet, b);
+       float iu = u - gaze.x * 0.28;
+       float iv = (v - (0.09 + gaze.y * 0.20)) * (er.y / er.x);
+       float rIris = 0.44;
+       float r = length(vec2(iu, iv)) / rIris;
+       float ang = atan(iv, iu + 0.00001);
+       float corT = smoothstep(0.28, 0.96, abs(u));
+       vec3 sclera = vec3(0.74, 0.69, 0.65) * (1.0 - 0.26 * corT);
+       float car = smoothstep(0.56, 0.96, uIn);
+       sclera = mix(sclera, vec3(0.58, 0.39, 0.36), 0.36 * car);
+       sclera *= 1.0 - 0.25 * clamp(u * u * 0.65 + v * v * 0.38, 0.0, 1.0);
+       float pupM = smoothstep(0.42, 0.33, r);
+       float limM = smoothstep(0.76, 0.96, r);
+       float fib = 0.88 + 0.12 * sin(ang * 16.0 + r * 4.0) * sin(ang * 7.0 - 1.2);
+       float subG = smoothstep(0.2, -0.7, iv / rIris) * 0.34;
+       vec3 irC = irisC * (fib * (1.0 + subG));
+       irC *= 1.0 - 0.56 * limM;
+       irC = mix(irC, vec3(0.024, 0.021, 0.020), 0.92 * pupM);
+       vec3 eyeC = mix(sclera, irC, smoothstep(1.04, 0.90, r));
+       float lidSh = 0.48 + 0.52 * smoothstep(0.0, 0.58, vUp - v);
+       float botSh = 0.78 + 0.22 * smoothstep(0.0, 0.32, v - vLo);
+       eyeC *= lidSh * botSh;
+       vec2 c1 = vec2(iu - 0.11, iv - 0.11) / rIris;
+       vec2 c2 = vec2(iu + 0.13, iv - 0.10) / rIris;
+       float catch1 = exp(max(-16.0, -dot(c1, c1) / 0.032)) * 0.68 * smoothstep(0.10, 0.32, vUp - v);
+       float catch2 = exp(max(-16.0, -dot(c2, c2) / 0.09)) * 0.14 * smoothstep(0.06, 0.26, vUp - v);
+       eyeC = clamp(eyeC + vec3(0.96, 0.97, 1.0) * (catch1 + catch2), 0.0, 1.0);
+       float mOpen = smoothstep(-0.04, 0.12, vUp - v) * smoothstep(-0.04, 0.12, v - vLo) * smoothstep(0.98, 0.82, abs(u));
+       float lidShade = 0.96 + 0.08 * cos(u * 1.4) - 0.10 * smoothstep(0.3, 1.0, v);
+       float dvC = v - (vUp + 0.40);
+       float crease = exp(max(-16.0, -(dvC * dvC) / 0.05)) * 0.11 * smoothstep(1.0, 0.55, abs(u));
+       vec3 skinL = lidC * (lidShade - crease);
+       float dvU = v - vUp, dvL = v - vLo;
+       float lashU = exp(max(-16.0, -(dvU * dvU) / 0.020)) * 0.48 * smoothstep(1.0, 0.68, abs(u));
+       float lashL = exp(max(-16.0, -(dvL * dvL) / 0.022)) * 0.20 * smoothstep(0.98, 0.68, abs(u));
+       vec3 comp = mix(skinL, eyeC, mOpen);
+       comp = mix(comp, vec3(0.11, 0.08, 0.07), lashU);
+       comp = mix(comp, vec3(0.19, 0.14, 0.12), lashL);
+       lidN += mSock * (1.0 - mOpen) * (-0.18 * (v - vUp));
+       return mix(baseC, comp, mSock);
+     }
      void main(){
        vec3 c = texture2D(uTex, vUV).rgb*uTint;
        vec3 n = normalize(vNor);
        if (!gl_FrontFacing) n = -n;       // caras de dos lados (cabina, chapas finas de los vehículos)
+       if (uFf2.w > 0.001 && vLoc.z > 0.0 && vLoc.y > uFf2.y - 0.035 && vLoc.y < uFf0.z + 0.025) {
+         float fw = uFf2.w * smoothstep(0.0, 0.008, vLoc.z);
+         float lidN = 0.0;
+         vec3 exSt = vec3(uFf4.x, uFf4.y, uFf4.w);
+         c = skEye(c, lidN, vLoc.xy, uFf0.x, uFf1.xy, -1.0, uFf1.z, uFf3.y, uFf3.zw, exSt, uFf5.rgb, uFf6.rgb, fw);
+         c = skEye(c, lidN, vLoc.xy, uFf0.y, uFf1.xy,  1.0, uFf1.z, uFf3.x, uFf3.zw, exSt, uFf5.rgb, uFf6.rgb, fw);
+         if (abs(lidN) > 0.001) { n.y += lidN; n = normalize(n); }
+         if (uFf4.x > 0.02 && vLoc.y > uFf0.z - 0.022 && abs(vLoc.x) < 0.024) {
+           float gx = vLoc.x / 0.014, gy = (vLoc.y - (uFf0.z - 0.002)) / 0.011;
+           float g1 = gx - 0.42, g2 = gx + 0.42;
+           float frL = (exp(max(-16.0, -g1 * g1 / 0.07)) + exp(max(-16.0, -g2 * g2 / 0.07))) * exp(max(-16.0, -gy * gy));
+           c *= 1.0 - 0.16 * uFf4.x * frL * fw;
+         }
+         if (uFf4.z > 0.02 && vLoc.y < uFf2.y + 0.014 && vLoc.y > uFf2.y - 0.020) {
+           float mo = uFf4.z, mu = (vLoc.x - uFf2.x) / (uFf2.z * 0.78);
+           if (abs(mu) < 1.08) {
+             float archM = max(0.0, 1.0 - mu * mu);
+             float aM = archM * (1.28 - 0.28 * archM);
+             float lipC = 0.0009 * cos(mu * 4.398) * archM;
+             float mv = vLoc.y - (uFf2.y + lipC);
+             float mTop = aM * 0.0016 * mo;
+             float mBot = -aM * 0.0076 * mo;
+             float mCore = smoothstep(0.0, 0.0022, mTop - mv) * smoothstep(0.0, 0.0022, mv - mBot) * smoothstep(1.0, 0.80, abs(mu)) * fw;
+             float mRim = smoothstep(-0.0018, 0.0010, mTop - mv) * smoothstep(-0.0018, 0.0010, mv - mBot) * smoothstep(1.06, 0.82, abs(mu)) * fw;
+             c = mix(c, vec3(0.40, 0.22, 0.20), 0.45 * mRim * smoothstep(0.05, 0.35, mo));
+             if (mCore > 0.002) {
+               float depV = (mv - mBot) / max(mTop - mBot, 0.0001);
+               vec3 cav = vec3(0.10, 0.048, 0.046) * (0.62 + 0.38 * (1.0 - archM));
+               if (mo > 0.42) {
+                 float tVis = smoothstep(0.42, 0.82, mo);
+                 float tM = smoothstep(0.54, 0.74, depV) * smoothstep(0.96, 0.78, depV) * smoothstep(0.72, 0.30, abs(mu)) * tVis;
+                 vec3 tCol = vec3(0.52, 0.46, 0.40) * (0.88 + 0.12 * cos(mu * 9.0));
+                 cav = mix(cav, tCol, tM * 0.58);
+               }
+               c = mix(c, cav, mCore);
+             }
+           }
+         }
+       }
        float nd = dot(n,uSun), d = max(nd,0.0), wrap = nd*0.5+0.5;
        c *= vec3(1.0,0.95,0.84)*(d*0.46 + wrap*wrap*0.2) + mix(vec3(0.36,0.33,0.29), vec3(0.47,0.50,0.55), 0.5+0.5*n.y);
        if (uMet > 0.0) {       // acero pavonado (piezas metálicas del Mauser): brillo del sol y reflejo del cielo y del suelo, más fuerte de canto
@@ -7710,7 +7858,7 @@ function skProgram() {
        float f = clamp((length(vW-uCam)-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
        gl_FragColor = vec4(mix(c,uFogC,f*(2.0-f)*0.92),uA);
      }`, ['aPos', 'aNor', 'aUV', 'aJ', 'aW']);
-  for (const n of ['uVP', 'uM', 'uB', 'uBT', 'uBW', 'uTex', 'uSun', 'uCam', 'uFogC', 'uFog', 'uTint', 'uA', 'uMet']) SK.U[n] = gl.getUniformLocation(SK.prog, n);
+  for (const n of ['uVP', 'uM', 'uB', 'uBT', 'uBW', 'uTex', 'uSun', 'uCam', 'uFogC', 'uFog', 'uTint', 'uA', 'uMet', 'uFv0', 'uFv1', 'uFv2', 'uFf0', 'uFf1', 'uFf2', 'uFf3', 'uFf4', 'uFf5', 'uFf6']) SK.U[n] = gl.getUniformLocation(SK.prog, n);
   if (tex) { const cur = gl.getParameter(gl.CURRENT_PROGRAM); gl.useProgram(SK.prog); gl.uniform1i(SK.U.uBT, 7); gl.uniform1f(SK.U.uBW, 1 / SK.tb.W); gl.useProgram(cur); }
 }
 /* sube los huesos del siguiente dibujo: a los uniformes o, en los móviles, a una textura de una fila. Cada dibujo del fotograma usa la
@@ -7792,7 +7940,7 @@ async function skLoad() {
       const gL = await legP;
       if (gL) {
         leg = await skBuild(gL, 2, SK.vtf ? 0 : maxU);
-        if (!SK.vtf && leg.pal.length * 3 + 12 > maxU) throw new Error('demasiados huesos para esta tarjeta');
+        if (!SK.vtf && leg.pal.length * 3 + 16 > maxU) throw new Error('demasiados huesos para esta tarjeta');
         setP('leg', 1, 'ok');
       }
     } catch (e) {
@@ -7802,7 +7950,7 @@ async function skLoad() {
       console.warn('[legionario] se usa el soldado nacional:', msg);
     }
     const nj = Math.max(chars[0].NJ, chars[1].NJ, leg ? leg.pal.length : 0);
-    if (!SK.vtf && nj * 3 + 12 > maxU) throw new Error('la tarjeta solo admite ' + maxU + ' vectores por vértice');
+    if (!SK.vtf && nj * 3 + 16 > maxU) throw new Error('la tarjeta solo admite ' + maxU + ' vectores por vértice');
     SK.leg = leg;
     SK.nj = nj; skProgram();
     SK.chars = chars; SK._loaded = true; SK.ready = !SK.disabled;
@@ -7895,19 +8043,43 @@ function skPose(s, C) {
   let st = s.sk;
   if (!st || st.C !== C) {
     st = s.sk = { C, lr: new Float32Array(C.NJ * 4), lt: new Float32Array(C.NJ * 3), gq: new Float32Array(C.NJ * 4), gp: new Float32Array(C.NJ * 3),
-      bones: new Float32Array(C.pal.length * 12), adjQ: new Float32Array(C.NJ * 4), adjOn: new Uint8Array(C.NJ), model: M4.create(), wmat: M4.create(), wloc: M4.create(), drop: 0, weapon: null, mv: 0, run: 0, aim: 0, crouch: 0, turn: 0, t: Math.random() * 4, last: 0, fid: -1 };
+      bones: new Float32Array(C.pal.length * 12), adjQ: new Float32Array(C.NJ * 4), adjOn: new Uint8Array(C.NJ), model: M4.create(), wmat: M4.create(), wloc: M4.create(),
+      drop: 0, weapon: null, mv: 0, run: 0, aim: 0, crouch: 0, turn: 0, t: Math.random() * 4, last: 0, fid: -1,
+      px: s.x, pz: s.z, vF: 0, vR: 0, strL: 0, strR: 0, back: 0, walkCyc: (s.walkPhase || 0) / (2 * Math.PI) };
   }
-  const now = game.time, dt = clamp(now - (st.last || now), 0, 0.1); st.last = now;
+  const now = game.time, rawDt = now - (st.last || now), dt = clamp(rawDt, 0, 0.1); st.last = now;
   if (s.alive) st.dieT = 0; else if (st.dieT === undefined) st.dieT = s.fall >= 1 ? 9 : 0;
   const alive = s.alive, kind = s.wpn.kind, pistol = kind === 'pistol', spd = alive ? s.speed : 0;
   const kk = Math.min(1, dt * 8);
   st.mv = skEase(st.mv, alive && spd > 0.35 ? 1 : 0, kk);
   st.run = skEase(st.run, clamp((spd - 2.9) / 1.2, 0, 1), kk);
   st.aim = skEase(st.aim, alive && (s.enemy || s.isPlayer || s.aa) ? 1 : 0, Math.min(1, dt * 5));       // (el de la antiaérea, con las manos en las empuñaduras)
+  /* dirección real de marcha en el marco del soldado (adelante/atrás y paso lateral izq./der., para bots, jugador y dúo) */
+  { const dx = s.x - st.px, dz = s.z - st.pz, dStep = Math.hypot(dx, dz), dtV = clamp(rawDt, 0.004, 0.25);
+    st.px = s.x; st.pz = s.z;
+    const kv = Math.min(1, dt * 11);
+    if (alive && spd > 0.25 && dStep < 2.5) {
+      const vx = s.isPlayer ? (s.vx || 0) : dx / dtV, vz = s.isPlayer ? (s.vz || 0) : dz / dtV;
+      const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw);
+      st.vF = skEase(st.vF, vx * -sy + vz * -cy, kv);
+      st.vR = skEase(st.vR, vx * cy + vz * -sy, kv);
+    } else { st.vF = skEase(st.vF, 0, kv); st.vR = skEase(st.vR, 0, kv); }
+    const vm = Math.hypot(st.vF, st.vR);
+    let tL = 0, tR = 0, tB = 0;
+    if (alive && vm > 0.28 && spd > 0.3) {
+      const lat = st.vR / vm, fwd = st.vF / vm;
+      const la = clamp((Math.abs(lat) - 0.18) / 0.72, 0, 1), sw = la * la * (3 - 2 * la);
+      if (lat < 0) tL = sw; else tR = sw;
+      if (fwd < -0.35 && sw < 0.55) tB = clamp((-fwd - 0.35) / 0.5, 0, 1) * (1 - sw);
+    }
+    st.strL = skEase(st.strL, tL, kv); st.strR = skEase(st.strR, tR, kv); st.back = skEase(st.back, tB, kv);
+    const strTot = clamp(st.strL + st.strR, 0, 1), strRate = lerp(1, clamp(2.35 - spd * 0.20, 1.55, 2.25), strTot);
+    if (alive) st.walkCyc += (spd * dt * 1.9 / (2 * Math.PI)) * strRate * (st.back > 0.5 ? -1 : 1);
+  }
   st.t += dt;
   st.adjOn.fill(0); for (let j = 0; j < C.NJ; j++) { const o = j * 4; st.adjQ[o] = st.adjQ[o + 1] = st.adjQ[o + 2] = 0; st.adjQ[o + 3] = 1; }
   if (s.aa && alive && C.aaClips) return skAAPose(s, C, st);
-  const cyc = s.walkPhase / (2 * Math.PI), cl = C.clips, hold = clip => clip.dur * (SK_HOLD[clip.name] || 0.6);
+  const cyc = st.walkCyc, cl = C.clips, hold = clip => clip.dur * (SK_HOLD[clip.name] || 0.6);
   const breda = !C.leg && C.breda && SK.W.breda30 && s.wid === 'breda30';
   const mv = alive ? st.mv : 0, aim = st.aim, pre = C.leg ? SK_LEGPRE[skLegKey(s)] : '', aimC = C.leg ? cl[pre + 'Apuntar'] : breda ? cl.Breda30__Apuntar : pistol ? cl.pistola_apuntar : cl.rifle_apuntar;
   const hips = C.J.Hips, spine = C.J.Spine;
@@ -7947,6 +8119,28 @@ function skPose(s, C) {
     else skBlend(C, st, aimC, hold(aimC), aim * mv * st.run, C.upper, hq);
   }
   }
+  /* paso lateral (strafe izq. y der., animado en Blender con IK en los pies): se aplica al tren inferior y se compensa la columna
+     para que el torso y el arma sigan apuntando exactamente al objetivo sin cabeceos */
+  if (C.strafeClips && hips >= 0 && spine >= 0 && mv > 0.005) {
+    const scK = mv * (1 - st.run * 0.45) * (1 - (s.proneT || 0)), wL = clamp(st.strL * scK, 0, 1), wR = clamp(st.strR * scK, 0, 1), wSum = wL + wR;
+    if (wSum > 0.005) {
+      const kN = wSum > 1 ? 1 / wSum : 1, uL = wL * kN, uR = wR * kN, tot = Math.min(1, wSum);
+      const hq0 = [st.lr[hips * 4], st.lr[hips * 4 + 1], st.lr[hips * 4 + 2], st.lr[hips * 4 + 3]];
+      const sq0 = [st.lr[spine * 4], st.lr[spine * 4 + 1], st.lr[spine * 4 + 2], st.lr[spine * 4 + 3]];
+      const qSpWant = qMul(hq0, sq0);
+      const aL = uR < 0.999 ? uL / (1 - uR) : 0;
+      if (aL > 0.001) skBlend(C, st, C.strafeClips.L, cyc * C.strafeClips.L.dur, aL, C.lower);
+      if (uR > 0.001) skBlend(C, st, C.strafeClips.R, cyc * C.strafeClips.R.dur, uR, C.lower);
+      const hq1 = [st.lr[hips * 4], st.lr[hips * 4 + 1], st.lr[hips * 4 + 2], st.lr[hips * 4 + 3]];
+      const spC = qMul(qConj(hq1), qSpWant);
+      for (let c = 0; c < 4; c++) st.lr[spine * 4 + c] = spC[c];
+      qNorm(st.lr, spine * 4);
+      /* ligera inclinación táctica del tronco hacia el lado del desplazamiento y algo hacia delante */
+      skRot(st, spine, 0, 0, 1, (uR - uL) * 0.045);
+      skAdd(st, spine, 0.045 * tot);
+    }
+    if (st.back > 0.01) skAdd(st, spine, 0.075 * st.back * mv);       // marcha atrás: tronco algo inclinado al frente para no perder equilibrio
+  }
   /* encarar el arma: quieto gira el cuerpo entero; andando o corriendo, retuerce el tronco y las piernas siguen hacia donde va */
   const aimClip = aimC, wd = C.wdir[aimClip.name];
   const wa = alive && wd ? wd.yaw * st.aim : 0, tw = wa * st.mv;
@@ -7974,6 +8168,10 @@ function skPose(s, C) {
     const ap = -(s.aimPitch || 0) * (1 - pt) * st.aim;
     skRot(st, spine, pax, 0, paz, ap * 0.3); skRot(st, C.J.Spine1, pax, 0, paz, ap * 0.35); skRot(st, C.J.Spine2, pax, 0, paz, ap * 0.35);
     if (pt > 0) { skAdd(st, C.J.Neck, -0.6 * pt); skAdd(st, C.J.Head, -0.5 * pt); skRot(st, C.J.LeftArm, pax, 0, paz, -1.2 * pt); skRot(st, C.J.RightArm, pax, 0, paz, -1.2 * pt); }
+    else if (st.face && C.J.Head >= 0) {       // sutil micro-giro vivo de la cabeza acompañando la mirada (y leve sobresalto al recibir un impacto)
+      if (Math.abs(st.face.hy) > 0.002) skRot(st, C.J.Head, 0, 1, 0, st.face.hy);
+      if (Math.abs(st.face.hp) > 0.002) skAdd(st, C.J.Head, st.face.hp);
+    }
   }
   if (C.leg && alive) skLegApplyWoff(C, st, skLegKey(s));
   skGlobals(C, st);
@@ -8181,7 +8379,155 @@ function skInView(vp, x, y, z, r) {
   return cw > -r && cx > -cw - m && cx < cw + m && cy > -cw - m && cy < cw + m;
 }
 /* estado de dibujo del programa de los soldados */
-let _skBuf = null, _skTex = null, _skMul = null, _skMet = -1;       // _skMul: tinte de todo lo que se dibuje (vehículos destruidos)
+let _skBuf = null, _skTex = null, _skMul = null, _skMet = -1, _skFaceOn = false;       // _skMul: tinte de todo lo que se dibuje (vehículos destruidos)
+/* Landmarks faciales en coordenadas aPos medidos al submilímetro en Blender 5.2 sobre las cinco mallas de soldado (leg, nac, rep en
+   legionario.json y nat_s, rep_s en soldado_nacional/republicano.json), más el tono exacto de piel del párpado superior de cada textura */
+const SK_FACE = {
+  leg:   { eRx: -0.0333, eLx: 0.0322, eY: 1.7144, zMin: 0.042, rx: 0.0154, ry: 0.0061, tilt: 0.05, bY: 1.7301, mX: -0.0033, mY: 1.6401, mW: 0.0245, lid: [0.675, 0.585, 0.520], iris: [0.24, 0.17, 0.12] },
+  nac:   { eRx: -0.0409, eLx: 0.0276, eY: 1.7172, zMin: 0.058, rx: 0.0160, ry: 0.0059, tilt: 0.04, bY: 1.7317, mX: -0.0079, mY: 1.6402, mW: 0.0300, lid: [0.630, 0.545, 0.495], iris: [0.25, 0.19, 0.14] },
+  rep:   { eRx: -0.0341, eLx: 0.0309, eY: 1.7386, zMin: 0.102, rx: 0.0150, ry: 0.0057, tilt: 0.04, bY: 1.7546, mX:  0.0029, mY: 1.6696, mW: 0.0260, lid: [0.655, 0.555, 0.495], iris: [0.23, 0.20, 0.17] },
+  nat_s: { eRx: -0.0268, eLx: 0.0292, eY: 1.4184, zMin: 0.052, rx: 0.0132, ry: 0.0049, tilt: 0.04, bY: 1.4299, mX:  0.0002, mY: 1.3549, mW: 0.0245, lid: [0.630, 0.545, 0.495], iris: [0.25, 0.19, 0.14] },
+  rep_s: { eRx: -0.0334, eLx: 0.0236, eY: 1.5479, zMin: 0.045, rx: 0.0135, ry: 0.0052, tilt: 0.04, bY: 1.5619, mX: -0.0009, mY: 1.4859, mW: 0.0235, lid: [0.655, 0.555, 0.495], iris: [0.23, 0.20, 0.17] }
+};
+const SK_IRIS_VAR = [[1.00, 0.98, 0.95], [1.14, 1.08, 0.92], [0.88, 0.84, 0.80], [0.95, 1.06, 1.08], [1.12, 0.96, 0.84]];       // matices naturales (castaño oscuro, avellana, pardo, pardo-gris, ámbar)
+function skFaceOff() {
+  if (!_skFaceOn) return;
+  _skFaceOn = false;
+  gl.uniform4f(SK.U.uFv2, 0, 0, 0, 0);
+  gl.uniform4f(SK.U.uFf2, 0, 0, 0.025, 0);
+}
+function skFaceProfile(s, C, bd) {
+  if (C.leg) return bd === C.rep ? SK_FACE.rep : bd === C.nac ? SK_FACE.nac : SK_FACE.leg;
+  return C.tag === 0 ? SK_FACE.rep_s : SK_FACE.nat_s;
+}
+/* cerebro expresivo de ojos y rostro por soldado: parpadeos orgánicos (y doble parpadeo ocasional), sacadas oculares reales, contacto
+   visual breve con el jugador de cerca, guiño asimétrico al apuntar, ceño fruncido en combate, sincronización labial con voces reales,
+   mueca de dolor al recibir daño y ojos cerrados al caer */
+function skFaceUpdate(s, C, st, ex, ey, ez) {
+  let f = st.face;
+  const now = game.time;
+  if (!f) {
+    const sd = ((s.id || 0) * 1.6180339) % 1;
+    f = st.face = {
+      last: now, nextBlink: now + 0.8 + sd * 3.4, blinkT: -1, dbl: false,
+      nextGaze: now + 0.4 + ((sd * 3.7) % 1) * 1.6, tgtGx: 0, tgtGy: 0, gx: 0, gy: 0,
+      bL: 0, bR: 0, fur: 0, raise: 0, mOpen: 0, grim: 0, hy: 0, hp: 0,
+      hadEnemy: false, spotAt: -99, iv: SK_IRIS_VAR[(s.id || 0) % SK_IRIS_VAR.length]
+    };
+  }
+  const dt = clamp(now - f.last, 0, 0.1); f.last = now;
+  const alive = s.alive;
+  const hasE = alive && !!(s.enemy && (s.enemy === DUO_AIM || s.enemy.alive));
+  if (hasE && !f.hadEnemy) f.spotAt = now;
+  f.hadEnemy = hasE;
+  const sinceShot = now - (s.lastShot || -99), sinceHurt = now - (s.hurtAt || -99), sinceSpot = now - f.spotAt;
+  /* 1) Parpadeo y ojos cerrados al morir */
+  let blinkBase = 0;
+  if (!alive) {
+    blinkBase = 1;
+  } else {
+    if (f.blinkT >= 0) {
+      f.blinkT += dt;
+      const d = 0.21;
+      if (f.blinkT >= d) {
+        f.blinkT = -1;
+        f.nextBlink = f.dbl ? now + 0.22 + Math.random() * 0.12 : now + 2.3 + Math.random() * 3.2;
+        f.dbl = !f.dbl && Math.random() < 0.16;
+      } else {
+        const u = f.blinkT;
+        blinkBase = u < 0.065 ? u / 0.065 : u < 0.095 ? 1 : clamp(1 - (u - 0.095) / 0.115, 0, 1);
+      }
+    } else if (now >= f.nextBlink) {
+      f.blinkT = 0;
+    }
+    if (sinceShot >= 0 && sinceShot < 0.13) blinkBase = Math.max(blinkBase, (1 - sinceShot / 0.13) * 0.65);       // parpadeo reflejo al disparar
+  }
+  const rifleAim = alive && st.aim > 0.35 && s.wpn && s.wpn.kind !== 'pistol' && !s.aa;
+  const wince = alive && sinceHurt >= 0 && sinceHurt < 0.85 ? (1 - sinceHurt / 0.85) : 0;
+  const tBL = !alive ? 1 : clamp(Math.max(blinkBase, (rifleAim ? 0.62 * st.aim : 0.12 * st.aim), wince * 0.82), 0, 1);
+  const tBR = !alive ? 1 : clamp(Math.max(blinkBase, (rifleAim ? 0.18 * st.aim : 0.12 * st.aim), wince * 0.78), 0, 1);
+  const kb = !alive ? Math.min(1, dt * 4.5) : Math.min(1, dt * 28);
+  f.bL = skEase(f.bL, tBL, kb); f.bR = skEase(f.bR, tBR, kb);
+  /* 2) Mirada y sacadas oculares (hacia el enemigo, el jugador cercano o el flanco al caminar de lado) */
+  if (alive) {
+    if (now >= f.nextGaze) {
+      f.nextGaze = now + (hasE ? 0.45 + Math.random() * 0.85 : 0.85 + Math.random() * 1.9);
+      const hx = s.x, hy = s.y + (s.prone ? 0.35 : s.crouch ? 1.15 : 1.62), hz = s.z;
+      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), lx = -Math.cos(s.yaw), lz = Math.sin(s.yaw);       // +X del modelo = izquierda del soldado
+      let set = false;
+      if (hasE && s.enemy !== DUO_AIM) {
+        const dx = s.enemy.x - hx, dz = s.enemy.z - hz, dy = (s.enemy.y + 1.2) - hy, hd = Math.hypot(dx, dz) || 1;
+        const fwdD = (dx * fx + dz * fz) / hd, leftD = (dx * lx + dz * lz) / hd;
+        if (fwdD > 0.15) { f.tgtGx = clamp(leftD * 1.5 + (Math.random() - 0.5) * 0.14, -0.85, 0.85); f.tgtGy = clamp(Math.atan2(dy, hd) * 1.4 + (Math.random() - 0.5) * 0.10, -0.65, 0.65); set = true; }
+      }
+      if (!set && !s.isPlayer) {
+        const px = ex - hx, pz = ez - hz, py = ey - hy, pd = Math.hypot(px, pz) || 1;
+        const fwdD = (px * fx + pz * fz) / pd, leftD = (px * lx + pz * lz) / pd;
+        if (pd < 7.5 && fwdD > 0.30 && Math.random() < 0.62) {       // compañero o enemigo cercano: te echa una mirada directa a los ojos
+          f.tgtGx = clamp(leftD * 1.55, -0.88, 0.88);
+          f.tgtGy = clamp(Math.atan2(py, pd) * 1.6, -0.65, 0.65);
+          set = true;
+        }
+      }
+      if (!set) {
+        const strBias = (st.strL - st.strR) * 0.45;       // al caminar de lado, echa vistazos hacia el lado al que avanza
+        f.tgtGx = clamp(strBias + (Math.random() - 0.5) * 1.35, -0.82, 0.82);
+        f.tgtGy = clamp((Math.random() - 0.45) * 0.50, -0.45, 0.45);
+      }
+    }
+    const ks = Math.min(1, dt * 22);       // sacada rápida y humana (~50 ms)
+    f.gx = skEase(f.gx, f.tgtGx, ks); f.gy = skEase(f.gy, f.tgtGy, ks);
+    /* cabeza sigue suavemente un ~22% de la mirada (nunca cuando apunta fijo con fusil o está tumbado) */
+    const hFollow = (1 - st.aim * 0.72) * (1 - (s.proneT || 0));
+    const kh = Math.min(1, dt * 5.5);
+    const flinchP = wince > 0 ? -0.14 * wince : 0;
+    f.hy = skEase(f.hy, f.gx * 0.11 * hFollow, kh);
+    f.hp = skEase(f.hp, -f.gy * 0.06 * hFollow + flinchP, kh);
+  } else {
+    f.gx = skEase(f.gx, 0, Math.min(1, dt * 4)); f.gy = skEase(f.gy, 0, Math.min(1, dt * 4));
+    f.hy = skEase(f.hy, 0, Math.min(1, dt * 4)); f.hp = skEase(f.hp, 0, Math.min(1, dt * 4));
+  }
+  /* 3) Boca y mandíbula: sincronización labial real con las voces grabadas + dolor + esfuerzo al correr/disparar */
+  let talkAmp = 0, talking = false;
+  if (s.talk && now >= s.talk.t0 && now <= s.talk.t0 + s.talk.dur) {
+    talking = true;
+    const u = (now - s.talk.t0) / Math.max(0.05, s.talk.dur), env = s.talk.env;
+    if (env && env.length) {
+      const idx = clamp(u * (env.length - 1), 0, env.length - 1), i0 = Math.floor(idx), i1 = Math.min(env.length - 1, i0 + 1);
+      talkAmp = lerp(env[i0], env[i1], idx - i0);
+    } else talkAmp = 0.5 + 0.4 * Math.sin((now - s.talk.t0) * 18);
+    talkAmp = clamp(talkAmp * 1.05, 0.08, 0.98);
+  }
+  const breath = alive && st.run > 0.35 ? (0.14 + 0.10 * Math.sin(now * 5.2 + (s.id || 0))) * st.run : 0;
+  const shotT = alive && sinceShot >= 0 && sinceShot < 0.25 ? (1 - sinceShot / 0.25) : 0;
+  const tOpen = !alive ? 0.04 : clamp(Math.max(talkAmp, wince * 0.52, breath), 0, 1);
+  const tGrim = !alive ? 0 : clamp(Math.max(wince * 0.95, shotT * 0.45, talking && s.talk.cat === 'hurt' ? 0.7 : 0), 0, 1);
+  const tFur = !alive ? 0 : clamp(Math.max(st.aim * 0.62, hasE ? 0.38 : 0.08, shotT * 0.85, wince * 0.95, talking ? 0.50 : 0), 0, 1);
+  const tRaise = !alive ? 0 : clamp(Math.max(sinceSpot >= 0 && sinceSpot < 0.7 ? (1 - sinceSpot / 0.7) * 0.55 : 0, talking && (s.talk.cat === 'nade_warn' || s.talk.cat === 'spot') ? 0.48 : 0, talkAmp * 0.22), 0, 1);
+  const km = Math.min(1, dt * 18), ke = Math.min(1, dt * 8);
+  f.mOpen = skEase(f.mOpen, tOpen, km);
+  f.grim = skEase(f.grim, tGrim, ke);
+  f.fur = skEase(f.fur, tFur, ke);
+  f.raise = skEase(f.raise, tRaise, ke);
+  return f;
+}
+function skFaceBind(s, C, st, bd, d2, ex, ey, ez) {
+  if (d2 >= 24 * 24) { skFaceOff(); return; }
+  const P0 = skFaceProfile(s, C, bd), f = skFaceUpdate(s, C, st, ex, ey, ez);
+  const d = Math.sqrt(d2), fw = clamp((24 - d) / 8, 0, 1);
+  const midX = 0.5 * (P0.eRx + P0.eLx);
+  _skFaceOn = true;
+  gl.uniform4f(SK.U.uFv0, P0.eRx, P0.eLx, P0.eY, P0.zMin);
+  gl.uniform4f(SK.U.uFv1, P0.mX, P0.mY, P0.mW, P0.bY);
+  gl.uniform4f(SK.U.uFv2, f.fur * fw, f.raise * fw, f.mOpen * fw, f.grim * fw);
+  gl.uniform4f(SK.U.uFf0, P0.eRx - midX, P0.eLx - midX, P0.bY - P0.eY, 0);
+  gl.uniform4f(SK.U.uFf1, P0.rx, P0.ry, P0.tilt, 0);
+  gl.uniform4f(SK.U.uFf2, P0.mX - midX, P0.mY - P0.eY, P0.mW, fw);
+  gl.uniform4f(SK.U.uFf3, f.bL, f.bR, f.gx, f.gy);
+  gl.uniform4f(SK.U.uFf4, f.fur, f.raise, f.mOpen, f.grim);
+  gl.uniform4f(SK.U.uFf5, P0.lid[0], P0.lid[1], P0.lid[2], 0);
+  gl.uniform4f(SK.U.uFf6, P0.iris[0] * f.iv[0], P0.iris[1] * f.iv[1], P0.iris[2] * f.iv[2], 0);
+}
 function skBegin(vp, ex, ey, ez, fogNear, fogFar) {
   const fg = world.fog;
   gl.useProgram(SK.prog);
@@ -8190,6 +8536,7 @@ function skBegin(vp, ex, ey, ez, fogNear, fogFar) {
   gl.activeTexture(gl.TEXTURE0);
   gl.enableVertexAttribArray(3); gl.enableVertexAttribArray(4);
   _skBuf = null; _skTex = undefined; _skMet = 0; gl.uniform1f(SK.U.uMet, 0);
+  _skFaceOn = true; skFaceOff();
 }
 function skEnd() { gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4); gl.useProgram(progMesh); _skBuf = null; }
 /* una lista de partes (malla con su textura o su color); vb: el búfer de vértices si las partes solo traen índices */
@@ -8238,10 +8585,11 @@ function skDrawSoldiers(list, vp, ex, ey, ez, newFrame) {
     const st = s.sk, C = st.C, d2 = (s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez);
     skSetB(st.bones); gl.uniformMatrix4fv(SK.U.uM, false, st.model);
     const bd = skBodyOf(s, C);
-    if (s === P && s.aa && aaFirstPerson() && (bd ? bd.arms : C.arms)) skParts(bd ? bd.arms : C.arms);
-    else skParts((bd ? bd.lod : C.lod)[d2 < d0 ? 0 : d2 < d1 ? 1 : 2]);
-    if (C.leg && st.wpk && C.wp[st.wpk]) skParts(d2 < dw ? C.wp[st.wpk].near : C.wp[st.wpk].far);
+    if (s === P && s.aa && aaFirstPerson() && (bd ? bd.arms : C.arms)) { skFaceOff(); skParts(bd ? bd.arms : C.arms); }
+    else { skFaceBind(s, C, st, bd, d2, ex, ey, ez); skParts((bd ? bd.lod : C.lod)[d2 < d0 ? 0 : d2 < d1 ? 1 : 2]); }
+    if (C.leg && st.wpk && C.wp[st.wpk]) { skFaceOff(); skParts(d2 < dw ? C.wp[st.wpk].near : C.wp[st.wpk].far); }
   }
+  skFaceOff();
   /* la Thompson escondida en el campanario, tumbada sobre su lado izquierdo encima de la caja */
   const tk = world.tommy, L = SK.leg;
   if (tk && L && L.tommyB && TOMMY.state === 'tower') {
@@ -8852,6 +9200,47 @@ function skAAClips(C) {
     for (const k in SK_AA.pose) { const j = J(k); if (j !== undefined) clip.r[j] = Float32Array.from(SK_AA.pose[k][gun]); }
     for (const r of clip.r) if (r) for (let i = 0; i < f; i++) qNorm(r, i * 4);
     out[gun] = clip;
+  }
+  return out;
+}
+/* Paso lateral táctico (izquierda y derecha), animado en Blender 5.2 con IK de contacto de pies sobre Legionario_Rig y guardado como
+   deltas globales respecto al reposo (6,7 KB en total): al cargar se adapta automáticamente a Legionario_Rig, Nacional_Rig y Republicano_Rig
+   manteniendo las plantas firmes en el suelo y la fase exacta de zancada sincronizada con Walking para mezclas diagonales sin cruce de piernas */
+const SK_STRAFE = {"n":24,"b":["Hips","LeftUpLeg","LeftLeg","LeftFoot","LeftToeBase","RightUpLeg","RightLeg","RightFoot","RightToeBase"],"L":{"dp":[-602,-401,-38,-582,-435,-88,-521,-527,-125,-426,-652,-138,-301,-778,-125,-156,-870,-88,0,-903,-38,156,-870,13,301,-778,49,426,-652,63,521,-527,49,582,-435,13,602,-401,-38,582,-435,-88,521,-527,-125,426,-652,-138,301,-778,-125,156,-870,-88,0,-903,-38,-156,-870,13,-301,-778,49,-426,-652,63,-521,-527,49,-582,-435,13],"q":[[515,1574,183,498,1663,173,447,1744,151,377,1813,119,303,1865,76,244,1897,22,214,1908,-42,219,1894,-111,254,1858,-181,310,1800,-245,369,1725,-295,414,1640,-326,433,1550,-333,420,1461,-318,379,1381,-282,321,1313,-229,265,1261,-166,226,1229,-96,217,1218,-27,242,1232,38,298,1268,94,370,1325,137,442,1399,167,494,1485,182],[-3306,1849,984,-3163,1814,1150,-3006,1792,1287,-2835,1787,1388,-2643,1803,1440,-2416,1843,1429,-2137,1910,1341,-2308,1921,1180,-2319,1965,977,-2239,2019,754,-2118,2071,530,-2016,2110,322,-1987,2135,149,-2055,2148,18,-2191,2155,-78,-2366,2160,-146,-2672,2159,-169,-2905,2163,-199,-2951,2175,-261,-3272,2140,-88,-3437,2088,119,-3505,2024,347,-3494,1958,576,-3421,1898,791],[784,2321,384,495,2325,658,244,2315,895,43,2298,1084,-111,2279,1217,-241,2262,1286,-375,2245,1289,-55,2287,1013,98,2297,769,139,2291,552,110,2278,361,72,2265,185,90,2252,14,196,2238,-158,376,2218,-328,608,2192,-490,981,2152,-673,1295,2107,-829,1431,2076,-931,1656,2080,-890,1681,2124,-732,1571,2187,-496,1360,2249,-214,1085,2296,87],[363,1550,-366,257,1554,-339,94,1560,-283,-92,1565,-204,-265,1567,-113,-390,1566,-18,-383,1549,370,-140,1559,280,32,1564,201,24,1564,151,16,1564,101,8,1564,50,0,1564,0,-8,1564,-50,-16,1564,-101,28,1563,-159,555,1549,-294,1245,1518,-453,1582,1492,-556,1510,1534,-318,1236,1532,-349,899,1537,-360,590,1544,-361,403,1549,-362],[363,1550,-366,257,1554,-339,94,1560,-283,-92,1565,-204,-265,1567,-113,-390,1566,-18,-383,1549,370,-140,1559,280,32,1564,201,24,1564,151,16,1564,101,8,1564,50,0,1564,0,-8,1564,-50,-16,1564,-101,-19,1564,-152,27,1563,-210,89,1560,-272,116,1558,-328,356,1560,-136,710,1549,-267,852,1539,-353,590,1544,-361,403,1549,-362],[-713,196,37,-736,196,-137,-808,202,-334,-897,213,-555,-1100,245,-807,-1210,272,-1075,-1107,261,-1329,-1285,301,-1418,-1341,313,-1405,-1363,312,-1304,-1381,306,-1132,-1415,299,-908,-1469,291,-648,-1537,280,-369,-1600,264,-86,-1635,244,184,-1618,223,423,-1532,207,610,-1368,198,723,-1320,203,637,-1206,207,544,-1056,208,439,-897,205,322,-770,200,189],[1606,96,-336,1608,54,-505,1682,1,-697,1799,-66,-911,2069,-166,-1152,2254,-272,-1405,2193,-342,-1645,2549,-435,-1718,2738,-465,-1698,2839,-445,-1600,2883,-387,-1440,2890,-303,-1233,2879,-205,-994,2859,-101,-736,2826,4,-473,2768,103,-220,2666,188,7,2504,249,188,2268,279,305,2274,254,223,2191,224,136,2043,193,41,1862,162,-66,1699,131,-191],[0,872,0,-4,872,-51,-9,872,-101,40,871,-157,575,858,-254,1274,831,-365,1617,809,-444,1529,849,-212,1258,845,-262,922,847,-296,614,853,-319,428,857,-333,388,858,-340,280,862,-320,113,868,-275,-78,873,-210,-257,875,-131,-388,874,-45,-408,857,342,-159,867,269,18,871,203,13,871,152,9,872,101,4,872,51],[0,872,0,-4,872,-51,-9,872,-101,-8,871,-153,42,870,-208,108,868,-265,138,866,-319,365,868,-111,727,858,-216,875,849,-292,614,853,-319,428,857,-333,388,858,-340,280,862,-320,113,868,-275,-78,873,-210,-257,875,-131,-388,874,-45,-408,857,342,-159,867,269,18,871,203,13,871,152,9,872,101,4,872,51]]},"R":{"dp":[-602,-401,-38,-582,-435,-88,-521,-527,-125,-426,-652,-138,-301,-778,-125,-156,-870,-88,0,-903,-38,156,-870,13,301,-778,49,426,-652,63,521,-527,49,582,-435,13,602,-401,-38,582,-435,-88,521,-527,-125,426,-652,-138,301,-778,-125,156,-870,-88,0,-903,-38,-156,-870,13,-301,-778,49,-426,-652,63,-521,-527,49,-582,-435,13],"q":[[433,-1550,333,420,-1461,318,379,-1381,282,321,-1313,229,265,-1261,166,226,-1229,96,217,-1218,27,242,-1232,-38,298,-1268,-94,370,-1325,-137,442,-1399,-167,494,-1485,-182,515,-1574,-183,498,-1663,-173,447,-1744,-151,377,-1813,-119,303,-1865,-76,244,-1897,-22,214,-1908,42,219,-1894,111,254,-1858,181,310,-1800,245,369,-1725,295,414,-1640,326],[-1469,-291,648,-1537,-280,369,-1600,-264,86,-1635,-244,-184,-1618,-223,-423,-1532,-207,-610,-1368,-198,-723,-1320,-203,-637,-1206,-207,-544,-1056,-208,-439,-897,-205,-322,-770,-200,-189,-713,-196,-37,-736,-196,137,-808,-202,334,-897,-213,555,-1100,-245,807,-1210,-272,1075,-1107,-261,1329,-1285,-301,1418,-1341,-313,1405,-1363,-312,1304,-1381,-306,1132,-1415,-299,908],[2879,205,994,2859,101,736,2826,-4,473,2768,-103,220,2666,-188,-7,2504,-249,-188,2268,-279,-305,2274,-254,-223,2191,-224,-136,2043,-193,-41,1862,-162,66,1699,-131,191,1606,-96,336,1608,-54,505,1682,-1,697,1799,66,911,2069,166,1152,2254,272,1405,2193,342,1645,2549,435,1718,2738,465,1698,2839,445,1600,2883,387,1440,2890,303,1233],[388,-858,340,280,-862,320,113,-868,275,-78,-873,210,-257,-875,131,-388,-874,45,-408,-857,-342,-159,-867,-269,18,-871,-203,13,-871,-152,9,-872,-101,4,-872,-51,0,-872,0,-4,-872,51,-9,-872,101,40,-871,157,575,-858,254,1274,-831,365,1617,-809,444,1529,-849,212,1258,-845,262,922,-847,296,614,-853,319,428,-857,333],[388,-858,340,280,-862,320,113,-868,275,-78,-873,210,-257,-875,131,-388,-874,45,-408,-857,-342,-159,-867,-269,18,-871,-203,13,-871,-152,9,-872,-101,4,-872,-51,0,-872,0,-4,-872,51,-9,-872,101,-8,-871,153,42,-870,208,108,-868,265,138,-866,319,365,-868,111,727,-858,216,875,-849,292,614,-853,319,428,-857,333],[-1987,-2135,-149,-2055,-2148,-18,-2191,-2155,78,-2366,-2160,146,-2672,-2159,169,-2905,-2163,199,-2951,-2175,261,-3272,-2140,88,-3437,-2088,-119,-3505,-2024,-347,-3494,-1958,-576,-3421,-1898,-791,-3306,-1849,-984,-3163,-1814,-1150,-3006,-1792,-1287,-2835,-1787,-1388,-2643,-1803,-1440,-2416,-1843,-1429,-2137,-1910,-1341,-2308,-1921,-1180,-2319,-1965,-977,-2239,-2019,-754,-2118,-2071,-530,-2016,-2110,-322],[90,-2252,-14,196,-2238,158,376,-2218,328,608,-2192,490,981,-2152,673,1295,-2107,829,1431,-2076,931,1656,-2080,890,1681,-2124,732,1571,-2187,496,1360,-2249,214,1085,-2296,-87,784,-2321,-384,495,-2325,-658,244,-2315,-895,43,-2298,-1084,-111,-2279,-1217,-241,-2262,-1286,-375,-2245,-1289,-55,-2287,-1013,98,-2297,-769,139,-2291,-552,110,-2278,-361,72,-2265,-185],[0,-1564,0,-8,-1564,50,-16,-1564,101,28,-1563,159,555,-1549,294,1245,-1518,453,1582,-1492,556,1510,-1534,318,1236,-1532,349,899,-1537,360,590,-1544,361,403,-1549,362,363,-1550,366,257,-1554,339,94,-1560,283,-92,-1565,204,-265,-1567,113,-390,-1566,18,-383,-1549,-370,-140,-1559,-280,32,-1564,-201,24,-1564,-151,16,-1564,-101,8,-1564,-50],[0,-1564,0,-8,-1564,50,-16,-1564,101,-19,-1564,152,27,-1563,210,89,-1560,272,116,-1558,328,356,-1560,136,710,-1549,267,852,-1539,353,590,-1544,361,403,-1549,362,363,-1550,366,257,-1554,339,94,-1560,283,-92,-1565,204,-265,-1567,113,-390,-1566,18,-383,-1549,-370,-140,-1559,-280,32,-1564,-201,24,-1564,-151,16,-1564,-101,8,-1564,-50]]}};
+function skStrafeClips(C) {
+  const N = SK_STRAFE.n, M = N + 1, jMap = SK_STRAFE.b.map(k => C.jx['mixamorig:' + k]);
+  if (jMap[0] === undefined || C.J.LeftUpLeg < 0 || C.J.LeftLeg < 0 || C.J.LeftFoot < 0) return null;
+  /* pose de reposo global de cada hueso en el espacio del esqueleto */
+  const rst = { lr: C.restR, lt: C.restT, gq: new Float32Array(C.NJ * 4), gp: new Float32Array(C.NJ * 3), adjQ: null };
+  skGlobals(C, rst);
+  const P0 = j => [rst.gp[j * 3], rst.gp[j * 3 + 1], rst.gp[j * 3 + 2]];
+  const Q0 = j => [rst.gq[j * 4], rst.gq[j * 4 + 1], rst.gq[j * 4 + 2], rst.gq[j * 4 + 3]];
+  const legLen = v3len(v3sub(P0(C.J.LeftLeg), P0(C.J.LeftUpLeg))) + v3len(v3sub(P0(C.J.LeftFoot), P0(C.J.LeftLeg)));
+  const out = {}, hips = jMap[0], kS = 1 / 10000;
+  for (const dir of ['L', 'R']) {
+    const src = SK_STRAFE[dir], clip = { name: 'Strafe_' + dir, dur: N / SK_FPS, n: M, r: new Array(C.NJ).fill(null), t: new Array(C.NJ).fill(null) };
+    const ht = new Float32Array(M * 3);
+    const rs = jMap.map(j => j !== undefined ? new Float32Array(M * 4) : null);
+    const qW = new Array(C.NJ);
+    for (let fi = 0; fi < M; fi++) {
+      const f = fi % N;
+      ht[fi * 3] = C.restT[hips * 3] + src.dp[f * 3] * kS * legLen;
+      ht[fi * 3 + 1] = C.restT[hips * 3 + 1] + src.dp[f * 3 + 1] * kS * legLen;
+      ht[fi * 3 + 2] = C.restT[hips * 3 + 2] + src.dp[f * 3 + 2] * kS * legLen;
+      for (let bi = 0; bi < jMap.length; bi++) {
+        const j = jMap[bi]; if (j === undefined) continue;
+        const qa = src.q[bi], qx = qa[f * 3] * kS, qy = qa[f * 3 + 1] * kS, qz = qa[f * 3 + 2] * kS;
+        const qw = Math.sqrt(Math.max(0, 1 - qx * qx - qy * qy - qz * qz));
+        const qT = qMul([qx, qy, qz, qw], Q0(j));
+        qW[j] = qT;
+        const p = C.parent[j], qL = p >= 0 && qW[p] ? qMul(qConj(qW[p]), qT) : qT;
+        const o = fi * 4; rs[bi][o] = qL[0]; rs[bi][o + 1] = qL[1]; rs[bi][o + 2] = qL[2]; rs[bi][o + 3] = qL[3];
+        qNorm(rs[bi], o);
+      }
+    }
+    clip.t[hips] = ht;
+    for (let bi = 0; bi < jMap.length; bi++) if (jMap[bi] !== undefined) clip.r[jMap[bi]] = rs[bi];
+    out[dir] = clip;
   }
   return out;
 }
@@ -12095,7 +12484,7 @@ function applyDamage(t, dmg, att, head, cause) {
   if (duo.role === 'guest') { if (att === P && t !== P && duoIdOf(t) >= 0 && t.alive) duoEv('dm', t.id, r2(dmg), head ? 1 : 0, cause || ''); return; }       // el segundo jugador solo avisa de a quién ha dado
   if (att && att.isCrew && att.veh.driver) att = att.veh.driver;       // las bajas de un vehículo se apuntan a quien lo lleva
   if (!t.alive || game.state === 'end' || (t.veh && t.veh.kind !== 'truck')) return;    // el blindaje y la cabina protegen a la dotación
-  t.hp -= dmg;
+  t.hp -= dmg; t.hurtAt = game.time;
   if (t.isPlayer) {
     game.dmgT = 0.9; SFX.hurt();
     if (t.hp > 0 && Math.random() < 0.45) VOZ.say(t.team, 'hurt', null, 0, 0, true, t.voiceIdx);
