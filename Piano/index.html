@@ -1851,6 +1851,7 @@ const HAND_COL = [new THREE.Color(1.0, 0.46, 0.24), new THREE.Color(0.26, 0.64, 
 const REPERTOIRE = [
   { id: 'elise', title: 'Para Elisa (completa)', composer: 'Beethoven', opus: 'WoO 59 · 1810', tip: 'Obra completa en forma de rondó: A–B–A–C–A. La sección C, en re menor, tiene la izquierda repitiendo la nota La.' },
   { id: 'alb_se5', title: 'Asturias (Leyenda)', composer: 'Albéniz', opus: 'Suite española, Op. 47 n.º 5 · 1892', tip: 'Imita una guitarra flamenca: notas repetidas que alternan las manos y un tema grave en la izquierda. La parte central es lenta y cantabile.' },
+  { id: 'lumbre', title: 'Lumbre y sombra', composer: 'Rondó original', opus: 'Re menor, 6/8 · 2026', tip: 'Rondó en siete partes: Estribillo, Canto, Retorno, Tormenta, Ecos, Reencuentro y Coda. Va del pianissimo de los Ecos al fortissimo de la Tormenta y del final.' },
   { id: 'chpn_op66', title: 'Fantaisie-Impromptu', composer: 'Chopin', opus: 'Op. 66 · 1834', tip: 'Fíjate en la polirritmia: la derecha toca 4 notas por cada 3 de la izquierda.' },
   { id: 'chpn_op10_e12', title: 'Estudio «Revolucionario»', composer: 'Chopin', opus: 'Op. 10 n.º 12 · 1831', tip: 'La mano izquierda lleva escalas y arpegios sin parar mientras la derecha canta en octavas.' },
   { id: 'chpn_op53', title: 'Polonesa «Heroica»', composer: 'Chopin', opus: 'Op. 53 · 1842', tip: 'En la sección central la izquierda repite octavas a toda velocidad: bájala al 50 % para verlas.' },
@@ -2436,6 +2437,16 @@ async function xmlForPiece(p) {
   const j = await r.json(), bin = Uint8Array.from(atob(j.gz), c => c.charCodeAt(0));
   return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
+// partitura ya maquetada (páginas en imagen + posición de cada compás)
+async function imgScore(p) {
+  if (!p.score) return null;
+  const r = await fetch(p.score); if (!r.ok) return null;
+  const j = await r.json(); if (!j.img) return null;
+  const pages = await Promise.all(j.img.map(src => new Promise((res, rej) => { const im = new Image(); im.onload = () => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * im.height / im.width);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res({ canvas: c, k: 1024 / im.width }); }; im.onerror = rej; im.src = src; })));
+  return { pages, measures: j.measures };
+}
 async function renderXmlPages(xml) {
   const lib = await loadScript(OSMD_URL, 'opensheetmusicdisplay');
   const box = $('#scoreRender'); box.innerHTML = '';
@@ -2473,7 +2484,7 @@ async function scoreForPiece(p) {
   const tok = ++SC.token; SC.loadingId = p.id;
   try {
     let r = SC.cache[p.id];
-    if (!r) { toast('Preparando la partitura…', 1500); const xml = await xmlForPiece(p); if (!xml) return; r = await renderXmlPages(xml); SC.cache[p.id] = r; }
+    if (!r) { toast('Preparando la partitura…', 1500); r = await imgScore(p); if (!r) { const xml = await xmlForPiece(p); if (!xml) return; r = await renderXmlPages(xml); } SC.cache[p.id] = r; }
     if (tok !== SC.token) return;
     setScorePages(r.pages, r.measures, p.title, 'osmd', p.id, p.bars);
   } catch (e) { console.warn('partitura', e); if (tok === SC.token) toast('No pude dibujar la partitura de esta obra', 3000); }
@@ -2877,7 +2888,7 @@ const fmtT = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const card = (m, kind, extra, dur) => `<button data-id="${esc(m.id)}" data-kind="${kind}"><b>${esc(m.title)}</b><span>${esc(extra)}</span><i>${dur || ''}</i></button>`;
 function uiCards() {
-  const dur = { elise: 165, alb_se5: 302, chpn_op66: 271, chpn_op10_e12: 139, chpn_op53: 352, mond_3: 411, mz_331_3: 190 };
+  const dur = { lumbre: 139, elise: 165, alb_se5: 302, chpn_op66: 271, chpn_op10_e12: 139, chpn_op53: 352, mond_3: 411, mz_331_3: 190 };
   $('#rep').innerHTML = REPERTOIRE.map(m => card(m, 'obra', m.composer + ' · ' + m.opus, fmtT(dur[m.id] || 0))).join('');
   $('#sty').innerHTML = STYLES.map(m => card(m, 'estilo', m.composer + ' · ' + m.opus, fmtT(getExercise(m).dur))).join('');
   $('#exs').innerHTML = EXERCISES.map(e => card(e, 'ejercicio', e.sub, fmtT(getExercise(e).dur))).join('');

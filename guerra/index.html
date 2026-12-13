@@ -3173,6 +3173,85 @@ function reloadSnd(id, w, r0, r1, s) {
   const snd = RELOAD_SND[id] || RELOAD_SND[w.kind === 'pistol' ? 'astra' : w.kind === 'smg' ? 'mp28' : w.kind === 'lmg' ? 'dp27' : 'mosin'];
   rsPlay(snd, r0, r1, s, s ? 0.85 : 1);
 }
+/* Recarga bala a bala de la carabina «El Tigre» (Winchester 1892):
+   mete exactamente los cartuchos que faltan (de 1 a 10). Cada fase corresponde a un tramo exacto a 30 fps del clip Rifle_Palanca__Recargar:
+   - intro:  fot.  0..11 (0,367 s) — levanta/ladea el arma y lleva la mano derecha a la cartuchera
+   - insert: fot. 11..23 (0,400 s) — sube un .44-40, empuja la portilla, lo mete (+1 bala) y la portilla cierra
+   - next:   fot. 23..28 (0,167 s) — baja la mano suave a por otro cartucho (fot. 28 === fot. 11)
+   - lever:  fot. 30..52 (0,733 s) — (si se recargó desde 0) acciona la palanca para alimentar recámara y vuelve a reposo
+   - fast:   fot. 54..64 (0,333 s) — (si quedaba bala en recámara) vuelve directo a reposo sin mover la palanca */
+const TIGRE_REL = {
+  intro:  { t0: 0 / 30,  dur: 11 / 30, snd: { D: 11 / 30, ev: [[0.20, 'rustle', 0.22]] } },
+  insert: { t0: 11 / 30, dur: 12 / 30, snd: { D: 12 / 30, ev: [[0.22, 'spring', 2680], [0.30, 'clank', 2380]] } },
+  next:   { t0: 23 / 30, dur: 5 / 30,  snd: { D: 5 / 30,  ev: [[0.08, 'rustle', 0.14]] } },
+  lever:  { t0: 30 / 30, dur: 22 / 30, snd: { D: 22 / 30, ev: [[0.21, 'slide', 2220, 1450, 0.10], [0.32, 'clank', 1960], [0.40, 'slide', 1500, 2460, 0.10], [0.51, 'clank', 2160], [0.55, 'click', 3100]] } },
+  fast:   { t0: 54 / 30, dur: 10 / 30, snd: { D: 10 / 30, ev: [[0.10, 'rustle', 0.16]] } }
+};
+function tigreRelRemaining(tr) {
+  if (!tr) return 0;
+  const P = TIGRE_REL, cur = Math.max(0, P[tr.phase].dur - tr.t), outD = tr.empty ? P.lever.dur : P.fast.dur;
+  const remLeft = tr.cancel ? 0 : tr.left;
+  if (tr.phase === 'intro') return cur + P.insert.dur + Math.max(0, remLeft - 1) * (P.next.dur + P.insert.dur) + outD;
+  if (tr.phase === 'insert') return cur + (tr.bulletAdded ? remLeft : Math.max(0, remLeft - 1)) * (P.next.dur + P.insert.dur) + outD;
+  if (tr.phase === 'next') return cur + P.insert.dur + Math.max(0, remLeft - 1) * (P.next.dur + P.insert.dur) + outD;
+  return cur;
+}
+function tigreRelStart(s, ammo, mag, reserve) {
+  const need = Math.min(mag - ammo, reserve === undefined ? mag : reserve);
+  if (need <= 0) return false;
+  s.tigreRel = { phase: 'intro', t: 0, left: need, loaded: 0, total: need, empty: ammo <= 0, bulletAdded: false, cancel: false };
+  s.reloadT = tigreRelRemaining(s.tigreRel);
+  return true;
+}
+function tigreRelStep(s, ws, dt) {
+  const tr = s.tigreRel; if (!tr) return;
+  const w = ws ? ws.def : s.wpn, isBot = !ws, P = TIGRE_REL;
+  let rem = dt;
+  for (let guard = 0; guard < 8 && rem > 1e-6 && s.tigreRel; guard++) {
+    const seg = P[tr.phase], t0 = tr.t, step = Math.min(rem, Math.max(0, seg.dur - t0)), t1 = t0 + step;
+    tr.t = t1; rem -= step;
+    if (seg.snd && step > 0) {
+      const r0 = t0 / seg.dur, r1 = t1 / seg.dur;
+      if (tr.phase === 'insert') {
+        const k = 1 + tr.loaded * 0.012;
+        rsPlay({ D: seg.dur, ev: [[0.22, 'spring', 2640 * k], [0.30, 'clank', 2340 * k]] }, r0, r1, isBot ? s : null, isBot ? 0.85 : 1);
+      } else {
+        rsPlay(seg.snd, r0, r1, isBot ? s : null, isBot ? 0.85 : 1);
+      }
+    }
+    if (tr.phase === 'insert' && !tr.bulletAdded && tr.t / seg.dur >= 0.74) {
+      tr.bulletAdded = true; tr.loaded++; tr.left = Math.max(0, tr.left - 1);
+      if (ws) { if (ws.ammo < w.mag && ws.reserve > 0) { ws.ammo++; ws.reserve--; } }
+      else s.ammo = Math.min(w.mag, s.ammo + 1);
+    }
+    if (tr.t >= seg.dur - 1e-6) {
+      if (tr.phase === 'intro') { tr.phase = 'insert'; tr.t = 0; tr.bulletAdded = false; }
+      else if (tr.phase === 'insert') {
+        if (!tr.bulletAdded) {
+          tr.bulletAdded = true; tr.loaded++; tr.left = Math.max(0, tr.left - 1);
+          if (ws) { if (ws.ammo < w.mag && ws.reserve > 0) { ws.ammo++; ws.reserve--; } }
+          else s.ammo = Math.min(w.mag, s.ammo + 1);
+        }
+        const canMore = tr.left > 0 && !tr.cancel && (ws ? (ws.ammo < w.mag && ws.reserve > 0) : (s.ammo < w.mag));
+        tr.phase = canMore ? 'next' : (tr.empty ? 'lever' : 'fast');
+        tr.t = 0;
+      } else if (tr.phase === 'next') { tr.phase = 'insert'; tr.t = 0; tr.bulletAdded = false; }
+      else { s.tigreRel = null; s.reloadT = 0; return; }
+    }
+  }
+  s.reloadT = s.tigreRel ? tigreRelRemaining(s.tigreRel) : 0;
+}
+function tigreRelAnim(tr) {
+  if (!tr) return null;
+  const seg = TIGRE_REL[tr.phase], u = clamp(tr.t / seg.dur, 0, 1);
+  const ot = seg.t0 + Math.min(tr.t, seg.dur - 1e-4);
+  let ow = 1;
+  if (tr.phase === 'intro') ow = clamp(tr.t / 0.11, 0, 1);
+  else if (tr.phase === 'lever' || tr.phase === 'fast') ow = clamp((seg.dur - tr.t) / 0.11, 0, 1);
+  const lock = tr.phase === 'insert' || tr.phase === 'next' ? 1 : 0;
+  const showCart = tr.phase === 'insert' && u >= 0.01 && u <= 0.76;
+  return { ot, ow, lock, showCart };
+}
 
 /* ============ datos históricos, armas, uniformes ============ */
 const REP = 0, NAT = 1;
@@ -6239,7 +6318,7 @@ function makeSoldier(team, idx, isPlayer) {
     id: soldiers.length, team, isPlayer: !!isPlayer, ui, skin, name: isPlayer ? 'Tú' : (uid === 'reg' ? '' : pick(N.rank) + ' ') + sur,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, aimPitch: 0, alive: false, hp: 0, fall: 1, fallDir: 1, crouch: false, crouchT: 0, walkPhase: Math.random() * 6, speed: 0, swim: false,
     kills: 0, deaths: 0, caps: 0, respawnT: isPlayer ? 0 : rnd(0, 3), lastShot: -99,
-    enemy: null, thinkT: Math.random() * 0.4, aimT: 0, fireT: 0, burst: 0, ammo: 0, reloadT: 0, strafe: 0, strafeT: 0, stuckT: 0, sx: 0, sz: 0, avoidT: 0, avoidDir: 1,
+    enemy: null, thinkT: Math.random() * 0.4, aimT: 0, fireT: 0, burst: 0, ammo: 0, reloadT: 0, tigreRel: null, strafe: 0, strafeT: 0, stuckT: 0, sx: 0, sz: 0, avoidT: 0, avoidDir: 1,
     holdT: 0, holdCrouch: false, nades: 1, tgt: null, dx: 0, dz: 0, retargetT: 0, atFlagT: 0, defender: Math.random() < 0.15, first: false,
     sidearm: team === NAT ? (idx % 2 === 0 ? 'astra' : 'revolver') : (idx % 2 === 0 ? 'star' : 'revolver')
   };
@@ -6269,7 +6348,7 @@ function placeAt(s, f) {
   }
   s.x = x; s.z = z; s.y = groundAt(x, z); s.vx = s.vy = s.vz = 0;
   if (s.prim) botSidearm(s, false);
-  s.alive = true; s.spawned = true; s.gunDropped = false; s.wreck = null; s.hp = 100; s.fall = 0; s.enemy = null; s.crouch = false; s.prone = false; s.proneT = 0; s.tower = null; s.swim = false; s.ammo = s.wpn.mag; s.reloadT = 0; s.fireT = 0.5; s.nades = s.isPlayer ? 2 : (Math.random() < 0.5 ? 1 : 0);
+  s.alive = true; s.spawned = true; s.gunDropped = false; s.wreck = null; s.hp = 100; s.fall = 0; s.enemy = null; s.crouch = false; s.prone = false; s.proneT = 0; s.tower = null; s.swim = false; s.ammo = s.wpn.mag; s.reloadT = 0; s.tigreRel = null; s.fireT = 0.5; s.nades = s.isPlayer ? 2 : (Math.random() < 0.5 ? 1 : 0);
   s.sx = x; s.sz = z; s.stuckT = 0; s.avoidT = 0; s.atFlagT = 0;
 }
 const ownedSpawns = team => FLAGS.filter(f => f.owner === team);
@@ -6693,7 +6772,7 @@ function puff(x, y, z, water) {
 function botSidearm(s, on) {
   const sid = s.sidearm || ((s.id & 1) ? 'revolver' : (s.team === NAT ? 'astra' : 'star'));
   if (on) { s.prim = s.wid; s.wid = sid; s.wpn = WEAPONS[sid]; s.ammo = s.wpn.mag; s.fireT = rnd(0.45, 0.7); s.burst = 0; }
-  else if (s.prim) { s.wid = s.prim; s.wpn = WEAPONS[s.wid]; s.ammo = s.wpn.mag; s.prim = null; s.fireT = rnd(0.5, 0.8); s.burst = 0; s.reloadT = 0; }
+  else if (s.prim) { s.wid = s.prim; s.wpn = WEAPONS[s.wid]; s.ammo = s.wpn.mag; s.prim = null; s.fireT = rnd(0.5, 0.8); s.burst = 0; s.reloadT = 0; s.tigreRel = null; }
 }
 function botFire(s, e, d, moving) {
   const w = s.wpn;
@@ -6703,7 +6782,8 @@ function botFire(s, e, d, moving) {
     /* sin balas en el arma larga y con el enemigo cerca: saca la pistola en vez de quedarse recargando; al vaciarla, vuelve al arma larga ya recargada */
     if (s.prim) { botSidearm(s, false); return; }
     if (w.kind !== 'pistol' && d < 30 && Math.random() < 0.85) { botSidearm(s, true); return; }
-    s.reloadT = w.reload; if (Math.random() < 0.35) VOZ.say(s.team, 'reload', s.x, s.y + 1.5, s.z, false, s.id); return;
+    if (s.wid === 'tigre') tigreRelStart(s, s.ammo, w.mag); else s.reloadT = w.reload;
+    if (Math.random() < 0.35) VOZ.say(s.team, 'reload', s.x, s.y + 1.5, s.z, false, s.id); return;
   }
   s.ammo--; s.lastShot = game.time; s.shots = ((s.shots || 0) + 1) & 255;
   let p = w.botAcc * Math.exp(-d / w.botRange);
@@ -6781,7 +6861,8 @@ function updateBot(s, dt) {
   if (s.prim && (!s.enemy || Math.hypot(s.enemy.x - s.x, s.enemy.z - s.z) > 32)) botSidearm(s, false);
   const w = s.wpn, e = s.enemy;
   let mvx = 0, mvz = 0, spd = 0, wantYaw = s.yaw, nav = null;
-  if (s.reloadT > 0) { const r0 = 1 - s.reloadT / w.reload; s.reloadT -= dt; reloadSnd(s.wid, w, r0, Math.min(1, 1 - s.reloadT / w.reload), s); if (s.reloadT <= 0) s.ammo = w.mag; }
+  if (s.tigreRel) { if (s.wid === 'tigre') tigreRelStep(s, null, dt); else { s.tigreRel = null; s.reloadT = 0; } }
+  else if (s.reloadT > 0) { const r0 = 1 - s.reloadT / w.reload; s.reloadT -= dt; reloadSnd(s.wid, w, r0, Math.min(1, 1 - s.reloadT / w.reload), s); if (s.reloadT <= 0) s.ammo = w.mag; }
   s.fireT -= dt;
   if (e) {
     const ex = e.x - s.x, ez = e.z - s.z, d = Math.hypot(ex, ez) || 0.01;
@@ -6870,10 +6951,10 @@ function takeTommy(s) {
   TOMMY.state = 'carried'; TOMMY.carrier = s;
   if (s.isPlayer) {
     s.weps[0] = { id: 'thompson', def: w, ammo: w.mag, reserve: w.reserve, mesh: fpMesh('thompson', s.team) };
-    s.cur = 0; s.switchT = 0.4; s.reloadT = 0; s.boltT = 0; s.fireT = 0.35; s.aimT = 0; s.wid = 'thompson'; s.wpn = w;
+    s.cur = 0; s.switchT = 0.4; s.reloadT = 0; s.tigreRel = null; s.boltT = 0; s.fireT = 0.35; s.aimT = 0; s.wid = 'thompson'; s.wpn = w;
     SFX.click(); feedText('Has cogido la Thompson del campanario', 'ally');
   } else {
-    if (s.prim) { s.prim = 'thompson'; } else { s.wid = 'thompson'; s.wpn = w; s.ammo = w.mag; s.reloadT = 0; s.burst = 0; }
+    if (s.prim) { s.prim = 'thompson'; } else { s.wid = 'thompson'; s.wpn = w; s.ammo = w.mag; s.reloadT = 0; s.tigreRel = null; s.burst = 0; }
     if (P && P.alive && Math.hypot(P.x - s.x, P.z - s.z) < 60) feedText(s.name + ' coge la Thompson del campanario', s.team === game.team ? 'ally' : 'foe');
   }
 }
@@ -6938,7 +7019,8 @@ function towerBot(s, dt) {
   s.y = groundAt(s.x, s.z, s.y); s.swim = false;
   s.speed = d > stepLen ? 2.8 : 0; s.walkPhase += s.speed * dt * 1.9; s.stuckT = 0; s.sx = s.x; s.sz = s.z;
   s.crouchT = clamp(s.crouchT - dt * 6, 0, 1); s.proneT = clamp((s.proneT || 0) - dt * 2.4, 0, 1);
-  if (s.reloadT > 0) { const r0 = 1 - s.reloadT / s.wpn.reload; s.reloadT -= dt; reloadSnd(s.wid, s.wpn, r0, Math.min(1, 1 - s.reloadT / s.wpn.reload), s); if (s.reloadT <= 0) s.ammo = s.wpn.mag; }
+  if (s.tigreRel) { if (s.wid === 'tigre') tigreRelStep(s, null, dt); else { s.tigreRel = null; s.reloadT = 0; } }
+  else if (s.reloadT > 0) { const r0 = 1 - s.reloadT / s.wpn.reload; s.reloadT -= dt; reloadSnd(s.wid, s.wpn, r0, Math.min(1, 1 - s.reloadT / s.wpn.reload), s); if (s.reloadT <= 0) s.ammo = s.wpn.mag; }
   return true;
 }
 function separate() {
@@ -8333,7 +8415,11 @@ function skBones(s, C, st) {
   const nadeAct = C.leg && s.alive && (s.nadeHeld || (s.nadeThrowAt && game.time - s.nadeThrowAt < 0.72));
   if (C.leg && !nadeAct) {      // la mano izquierda del legionario agarra el arma (menos al cambiar el tambor de la Thompson o recargar con la izquierda)
     const k = skLegKey(s);
-    if (!skIsHandgun(k) && s.alive) { const r = (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda' || k === 'rifle') && s.reloadT > 0 ? clamp(1 - s.reloadT / s.wpn.reload, 0, 1) : -1; skLegGrip(C, st, k, r < 0 ? 1 : 1 - Math.min(1, r * 10, (1 - r) * 10)); }
+    if (k === 'rifle' && s.alive && st.rgLock) skTigreLockHold(C, st);
+    if (!skIsHandgun(k) && s.alive) {
+      const gw = k === 'rifle' && s.reloadT > 0 ? 1 - (st.rgOw || 0) : (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda') && s.reloadT > 0 ? (() => { const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1); return 1 - Math.min(1, r * 10, (1 - r) * 10); })() : 1;
+      skLegGrip(C, st, k, gw);
+    }
   }
   st.gun = null;
   if (C.leg) { st.weapon = null; st.wpk = s.alive && !nadeAct ? skLegKey(s) : null; }       // el arma del legionario va cosida a sus huesos: se dibuja con ellos (muerto o con granada, no)
@@ -8356,7 +8442,7 @@ function skBones(s, C, st) {
   skFingers(C, st, skGripsFor(s, C));
   if (C.leg && (st.wpk === 'mauser' || st.wpk === 'mosin')) skMauserHideParts(C, st, st.mzBoltU, st.mzRelU, st.wpk === 'mosin');
   if (C.leg && st.wpk === 'mp') skMpHideMag(C, st, st.mpRelU);
-  if (C.leg && st.wpk === 'rifle') skTigreHideCartridge(C, st, st.rgRelU);
+  if (C.leg && st.wpk === 'rifle') skTigreHideCartridge(C, st, !!st.rgShowCart);
   skBonesTo(C, st, st.bones);
   /* agachado: cuánto hay que bajar el cuerpo para que los pies sigan en el suelo */
   st.drop = 0;
@@ -8808,7 +8894,7 @@ function gunPick(p) {
   const d = gunNear(p); if (!d) return false;
   const old = p.weps[0].id === 'thompson' ? null : gunGet(p.weps[0].id), id = d.g.id, W = WEAPONS[id];       // la Thompson no se deja en el suelo: vuelve al campanario
   p.weps[0] = { id, def: W, ammo: W.mag, reserve: Math.round(W.reserve / 2), mesh: fpMesh(id, p.team) };
-  p.wid = id; p.wpn = W; p.prim = null; p.bredaInspectAt = null; p.cur = 0; p.reloadT = 0; p.boltT = 0; p.switchT = 0.5; p.fireT = 0.5; p.aimT = 0; SFX.click();
+  p.wid = id; p.wpn = W; p.prim = null; p.bredaInspectAt = null; p.cur = 0; p.reloadT = 0; p.tigreRel = null; p.boltT = 0; p.switchT = 0.5; p.fireT = 0.5; p.aimT = 0; SFX.click();
   if (old) { d.g = old; d.t = 0; d.side = -d.side; } else gunDrops.splice(gunDrops.indexOf(d), 1);
   return true;
 }
@@ -9113,6 +9199,17 @@ function skSetupLeg(C, J) {
       B[o] = M[0]; B[o + 1] = M[4]; B[o + 2] = M[8]; B[o + 3] = M[12]; B[o + 4] = M[1]; B[o + 5] = M[5]; B[o + 6] = M[9]; B[o + 7] = M[13]; B[o + 8] = M[2]; B[o + 9] = M[6]; B[o + 10] = M[10]; B[o + 11] = M[14];
     }
     C.tommyB = B; C.tommyS = Math.hypot(C.base[0], C.base[1], C.base[2]) || 1; }
+  /* pose fija de la Carabina «El Tigre» relativa a Spine2 durante la carga de cartuchos (0 mm de desplazamiento al meter cada bala) */
+  { const rc = C.clips.Rifle_Palanca__Recargar, wr = C.wroot.rifle, sp2 = C.J.Spine2;
+    if (rc && wr >= 0 && sp2 >= 0) {
+      skBlend(C, st, rc, 11 / SK_FPS, 1, null); skGlobals(C, st);
+      const qS = [st.gq[sp2 * 4], st.gq[sp2 * 4 + 1], st.gq[sp2 * 4 + 2], st.gq[sp2 * 4 + 3]], qSi = qConj(qS);
+      const pS = [st.gp[sp2 * 3], st.gp[sp2 * 3 + 1], st.gp[sp2 * 3 + 2]];
+      const pW = [st.gp[wr * 3], st.gp[wr * 3 + 1], st.gp[wr * 3 + 2]];
+      const qW = [st.gq[wr * 4], st.gq[wr * 4 + 1], st.gq[wr * 4 + 2], st.gq[wr * 4 + 3]];
+      const kids = []; for (let j = 0; j < C.NJ; j++) if (C.parent[j] === wr) kids.push(j);
+      C.tigreHold = { wr, sp2, p: qRot(qSi, v3sub(pW, pS)), q: qMul(qSi, qW), kids };
+    } }
   C.aaClips = skAAClips(C);
 }
 /* la palanca: en el clip se abre de 0,17 a 0,55 s, espera abierta hasta 0,8 y se cierra hasta 1,17. Aquí se recorre entera en el tiempo
@@ -9369,7 +9466,7 @@ function skAAHands(s, C, st) {
 }
 /* capas encima del cuerpo: el retroceso de cada disparo, la palanca después de disparar y el cambio de tambor de la Thompson */
 function skLegOverlays(s, C, st, pre, since) {
-  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1; st.rgRelU = -1;
+  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1; st.rgLock = false; st.rgShowCart = false; st.rgOw = 0;
   const cl = C.clips, hips = C.J.Hips, hq = _hq; for (let c = 0; c < 4; c++) hq[c] = st.lr[hips * 4 + c];
   if (s.nadeHeld && cl.Granada__Sujetar) {
     const gc = s.nadeStage === 2 ? cl.Granada__Lanzar : s.nadeStage === 1 ? cl.Granada__Preparar : cl.Granada__Sujetar;
@@ -9400,9 +9497,22 @@ function skLegOverlays(s, C, st, pre, since) {
     const ac = cl[pre + 'Accionar_Cerrojo'], u = (since - 0.08) / Math.min(0.92, Math.max(0.5, s.wpn.rate - 0.2));
     if (ac && u > 0 && u < 1) { skBlend(C, st, ac, u * ac.dur, Math.min(1, u * 10, (1 - u) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzBoltU = u; }
   }
-  if ((pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__' || pre === 'Breda__' || pre === 'Rifle_Palanca__') && s.reloadT > 0) {       // Carcano/Mauser/Mosin: peine por arriba; Breda: cargador lateral; carabina: cartuchos por la portilla
+  if ((pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__' || pre === 'Breda__') && s.reloadT > 0) {       // Carcano/Mauser/Mosin: peine por arriba; Breda: cargador lateral
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl[(pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__') ? pre + 'Recargar_Peine' : pre + 'Recargar'];
-    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; else if (pre === 'Rifle_Palanca__') st.rgRelU = r; }
+    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; }
+  }
+  if (pre === 'Rifle_Palanca__' && s.reloadT > 0) {       // carabina «El Tigre»: bala a bala exacta por la portilla lateral con arma fija
+    const k = cl.Rifle_Palanca__Recargar;
+    if (k) {
+      if (s.tigreRel) {
+        const ta = tigreRelAnim(s.tigreRel);
+        skBlend(C, st, k, ta.ot, ta.ow, C.upper, hq);
+        st.rgLock = !!ta.lock; st.rgShowCart = ta.showCart; st.rgOw = ta.ow;
+      } else {
+        const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), ow = Math.min(1, r * 10, (1 - r) * 10);
+        skBlend(C, st, k, r * k.dur, ow, C.upper, hq); st.rgOw = ow;
+      }
+    }
   }
   if (pre === 'MP__' && s.reloadT > 0) {       // MP 28 / Naranjero: saca el cargador lateral, coge otro del correaje, golpe seco y monta el cerrojo
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl.MP__Recargar_Cargador;
@@ -9509,14 +9619,31 @@ function skMpHideMag(C, st, relU) {
   if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
   st.sc[jm] = 0.0001;
 }
-/* muestra el cartucho .44-40 de la carabina «El Tigre» solo durante los tres ciclos activos de carga por la portilla lateral */
-function skTigreHideCartridge(C, st, relU) {
-  const show = (relU >= 0.126 && relU <= 0.299) || (relU >= 0.380 && relU <= 0.552) || (relU >= 0.633 && relU <= 0.803);
+/* muestra el cartucho .44-40 de la carabina «El Tigre» solo mientras entra por la portilla lateral */
+function skTigreHideCartridge(C, st, show) {
   if (show) return;
   const jc = C.jx.Rifle_Palanca__Cartucho; if (jc === undefined) return;
   if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1);
   if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
   st.sc[jc] = 0.0001;
+}
+/* fija rígidamente la carabina «El Tigre» respecto a Spine2 durante la carga de cada cartucho:
+   al ser hija de RightHand, elimina por completo cualquier cabeceo o desplazamiento por interpolación de la mano derecha */
+function skTigreLockHold(C, st) {
+  const H = C.tigreHold; if (!H) return;
+  const gp = st.gp, gq = st.gq, s = H.sp2, w = H.wr;
+  const qS = [gq[s * 4], gq[s * 4 + 1], gq[s * 4 + 2], gq[s * 4 + 3]];
+  const pW = v3add([gp[s * 3], gp[s * 3 + 1], gp[s * 3 + 2]], qRot(qS, H.p));
+  const qW = qMul(qS, H.q);
+  gp[w * 3] = pW[0]; gp[w * 3 + 1] = pW[1]; gp[w * 3 + 2] = pW[2];
+  gq[w * 4] = qW[0]; gq[w * 4 + 1] = qW[1]; gq[w * 4 + 2] = qW[2]; gq[w * 4 + 3] = qW[3]; qNorm(gq, w * 4);
+  for (const j of H.kids) {
+    const qL = [st.lr[j * 4], st.lr[j * 4 + 1], st.lr[j * 4 + 2], st.lr[j * 4 + 3]];
+    const tL = [st.lt[j * 3], st.lt[j * 3 + 1], st.lt[j * 3 + 2]];
+    const qJ = qMul(qW, qL), pJ = v3add(pW, qRot(qW, tL));
+    gp[j * 3] = pJ[0]; gp[j * 3 + 1] = pJ[1]; gp[j * 3 + 2] = pJ[2];
+    gq[j * 4] = qJ[0]; gq[j * 4 + 1] = qJ[1]; gq[j * 4 + 2] = qJ[2]; gq[j * 4 + 3] = qJ[3]; qNorm(gq, j * 4);
+  }
 }
 /* corre la mano (y lo que cuelga de ella) d, con el brazo y el antebrazo girados lo mínimo (el codo hacia donde estaba) y la mano
    con el mismo giro que traía; las ayudas del codo siguen al antebrazo como en skLegGrip */
@@ -9711,8 +9838,16 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
   skBlend(C, st, S, now, 1, null); skLegDispBlend(S, now, 1);
   skBlend(C, st, A, ta, wa, null); skLegDispBlend(A, ta, wa);
   let o = null, ot = 0, ow = 0;
-  let lev = 0, bolt = 0, boltU = -1, relU = -1;
-  if (key === 'rifle' && p.boltT > 0 && ws.ammo > 0) {
+  let lev = 0, bolt = 0, boltU = -1, relU = -1, tigreLock = false, tigreShowCart = false;
+  if (key === 'rifle' && p.reloadT > 0) {
+    o = cl.Rifle_Palanca__Recargar;
+    if (p.tigreRel && o) {
+      const ta = tigreRelAnim(p.tigreRel);
+      ot = ta.ot; ow = ta.ow; tigreLock = !!ta.lock; tigreShowCart = ta.showCart;
+    } else if (o) {
+      const r = clamp(1 - p.reloadT / w.reload, 0, 1); ot = r * o.dur; ow = Math.min(1, r * 12, (1 - r) * 12); relU = r;
+    }
+  } else if (key === 'rifle' && p.boltT > 0 && ws.ammo > 0) {
     const u = clamp((w.rate - p.boltT - 0.04) / Math.max(0.3, w.rate - 0.1), 0, 1); o = cl.Rifle_Palanca__Accionar_Palanca; ot = skLeverT(u); ow = Math.min(1, u * 12, (1 - u) * 12);
     lev = Math.pow(Math.sin(Math.PI * u), 0.6);
   } else if (key === 'thompson' && p.reloadT > 0) {
@@ -9720,7 +9855,7 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
     ot = (r < 0.62 ? r / 0.62 : (r - 0.62) / 0.38) * (o ? o.dur : 0); ow = Math.min(1, r * 10, (1 - r) * 10);
   } else if (key === 'mp' && p.reloadT > 0) {
     const r = clamp(1 - p.reloadT / w.reload, 0, 1); o = cl.MP__Recargar_Cargador; ot = r * (o ? o.dur : 0); ow = Math.min(1, r * 12, (1 - r) * 12); relU = r;
-  } else if ((car || key === 'breda' || key === 'rifle') && p.reloadT > 0) {
+  } else if ((car || key === 'breda') && p.reloadT > 0) {
     const r = clamp(1 - p.reloadT / w.reload, 0, 1); o = cl[car ? pre + 'Recargar_Peine' : pre + 'Recargar']; ot = r * (o ? o.dur : 0); ow = o ? Math.min(1, r * 12, (1 - r) * 12) : 0; relU = r;
   } else if (car && p.boltT > 0 && ws.ammo > 0) {       // el cerrojo después de cada disparo, con el arma al hombro
     const u = clamp((w.rate - p.boltT - 0.06) / Math.min(0.92, Math.max(0.5, w.rate - 0.2)), 0, 1); o = cl[pre + 'Accionar_Cerrojo']; ot = u * (o ? o.dur : 0); bolt = Math.min(1, u * 12, (1 - u) * 12); boltU = u;
@@ -9735,12 +9870,13 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
   }
   skLegApplyWoff(C, st, key);
   skGlobals(C, st);
+  if (key === 'rifle' && tigreLock) skTigreLockHold(C, st);
   if (!skIsHandgun(key)) skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' || (key === 'rifle' && p.reloadT > 0) ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
   if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: skIsHandgun(key) ? (SK_GRIPF[key] ? key : 'revolver') : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
   if (key === 'rifle' && ow < 0.05) skHideFinger(C, st, 'Right', 'Index');       // con la carabina, el índice derecho atravesaba el cajón del arma: no se ve
   if (key === 'mauser' || key === 'mosin') skMauserHideParts(C, st, bolt > 0 ? boltU : -1, ow > 0 ? relU : -1, key === 'mosin');
   if (key === 'mp') skMpHideMag(C, st, ow > 0 ? relU : -1);
-  if (key === 'rifle') skTigreHideCartridge(C, st, ow > 0 ? relU : -1);
+  if (key === 'rifle') skTigreHideCartridge(C, st, tigreShowCart);
   skBonesTo(C, st, _lfp.B);
   m4trs(_lfp.D, _lfp.t, _lfp.q, 1);
   /* al apuntar, la corrección que alinea las miras con el centro de la vista */
@@ -10259,27 +10395,29 @@ function giveLoadout(p, ci) {
   const mk = id => ({ id, def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mesh: fpMesh(id, p.team) });
   const sid = playerSidearm(p.team, ci);
   p.sidearm = sid;
-  p.weps = [mk(p.wid), mk(sid)]; p.cur = 0; p.fireT = 0.4; p.reloadT = 0; p.boltT = 0; p.kick = 0; p.recoil = 0; p.spreadAdd = 0; p.switchT = 0.3; p.aimT = 0; p.nadeT = 0; p.onGround = true; p.hitT = 0;
+  p.weps = [mk(p.wid), mk(sid)]; p.cur = 0; p.fireT = 0.4; p.reloadT = 0; p.tigreRel = null; p.boltT = 0; p.kick = 0; p.recoil = 0; p.spreadAdd = 0; p.switchT = 0.3; p.aimT = 0; p.nadeT = 0; p.onGround = true; p.hitT = 0;
   p.nadeHeld = false; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false; p.nadeQuick = false; p.nadeType = p.team === NAT ? 'm24' : 'lafitte';
 }
 function startReload() {
   const p = P, ws = p.weps[p.cur];
   if (!p.alive || p.nadeHeld || p.reloadT > 0 || ws.ammo >= ws.def.mag || ws.reserve <= 0) return;
-  p.bredaInspectAt = null; p.reloadT = ws.def.reload;
+  p.bredaInspectAt = null; p.boltT = 0;
+  if (ws.id === 'tigre') { if (!tigreRelStart(p, ws.ammo, ws.def.mag, ws.reserve)) return; }
+  else { p.tigreRel = null; p.reloadT = ws.def.reload; }
   if (Math.random() < 0.65) VOZ.say(p.team, 'reload', null, 0, 0, true, p.voiceIdx);
 }
 function switchWeapon(i) {
   const p = P; if (!p.alive || !p.weps[i]) return;
   if (!p.nadeHeld && i === p.cur) return;
   p.nadeHeld = false; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadeQuick = false;
-  p.bredaInspectAt = null; p.cur = i; p.reloadT = 0; p.boltT = 0; p.switchT = 0.45; p.fireT = 0.45; SFX.click();
+  p.bredaInspectAt = null; p.cur = i; p.reloadT = 0; p.tigreRel = null; p.boltT = 0; p.switchT = 0.45; p.fireT = 0.45; SFX.click();
 }
 function equipGrenade() {
   const p = P; if (!p.alive || p.veh || p.aa) return;
   if (p.nadeHeld) { if (p.nadeStage === 0) { p.nadeHeld = false; p.switchT = 0.32; SFX.click(); } return; }
   if (p.nades <= 0) { showHint('No te quedan granadas: recoge del suelo con E o junto a una bandera propia.'); SFX.click(); return; }
   p.nadeHeld = true; p.nadeStage = 0; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false; p.nadeQuick = false;
-  p.reloadT = 0; p.boltT = 0; p.aimT = 0; p.switchT = 0.28; p.fireT = 0.28; SFX.click();
+  p.reloadT = 0; p.tigreRel = null; p.boltT = 0; p.aimT = 0; p.switchT = 0.28; p.fireT = 0.28; SFX.click();
   const gid = grenIdFor(p); if (TPM[gid] && !TPM[gid].M) tpLoad(gid);
 }
 function releasePlayerGrenade(p) {
@@ -10302,7 +10440,7 @@ function releasePlayerGrenade(p) {
 function playerNade() {
   const p = P; if (!p.alive || p.nades <= 0 || p.nadeT > 0) return;
   if (p.nadeHeld && p.nadeStage > 0) return;
-  if (!p.nadeHeld) { p.nadeHeld = true; p.nadeQuick = true; p.reloadT = 0; p.boltT = 0; p.aimT = 0; p.switchT = 0; }
+  if (!p.nadeHeld) { p.nadeHeld = true; p.nadeQuick = true; p.reloadT = 0; p.tigreRel = null; p.boltT = 0; p.aimT = 0; p.switchT = 0; }
   p.nadeStage = 1; p.nadeAnimT = 0; p.nadeReleased = false; p.nadePinSnd = false;
   const gid = grenIdFor(p); if (TPM[gid] && !TPM[gid].M) tpLoad(gid);
 }
@@ -10556,9 +10694,14 @@ function updatePlayer(dt) {
   p.switchT = Math.max(0, p.switchT - dt); p.kick = Math.max(0, p.kick - dt * 6); p.recoil *= Math.exp(-dt * (w.kind === 'pistol' ? 7.2 : 8.5)); p.spreadAdd = Math.max(0, p.spreadAdd - dt * 0.07);
   if (p.nadeHeld) { updatePlayerGrenade(p, dt); return; }
   if (p.boltT > 0) p.boltT -= dt;
-  if (p.reloadT > 0) { const r0 = 1 - p.reloadT / w.reload; p.reloadT -= dt; reloadSnd(ws.id, w, r0, Math.min(1, 1 - p.reloadT / w.reload), null); if (p.reloadT <= 0) { const n = Math.min(w.mag - ws.ammo, ws.reserve); ws.ammo += n; ws.reserve -= n; } }
+  if (p.tigreRel && ws.id !== 'tigre') { p.tigreRel = null; p.reloadT = 0; }
+  if (p.tigreRel) tigreRelStep(p, ws, dt);
+  else if (p.reloadT > 0) { const r0 = 1 - p.reloadT / w.reload; p.reloadT -= dt; reloadSnd(ws.id, w, r0, Math.min(1, 1 - p.reloadT / w.reload), null); if (p.reloadT <= 0) { const n = Math.min(w.mag - ws.ammo, ws.reserve); ws.ammo += n; ws.reserve -= n; } }
   if (p.boltT > 0 && BOLT_SND[ws.id] && ws.ammo > 0) { const sb = BOLT_SND[ws.id], k = Math.min(0.92, Math.max(0.5, w.rate - 0.2)), u0 = (w.rate - p.boltT - 0.06) / k; rsPlay(sb, u0, (w.rate - Math.max(0, p.boltT - dt) - 0.06) / k, null); }
   const want = w.auto ? input.fire : input.fireQ > 0;
+  if (want && p.tigreRel && ws.ammo > 0 && (p.tigreRel.phase === 'insert' || p.tigreRel.phase === 'next')) {
+    p.tigreRel.cancel = true; input.fireQ = 0;
+  }
   if (want && p.fireT <= 0 && p.reloadT <= 0 && p.switchT <= 0) {
     if (ws.ammo <= 0) { input.fireQ = 0; p.fireT = 0.3; if (ws.reserve > 0) startReload(); else SFX.dryfire(); }
     else playerFire(ws);
@@ -10711,7 +10854,7 @@ function useVehicle() {
   if (tommyNear(p) && tommyCan(p)) { takeTommy(p); return; }
   const v = nearVehicle(p); if (!v) { const a = nearAA(p); if (a) manAA(p, a); else if (!nadePick(p)) gunPick(p); return; }
   if (v.kind === 'truck' && v.driver && !v.driver.isPlayer) {       // lo conduce un soldado: a la caja, con la tropa
-    if (rideJoin(p, v, true)) { p.reloadT = 0; p.aimT = 0; SFX.click(); showHint('Vas en la caja del camión: puedes apuntar y disparar. ' + (input.touch ? 'Toca Bajar' : input.pad || xr.on ? 'Pulsa X' : 'Pulsa E') + ' para bajar.'); }
+    if (rideJoin(p, v, true)) { p.reloadT = 0; p.tigreRel = null; p.aimT = 0; SFX.click(); showHint('Vas en la caja del camión: puedes apuntar y disparar. ' + (input.touch ? 'Toca Bajar' : input.pad || xr.on ? 'Pulsa X' : 'Pulsa E') + ' para bajar.'); }
     else showHint('El camión va lleno.');
     return;
   }
@@ -10723,7 +10866,7 @@ function takeVehicle(p, v) {
   v.aiOn = false; v.crew.alive = false;
   v.driver = p; p.veh = v; v.since = game.time;
   if (v.type === 'mosca') p.moscaCabin = false;
-  p.crouch = false; p.prone = false; p.reloadT = 0; p.aimT = 0; input.aim = false; input.fire = false; input.bomb = false; game.camOff = 0; p.pitch = 0;
+  p.crouch = false; p.prone = false; p.reloadT = 0; p.tigreRel = null; p.aimT = 0; input.aim = false; input.fire = false; input.bomb = false; game.camOff = 0; p.pitch = 0;
   if (v.kind === 'tank') p.yaw = v.tyaw; else if (v.kind === 'plane') { p.yaw = v.yaw; if (!v.air) { v.thr = 0; v.pitch = 0; v.gp = 0.15; } v.sink = 0; v.graceT = 0; game.pcam = null; game.planeOrb = 0; input.thr = 0; input.brake = false; input.rud = 0; }
   gyroSync();
   if (!game.vehTold[v.type] && pushCard(v.name, v.def.hist)) game.vehTold[v.type] = true;
@@ -11143,7 +11286,7 @@ function rideJoin(s, v, now) {
   if (now) rideBoard(s);
   return true;
 }
-function rideBoard(s) { const R = s.ride; R.phase = 'in'; s.crouch = true; s.prone = false; s.swim = false; s.nav = null; rideSeat(s); s.yaw = R.yaw; if (s.isPlayer) { s.onGround = true; s.reloadT = Math.min(s.reloadT, 0); } }
+function rideBoard(s) { const R = s.ride; R.phase = 'in'; s.crouch = true; s.prone = false; s.swim = false; s.nav = null; rideSeat(s); s.yaw = R.yaw; if (s.isPlayer) { s.onGround = true; s.reloadT = Math.min(s.reloadT, 0); s.tigreRel = null; } }
 /* bajarse por su lado, junto a la caja (o por detrás si por ahí no se puede); f: adónde va luego */
 function rideOff(s, f) {
   const R = s.ride; if (!R) return;
@@ -12345,7 +12488,7 @@ function nearAA(p) {
 }
 function manAA(p, a) {
   if (a.claim) { if (a.claim.goAA === a) a.claim.goAA = null; a.claim = null; }
-  a.driver = p; p.aa = a; if (p.isPlayer && p.aaFp === undefined) p.aaFp = true; p.crouch = false; p.prone = false; p.reloadT = 0; p.aimT = 0; input.fire = false; input.aim = false; p.yaw = a.yaw; p.pitch = a.pitch; p.vx = p.vz = 0; [p.x, p.z] = aaSeat(a); p.y = a.y - 1.42;
+  a.driver = p; p.aa = a; if (p.isPlayer && p.aaFp === undefined) p.aaFp = true; p.crouch = false; p.prone = false; p.reloadT = 0; p.tigreRel = null; p.aimT = 0; input.fire = false; input.aim = false; p.yaw = a.yaw; p.pitch = a.pitch; p.vx = p.vz = 0; [p.x, p.z] = aaSeat(a); p.y = a.y - 1.42;
   gyroSync();
   if (!game.vehTold[a.home.t] && pushCard(a.def.name, a.def.hist)) game.vehTold[a.home.t] = true;
   SFX.click();
@@ -12432,6 +12575,7 @@ const BASE_FOV = 75 * Math.PI / 180, FP_FOV = 1.15, FP_RELZ = 0.88, FP_RELT = [0
    no asoman por los bordes cuando el arma se baja o se gira para meter el cargador o el peine */
 function fpReloadZoom(p) {
   if (!p || !p.alive || p.veh || p.aa || !(p.reloadT > 0) || !p.weps) return 0;
+  if (p.tigreRel) { const ta = tigreRelAnim(p.tigreRel), k = ta ? ta.ow : 0; return k * k * (3 - 2 * k); }
   const w = p.weps[p.cur].def, f = 1 - p.reloadT / (w.reload || 1), k = clamp(Math.min(f, 1 - f) / 0.14, 0, 1);
   return k * k * (3 - 2 * k);
 }
@@ -13776,7 +13920,7 @@ function uiTick(dt) {
     $('extra').textContent = (input.touch ? 'Disparo: lanzar' : 'Clic izq.: lanzar · Clic der.: ver') + ' · 1/2: armas';
   }
   else {
-    $('wName').textContent = ws.def.name; $('ammo').textContent = p.reloadT > 0 ? 'Recargando' : ws.ammo + ' / ' + ws.reserve;
+    $('wName').textContent = ws.def.name; $('ammo').textContent = p.reloadT > 0 ? (p.tigreRel ? 'Recargando · ' + ws.ammo + ' / ' + ws.reserve : 'Recargando') : ws.ammo + ' / ' + ws.reserve;
     $('extra').textContent = 'Granadas ' + p.nades + ' (4/G)' + (p.prone ? (ws.def.kind === 'lmg' ? ' · tumbado, bípode apoyado' : ' · tumbado') : p.crouch ? ' · agachado' : '') + (p.swim ? ' · a nado' : '');
   }
   const nt = !nv && tommyNear(p), ntOk = nt && tommyCan(p), nd = !nv && !nt && !p.veh && !p.aa && !p.ride ? nadeNear(p) : null, gn = !nv && !nt && !nd && !p.veh && !p.aa && !p.ride ? gunNear(p) : null;
@@ -15216,7 +15360,7 @@ function loadUiBoot() {
   vrBoot();
   resize(); animateMenu();
   requestAnimationFrame(frame);
-  window.__ebro = { VM3D, game, soldiers, FLAGS, input, xr, SK, WEAPONS, groundAt, VEG, GFX, GRC, AUD, VOZ, PRELOAD, gfxPreset, gfxApply, cam, world, duo, vehicles, get P() { return P; }, skDbg: { SK_GRIPF, skBlend, skGlobals, m4joint, skLegDispBlend, _lfp, M4, SK_LEGSIGHT, skLegGrip, SK_LEGGRIP, skReach, skBonesTo, SK_LEG_FWD, SK_LEG_RELIEF, SK_LEG_HIP, gunDrops, gunNear, gunPick, gunGet }, tommy: { TOMMY, takeTommy, tommyNear, tommyCan }, aaDbg: { aaGuns, manAA, leaveAA }, navDbg: { NAV, navPath, navLine, navBuild, update, TNAV, tnavPath, tnavBuild } };
+  window.__ebro = { VM3D, game, soldiers, FLAGS, input, xr, SK, WEAPONS, TIGRE_REL, startReload, tigreRelAnim, groundAt, VEG, GFX, GRC, AUD, VOZ, PRELOAD, gfxPreset, gfxApply, cam, world, duo, vehicles, get P() { return P; }, skDbg: { SK_GRIPF, skBlend, skGlobals, m4joint, skLegDispBlend, _lfp, M4, SK_LEGSIGHT, skLegGrip, SK_LEGGRIP, skReach, skBonesTo, SK_LEG_FWD, SK_LEG_RELIEF, SK_LEG_HIP, gunDrops, gunNear, gunPick, gunGet }, tommy: { TOMMY, takeTommy, tommyNear, tommyCan }, aaDbg: { aaGuns, manAA, leaveAA }, navDbg: { NAV, navPath, navLine, navBuild, update, TNAV, tnavPath, tnavBuild } };
 })();
 
 </script>
