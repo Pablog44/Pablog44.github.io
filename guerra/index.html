@@ -1927,6 +1927,7 @@ const PREC = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\n
    pasar el contexto a la tarjeta de las gafas, y entonces todo lo que había en la otra se pierde y hay que volver a subirlo. */
 let progMesh, progPart, glLost = false;
 const U = {}, UP = {}, allMeshes = [];
+let _msLit = -1, _msA = -1, _msDet = -1, _msR = -1, _msG = -1, _msB = -1;
 function initPrograms() {
 progMesh = compile(
   `attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol; attribute vec3 aTan;
@@ -1992,11 +1993,12 @@ progMesh = compile(
          vec3 st = texture2D(uTx, vec2(vO.z, vO.y)*ts).rgb*tw.x + texture2D(uTx, vO.xz*ts).rgb*tw.y + texture2D(uTx, vec2(vO.x, vO.y)*ts).rgb*tw.z;
          c = st*clamp(vCol/vec3(0.74,0.66,0.52), 0.55, 1.25)*uTint; } }
      else { vec4 tc = texture2D(uTx, vec2(dot(uTxA.xyz,vO)+uTxA.w, dot(uTxB.xyz,vO)+uTxB.w)); if(tc.a<0.5) discard; c = tc.rgb*uTint; } }
+     vec3 toCam = uCam - vW; float camD = length(toCam);
      if(uLit>0.5){
        vec3 n = nP;
        vec2 q = vW.xz+uScroll; float fade = 0.0;
        if(uTer>0.5){
-         fade = 1.0 - smoothstep(22.0, 105.0, length(vW-uCam));
+         fade = 1.0 - smoothstep(22.0, 105.0, camD);
          if(uTer>1.5 && fade>0.0){       /* relieve menudo: terrones y piedras que dan sombra de cerca */
            vec2 r = q*1.1, e = vec2(0.42, 0.0);
            float h0 = vnw(r) + vnw(r*2.6)*0.45, hx = vnw(r+e.xy) + vnw((r+e.xy)*2.6)*0.45, hz = vnw(r+e.yx) + vnw((r+e.yx)*2.6)*0.45;
@@ -2008,12 +2010,15 @@ progMesh = compile(
        if(uDetail>0.0){ float nz = vn(q*0.37)*0.4 + vn(q*2.1)*0.35 + vn(q*9.7)*0.25; c *= 1.0 + (nz-0.5)*uDetail; }
        if(uTer>0.5){ c *= 0.92 + 0.16*vnw(q*0.043); float gr = vnw(q*23.0)*0.6 + vnw(q*53.0)*0.4; c *= 1.0 + (gr-0.5)*0.32*fade; }
        c *= light;
-       if(uSpec>0.0){ vec3 sv = normalize(uCam-vW); float sp = pow(max(dot(n, normalize(uSun+sv)),0.0), 26.0); c += vec3(1.0,0.96,0.88)*sp*uSpec*uTint; }
-       if(rgh >= 0.0){       /* brillo según la rugosidad del material (la teja vidriada por el uso brilla algo; la arpillera, nada) */
-         float gs = (1.0-rgh)*(1.0-rgh); vec3 sv = normalize(uCam-vW);
-         c += vec3(1.0,0.95,0.85)*pow(max(dot(n, normalize(uSun+sv)),0.0), mix(8.0, 96.0, gs))*gs*0.9*d; }
+       if(uSpec>0.0 || rgh >= 0.0){
+         vec3 sv = toCam / max(camD, 0.0001); float nh = max(dot(n, normalize(uSun+sv)), 0.0);
+         if(uSpec>0.0){ float nh2 = nh*nh, nh4 = nh2*nh2, nh8 = nh4*nh4, nh16 = nh8*nh8; c += vec3(1.0,0.96,0.88)*(nh16*nh8*nh2)*uSpec*uTint; }
+         if(rgh >= 0.0){       /* brillo según la rugosidad del material (la teja vidriada por el uso brilla algo; la arpillera, nada) */
+           float gs = (1.0-rgh)*(1.0-rgh);
+           c += vec3(1.0,0.95,0.85)*pow(nh, mix(8.0, 96.0, gs))*gs*0.9*d; }
+       }
      }
-     float f = clamp((length(vW-uCam)-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
+     float f = clamp((camD-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
      c = mix(c,uFogC,f*(2.0-f)*0.92);
      gl_FragColor = vec4(c,uAlpha);
    }`, ['aPos', 'aNor', 'aCol', 'aTan']);
@@ -2029,6 +2034,7 @@ UP.uVP = gl.getUniformLocation(progPart, 'uVP'); UP.uScale = gl.getUniformLocati
 gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2);
 gl.useProgram(progMesh);
 gl.uniform1i(U.uTx, 0); gl.uniform1i(U.uTxN, 1); gl.uniform1f(U.uTxMode, 0); gl.uniform1f(U.uSpec, 0);
+_msLit = _msA = _msDet = _msR = _msG = _msB = -1;
 }
 initPrograms();
 /* ============ texturas hechas por código ============
@@ -2293,7 +2299,8 @@ const TPM = {
   astra: { file: 'astra400.json', tex: 'astra400', M: null, P: null, busy: false, err: '' },
   star: { file: 'stara.json', tex: 'stara', M: null, P: null, busy: false, err: '' },
   hotch: { file: 'hotchkiss.json', tex: 'hotchkiss', hd4: true, M: null, P: null, busy: false, err: '' },
-  maxim: { file: 'maxim.json', tex: 'maxim', hd4: true, M: null, P: null, busy: false, err: '' }
+  maxim: { file: 'maxim.json', tex: 'maxim', hd4: true, M: null, P: null, busy: false, err: '' },
+  breda30: { file: 'breda30.json', tex: 'breda30', hd4: true, M: null, P: null, busy: false, err: '' }
 };
 const LEWIS_TP = TPM.lewis;
 const POST = { fb: null, tex: null, rb: null, w: 0, h: 0, prog: null, buf: null, U: {} };
@@ -2370,15 +2377,18 @@ function drawMesh(m, model) {
   else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 }
 function matState(lit, alpha, detail, tint) {
-  gl.uniform1f(U.uLit, lit); gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uDetail, detail);
-  gl.uniform3f(U.uTint, tint ? tint[0] : 1, tint ? tint[1] : 1, tint ? tint[2] : 1);
+  const r = tint ? tint[0] : 1, g = tint ? tint[1] : 1, b = tint ? tint[2] : 1;
+  if (lit !== _msLit) { _msLit = lit; gl.uniform1f(U.uLit, lit); }
+  if (alpha !== _msA) { _msA = alpha; gl.uniform1f(U.uAlpha, alpha); }
+  if (detail !== _msDet) { _msDet = detail; gl.uniform1f(U.uDetail, detail); }
+  if (r !== _msR || g !== _msG || b !== _msB) { _msR = r; _msG = g; _msB = b; gl.uniform3f(U.uTint, r, g, b); }
 }
 
 /* ============ partículas y trazadoras ============ */
 const MAXP = 700;
 const parts = [];
 const partBuf = new Float32Array(MAXP * 8);
-let partVbo = gl.createBuffer();
+let partVbo = gl.createBuffer(), _partCap = 0;
 function addPart(x, y, z, vx, vy, vz, size, grow, life, r, g, b, a, grav, drag) {
   if (FXK < 1 && Math.random() > FXK) return;       // ajustes de gráficos: menos humo y polvo
   if (parts.length >= MAXP) parts.shift();
@@ -2402,14 +2412,16 @@ function drawParts(vp, scale) {
   }
   gl.useProgram(progPart);
   gl.uniformMatrix4fv(UP.uVP, false, vp); gl.uniform1f(UP.uScale, scale);
-  gl.bindBuffer(gl.ARRAY_BUFFER, partVbo); gl.bufferData(gl.ARRAY_BUFFER, partBuf.subarray(0, o), gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, partVbo);
+  if (_partCap < partBuf.byteLength) { _partCap = partBuf.byteLength; gl.bufferData(gl.ARRAY_BUFFER, _partCap, gl.DYNAMIC_DRAW); }
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, partBuf.subarray(0, o));
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
   gl.drawArrays(gl.POINTS, 0, parts.length);
   gl.useProgram(progMesh);
 }
 const tracers = [];
 const trBuf = new Float32Array(120 * 18);
-let trVbo = gl.createBuffer();
+let trVbo = gl.createBuffer(), _trCap = 0;
 function addTracer(x0, y0, z0, x1, y1, z1) {
   if (tracers.length >= 110) tracers.shift();
   tracers.push({ x0, y0, z0, x1, y1, z1, life: 0.09 });
@@ -2426,14 +2438,16 @@ function drawTracers(dt) {
   if (!n) return;
   matState(0, 0.55, 0);
   gl.uniformMatrix4fv(U.uM, false, IDENT);
-  gl.bindBuffer(gl.ARRAY_BUFFER, trVbo); gl.bufferData(gl.ARRAY_BUFFER, trBuf.subarray(0, o), gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, trVbo);
+  if (_trCap < trBuf.byteLength) { _trCap = trBuf.byteLength; gl.bufferData(gl.ARRAY_BUFFER, _trCap, gl.DYNAMIC_DRAW); }
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, trBuf.subarray(0, o));
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24);
   gl.drawArrays(gl.LINES, 0, n);
 }
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; });
 canvas.addEventListener('webglcontextrestored', () => {
   initPrograms(); for (const m of allMeshes) uploadMesh(m); txRestore(); skRestore(); vegRestore();
-  partVbo = gl.createBuffer(); trVbo = gl.createBuffer();
+  partVbo = gl.createBuffer(); trVbo = gl.createBuffer(); _partCap = 0; _trCap = 0;
   xr.gl = null;       // los recursos de la realidad virtual se rehacen al usarlos
   glLost = false;
 });
@@ -3144,8 +3158,8 @@ const RELOAD_SND = {
     [2.55, 'slide', 1500, 900, 0.12], [2.70, 'clank', 1200], [3.05, 'clank', 1700]] },
   dp27: { D: 4.4, ev: RS_PAN(1) },
   lewis: { D: 4.0, ev: RS_PAN(0.9).map(e => [e[0] * 0.91, ...e.slice(1)]) },
-  breda30: { D: 4.2, ev: [[0.40, 'click', 2000], [0.45, 'slide', 600, 900, 0.3], [0.75, 'clank', 700], [1.0, 'rustle', 0.35], [1.78, 'slide', 2200, 1400, 0.35], [1.80, 'rattle', 2600, 6, 0.055], [2.12, 'clank', 1000],
-    [2.20, 'slide', 1500, 2500, 0.15], [2.45, 'slide', 900, 600, 0.3], [2.80, 'clank', 650], [2.81, 'click', 1800], [3.0, 'slide', 1600, 1000, 0.15], [3.16, 'clank', 1200], [3.27, 'clank', 1500]] },
+  breda30: { D: 4.2, ev: [[0.40, 'click', 2100], [0.50, 'slide', 680, 960, 0.30], [0.83, 'clank', 740], [1.05, 'rustle', 0.34], [1.52, 'slide', 2250, 1420, 0.44], [1.56, 'rattle', 2680, 6, 0.068], [2.00, 'clank', 1120], [2.02, 'click', 2500],
+    [2.18, 'slide', 1550, 2600, 0.28], [2.45, 'shell', 3850], [2.95, 'slide', 960, 620, 0.22], [3.15, 'clank', 680], [3.17, 'thud', 220], [3.19, 'click', 1950], [3.42, 'slide', 1650, 1020, 0.18], [3.60, 'clank', 1240], [3.68, 'slide', 1050, 1950, 0.10], [3.78, 'clank', 1580], [3.82, 'click', 2350]] },
   astra: { D: 1.7, ev: [[0.15, 'click', 2600], [0.22, 'slide', 1500, 900, 0.12], [0.45, 'rustle', 0.2], [0.95, 'slide', 900, 1500, 0.1], [1.08, 'clank', 1500], [1.09, 'thud', 280], [1.40, 'slide', 1800, 1200, 0.06], [1.47, 'clank', 2000]] },
   star: { D: 1.65, ev: [[0.14, 'click', 2750], [0.21, 'slide', 1550, 950, 0.11], [0.44, 'rustle', 0.2], [0.92, 'slide', 950, 1600, 0.1], [1.05, 'clank', 1580], [1.06, 'thud', 270], [1.35, 'click', 2400], [1.41, 'slide', 1850, 1250, 0.06], [1.48, 'clank', 2100]] },
   revolver: { D: 2.2, ev: [[0.18, 'click', 2400], [0.30, 'clank', 1650], [0.55, 'rattle', 2700, 5, 0.05], [0.85, 'rustle', 0.25], [1.18, 'click', 2900], [1.34, 'click', 2950], [1.50, 'click', 3000], [1.66, 'click', 3050], [1.92, 'clank', 1450], [2.02, 'click', 2300]] }
@@ -3175,17 +3189,17 @@ function reloadSnd(id, w, r0, r1, s) {
 }
 /* Recarga bala a bala de la carabina «El Tigre» (Winchester 1892):
    mete exactamente los cartuchos que faltan (de 1 a 10). Cada fase corresponde a un tramo exacto a 30 fps del clip Rifle_Palanca__Recargar:
-   - intro:  fot.  0..11 (0,367 s) — levanta/ladea el arma y lleva la mano derecha a la cartuchera
-   - insert: fot. 11..23 (0,400 s) — sube un .44-40, empuja la portilla, lo mete (+1 bala) y la portilla cierra
-   - next:   fot. 23..28 (0,167 s) — baja la mano suave a por otro cartucho (fot. 28 === fot. 11)
-   - lever:  fot. 30..52 (0,733 s) — (si se recargó desde 0) acciona la palanca para alimentar recámara y vuelve a reposo
-   - fast:   fot. 54..64 (0,333 s) — (si quedaba bala en recámara) vuelve directo a reposo sin mover la palanca */
+   - intro:  fot.  0..11 (0,367 s) — levanta/ladea el arma y baja la mano derecha debajo de la cámara a la cartuchera
+   - insert: fot. 11..25 (0,467 s) — sube un .44-40 desde debajo de la cámara, empuja la portilla, lo mete (+1 bala) y la portilla cierra
+   - next:   fot. 25..33 (0,267 s) — vuelve a bajar la mano entera debajo de la cámara a por el siguiente cartucho (fot. 33 === fot. 11)
+   - lever:  fot. 35..57 (0,733 s) — (si se recargó desde 0) acciona la palanca para alimentar recámara y vuelve a reposo
+   - fast:   fot. 59..69 (0,333 s) — (si quedaba bala en recámara) vuelve directo a reposo sin mover la palanca */
 const TIGRE_REL = {
-  intro:  { t0: 0 / 30,  dur: 11 / 30, snd: { D: 11 / 30, ev: [[0.20, 'rustle', 0.22]] } },
-  insert: { t0: 11 / 30, dur: 12 / 30, snd: { D: 12 / 30, ev: [[0.22, 'spring', 2680], [0.30, 'clank', 2380]] } },
-  next:   { t0: 23 / 30, dur: 5 / 30,  snd: { D: 5 / 30,  ev: [[0.08, 'rustle', 0.14]] } },
-  lever:  { t0: 30 / 30, dur: 22 / 30, snd: { D: 22 / 30, ev: [[0.21, 'slide', 2220, 1450, 0.10], [0.32, 'clank', 1960], [0.40, 'slide', 1500, 2460, 0.10], [0.51, 'clank', 2160], [0.55, 'click', 3100]] } },
-  fast:   { t0: 54 / 30, dur: 10 / 30, snd: { D: 10 / 30, ev: [[0.10, 'rustle', 0.16]] } }
+  intro:  { t0: 0 / 30,  dur: 11 / 30, snd: { D: 11 / 30, ev: [[0.24, 'rustle', 0.22]] } },
+  insert: { t0: 11 / 30, dur: 14 / 30, snd: { D: 14 / 30, ev: [[0.27, 'spring', 2680], [0.35, 'clank', 2380]] } },
+  next:   { t0: 25 / 30, dur: 8 / 30,  snd: { D: 8 / 30,  ev: [[0.14, 'rustle', 0.16]] } },
+  lever:  { t0: 35 / 30, dur: 22 / 30, snd: { D: 22 / 30, ev: [[0.21, 'slide', 2220, 1450, 0.10], [0.32, 'clank', 1960], [0.40, 'slide', 1500, 2460, 0.10], [0.51, 'clank', 2160], [0.55, 'click', 3100]] } },
+  fast:   { t0: 59 / 30, dur: 10 / 30, snd: { D: 10 / 30, ev: [[0.10, 'rustle', 0.16]] } }
 };
 function tigreRelRemaining(tr) {
   if (!tr) return 0;
@@ -3214,12 +3228,12 @@ function tigreRelStep(s, ws, dt) {
       const r0 = t0 / seg.dur, r1 = t1 / seg.dur;
       if (tr.phase === 'insert') {
         const k = 1 + tr.loaded * 0.012;
-        rsPlay({ D: seg.dur, ev: [[0.22, 'spring', 2640 * k], [0.30, 'clank', 2340 * k]] }, r0, r1, isBot ? s : null, isBot ? 0.85 : 1);
+        rsPlay({ D: seg.dur, ev: [[0.27, 'spring', 2640 * k], [0.35, 'clank', 2340 * k]] }, r0, r1, isBot ? s : null, isBot ? 0.85 : 1);
       } else {
         rsPlay(seg.snd, r0, r1, isBot ? s : null, isBot ? 0.85 : 1);
       }
     }
-    if (tr.phase === 'insert' && !tr.bulletAdded && tr.t / seg.dur >= 0.74) {
+    if (tr.phase === 'insert' && !tr.bulletAdded && tr.t / seg.dur >= 0.78) {
       tr.bulletAdded = true; tr.loaded++; tr.left = Math.max(0, tr.left - 1);
       if (ws) { if (ws.ammo < w.mag && ws.reserve > 0) { ws.ammo++; ws.reserve--; } }
       else s.ammo = Math.min(w.mag, s.ammo + 1);
@@ -3249,7 +3263,7 @@ function tigreRelAnim(tr) {
   if (tr.phase === 'intro') ow = clamp(tr.t / 0.11, 0, 1);
   else if (tr.phase === 'lever' || tr.phase === 'fast') ow = clamp((seg.dur - tr.t) / 0.11, 0, 1);
   const lock = tr.phase === 'insert' || tr.phase === 'next' ? 1 : 0;
-  const showCart = tr.phase === 'insert' && u >= 0.01 && u <= 0.76;
+  const showCart = tr.phase === 'insert' && u >= 0.02 && u <= 0.78;
   return { ot, ow, lock, showCart };
 }
 
@@ -3531,13 +3545,26 @@ function rayAABB(ox, oy, oz, dx, dy, dz, b, tmax) {
   if (Math.abs(dz) < 1e-9) { if (oz < b.z0 || oz > b.z1) return -1; } else { a = (b.z0 - oz) / dz; c = (b.z1 - oz) / dz; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) return -1; }
   return t0;
 }
+let _losStamp = 0;
 function losClear(x0, y0, z0, x1, y1, z1) {
   const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, d = Math.hypot(dx, dz), n = Math.max(3, (d / 4) | 0);
   for (let i = 1; i < n; i++) { const t = i / n; if (terrainH(x0 + dx * t, z0 + dz * t) > y0 + dy * t - 0.1) return false; }
   const mnx = Math.min(x0, x1), mxx = Math.max(x0, x1), mnz = Math.min(z0, z1), mxz = Math.max(z0, z1);
-  for (const b of aabbs) {
-    if (b.x1 < mnx || b.x0 > mxx || b.z1 < mnz || b.z0 > mxz) continue;
-    if (rayAABB(x0, y0, z0, dx, dy, dz, b, 1) >= 0) return false;
+  const i0 = clamp(((mnx - W.X0) / GC) | 0, 0, GNX - 1), i1 = clamp(((mxx - W.X0) / GC) | 0, 0, GNX - 1);
+  const j0 = clamp(((mnz - W.Z0) / GC) | 0, 0, GNZ - 1), j1 = clamp(((mxz - W.Z0) / GC) | 0, 0, GNZ - 1);
+  const st = ++_losStamp;
+  for (let j = j0; j <= j1; j++) {
+    const row = j * GNX;
+    for (let i = i0; i <= i1; i++) {
+      const cell = gridA[row + i];
+      for (let k = 0; k < cell.length; k++) {
+        const b = cell[k];
+        if (b._ls === st) continue;
+        b._ls = st;
+        if (b.x1 < mnx || b.x0 > mxx || b.z1 < mnz || b.z0 > mxz) continue;
+        if (rayAABB(x0, y0, z0, dx, dy, dz, b, 1) >= 0) return false;
+      }
+    }
   }
   return true;
 }
@@ -4939,6 +4966,12 @@ function initVegProgram() {
      uniform mat4 uVP; uniform vec3 uCam; uniform vec4 uWind; uniform vec3 uFade; uniform float uBend;
      varying vec3 vCol; varying vec3 vNor; varying vec3 vW;
      void main(){
+       float d = length(aI0.xz - uCam.xz);
+       /* a lo lejos las plantas se van aclarando (cada una aparece o desaparece entera, de golpe, a su distancia), en vez de encogerse:
+          ya no se ve crecer la hierba al andar */
+       float thr = 1.09 - 1.11*smoothstep(uFade.x, uFade.y, d);
+       float k = clamp((thr - aI2.w)*60.0, 0.0, 1.0);
+       if (k <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
        float c = cos(aI0.w), s = sin(aI0.w);
        vec3 p = aPos * vec3(aI1.x, aI1.y, aI1.x);
        p = vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z);
@@ -4948,11 +4981,6 @@ function initVegProgram() {
        float ph = uWind.x + aI0.x*0.19 + aI0.z*0.15;
        float sw = (sin(ph)*0.65 + sin(ph*2.7 + aI2.w*6.0)*0.35 + 0.35) * uWind.y * hy * hy * uBend;
        p.xz += uWind.zw * sw;
-       float d = length(aI0.xz - uCam.xz);
-       /* a lo lejos las plantas se van aclarando (cada una aparece o desaparece entera, de golpe, a su distancia), en vez de encogerse:
-          ya no se ve crecer la hierba al andar */
-       float thr = 1.09 - 1.11*smoothstep(uFade.x, uFade.y, d);
-       float k = clamp((thr - aI2.w)*60.0, 0.0, 1.0);
        vec3 w = aI0.xyz + p*k;
        vW = w; vCol = aCol*aI2.rgb;
        gl_Position = uVP*vec4(w, 1.0);
@@ -5319,13 +5347,21 @@ function mapAt(arr, x, z, ch, stride) {
   return ((arr[i] * (1 - fx) + arr[i + stride] * fx) * (1 - fz) + (arr[i + s] * (1 - fx) + arr[i + s + stride] * fx) * fz) / 255;
 }
 
-/* ---- árboles: las copias, a partir de lo que dejó buildWorld (sitio, especie, tamaño) ---- */
+/* ---- árboles: las copias, a partir de lo que dejó buildWorld (sitio, especie, tamaño), agrupadas en bloques espaciales ---- */
 (function vegTrees() {
+  const CH = VEG.CH, nx = Math.ceil((W.X1 - W.X0) / CH), nz = Math.ceil((W.Z1 - W.Z0) / CH), grid = new Map();
   for (const t of world.treeInst) {
     const vs = vegKind('tree', t.kind), T = vs[t.v % vs.length], y = meshHS(t.x, t.z)[0];
     const d = new Float32Array([t.x, y - 0.05, t.z, t.rot, t.k, t.k, 0, 0, t.tint[0], t.tint[1], t.tint[2], 0.5]);
-    VEG.trees.push({ T, d, x: t.x, y, z: t.z, h: T.bb[3] * t.k, r: Math.max(T.bb[1], -T.bb[0], T.bb[5], -T.bb[4]) * t.k });
+    const tr = { T, d, x: t.x, y, z: t.z, h: T.bb[3] * t.k, r: Math.max(T.bb[1], -T.bb[0], T.bb[5], -T.bb[4]) * t.k };
+    VEG.trees.push(tr);
+    const ci = clamp(((t.x - W.X0) / CH) | 0, 0, nx - 1), cj = clamp(((t.z - W.Z0) / CH) | 0, 0, nz - 1), ck = cj * nx + ci;
+    let ch = grid.get(ck);
+    if (!ch) grid.set(ck, ch = { x: W.X0 + (ci + 0.5) * CH, z: W.Z0 + (cj + 0.5) * CH, y: 0, maxR: 0, list: [] });
+    ch.list.push(tr); ch.y += y + tr.h * 0.5; ch.maxR = Math.max(ch.maxR, tr.h * 0.55 + tr.r + 1);
   }
+  VEG.treeChunks = [];
+  for (const ch of grid.values()) { ch.y /= ch.list.length; ch.r = CH * 0.72 + ch.maxR; VEG.treeChunks.push(ch); }
   if (!INST) {      // sin instancias: todos los árboles, en su versión lejana, cocidos en una sola malla
     const out = [];
     for (const tr of VEG.trees) {
@@ -5451,13 +5487,19 @@ function vegCollect(vp, ex, ez, vr) {
   if (real && !REAL.built) vegEnsureReal();
   VEG.realOn = real;
   const rn = (TL.rn || 0) * (GFX_TOUCH ? 0.6 : 1), rn2 = rn * rn, rv2 = Math.pow(rn * 0.5, 2), rs = rn * 0.55, rs2 = rs * rs;      // viñas y matas: el detalle completo, más cerca
-  for (const tr of VEG.trees) {
-    const dx = tr.x - ex, dz = tr.z - ez, d2 = dx * dx + dz * dz;
-    if (d2 > f2) continue;
-    if (vr ? (d2 > 400 && dx * vr[0] + dz * vr[2] < -0.4 * Math.sqrt(d2)) : !vegInView(vp, tr.x, tr.y + tr.h * 0.5, tr.z, tr.h * 0.55 + tr.r + 1)) continue;
-    const T = tr.T;
-    if (real && T.real) { vegPush(d2 < (T.kind === 'vid' ? rv2 : rn2) ? T.real.N : T.real.F, tr.d, 0, 1); continue; }
-    vegPush(T.lod[d2 < n2 || !T.lod[2] ? 1 : 2], tr.d, 0, 1);
+  for (const ch of VEG.treeChunks) {
+    const cdx = ch.x - ex, cdz = ch.z - ez, cd = Math.hypot(cdx, cdz);
+    if (cd - ch.r > fd) continue;
+    if (vr ? (cd > ch.r + 20 && cdx * vr[0] + cdz * vr[2] < -0.45 * cd) : !vegInView(vp, ch.x, ch.y, ch.z, ch.r)) continue;
+    const list = ch.list;
+    for (let i = 0; i < list.length; i++) {
+      const tr = list[i], dx = tr.x - ex, dz = tr.z - ez, d2 = dx * dx + dz * dz;
+      if (d2 > f2) continue;
+      if (vr ? (d2 > 400 && dx * vr[0] + dz * vr[2] < -0.4 * Math.sqrt(d2)) : !vegInView(vp, tr.x, tr.y + tr.h * 0.5, tr.z, tr.h * 0.55 + tr.r + 1)) continue;
+      const T = tr.T;
+      if (real && T.real) { vegPush(d2 < (T.kind === 'vid' ? rv2 : rn2) ? T.real.N : T.real.F, tr.d, 0, 1); continue; }
+      vegPush(T.lod[d2 < n2 || !T.lod[2] ? 1 : 2], tr.d, 0, 1);
+    }
   }
   const P_ = GFX_OPT.plants[GFX.plants], pr = stdVR ? Math.min(P_.r, 90) : P_.r;
   if (!pr) return;
@@ -5477,11 +5519,20 @@ function vegCollect(vp, ex, ez, vr) {
     }
   }
 }
-function vegBind(mesh, ibuf, off) {
+function vegBindMesh(mesh) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24);
+}
+function vegBindInst(ibuf, off) {
   gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);
   gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 48, off); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 48, off + 16); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 48, off + 32);
+}
+function vegBind(mesh, ibuf, off) { vegBindMesh(mesh); vegBindInst(ibuf, off); }
+function vegUpload(L) {
+  const bytes = L.n * 48;
+  gl.bindBuffer(gl.ARRAY_BUFFER, L.buf);
+  if ((L.cap || 0) < bytes) { L.cap = Math.max(bytes, (L.cap || 0) * 2, 4096); gl.bufferData(gl.ARRAY_BUFFER, L.cap, gl.DYNAMIC_DRAW); }
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, L.a.subarray(0, L.n * 12));
 }
 function vegDrawAll(vp, ex, ey, ez, newFrame, vr) {
   if (!INST) { if (VEG.baked) { matState(1, 1, 0.08); drawMesh(VEG.baked); } return; }
@@ -5496,13 +5547,13 @@ function vegDrawAll(vp, ex, ey, ez, newFrame, vr) {
   const run = t_ => {
     for (const L of t_.lod) {
       if (!L || !L.n) continue;
-      gl.bindBuffer(gl.ARRAY_BUFFER, L.buf); gl.bufferData(gl.ARRAY_BUFFER, L.a.subarray(0, L.n * 12), gl.DYNAMIC_DRAW);
+      vegUpload(L);
       vegBind(L.mesh, L.buf, 0); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.mesh.n, L.n);
     }
     if (t_.real) for (const L of [t_.real.N, t_.real.F]) {       // ramas de los modelos realistas (las hojas van después)
-      if (!L.n || L.noWood) continue;
-      gl.bindBuffer(gl.ARRAY_BUFFER, L.buf); gl.bufferData(gl.ARRAY_BUFFER, L.a.subarray(0, L.n * 12), gl.DYNAMIC_DRAW);
-      vegBind(L.wood, L.buf, 0); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.wood.n, L.n);
+      if (!L.n) continue;
+      vegUpload(L);
+      if (!L.noWood) { vegBind(L.wood, L.buf, 0); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.wood.n, L.n); }
     }
   };
   gl.uniform1f(UVG.uBend, 0.006); gl.uniform3f(UVG.uFade, 1e5, 2e5, 1);
@@ -5543,20 +5594,23 @@ function vegDrawAll(vp, ex, ey, ez, newFrame, vr) {
       if (vr ? (d > 18 && dx * vr[0] + dz * vr[2] < -0.5 * d) : !vegInView(vp, c.x, c.y + 0.5, c.z, GRC.S * 0.75 + 4)) continue;
       vis.push(c);
     }
-    if (VEG.realOn && REAL.tex && VEG.grassTpl[0].greal) {      // briznas y espigas dibujadas: primero las piedras, luego las tarjetas
+    if (VEG.realOn && REAL.tex && VEG.grassTpl[0].greal) {      // briznas y espigas dibujadas: primero las piedras, luego las tarjetas (malla enlazada una vez por tipo)
       for (let k = 0; k < 3; k++) {
         const L = VEG.grassTpl[k].greal; if (L.noWood) continue;
-        for (const c of vis) { if (!c.n[k]) continue; vegBind(L.wood, c.buf, c.off[k] * 48); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.wood.n, c.n[k]); }
+        vegBindMesh(L.wood);
+        for (const c of vis) { if (!c.n[k]) continue; vegBindInst(c.buf, c.off[k] * 48); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.wood.n, c.n[k]); }
       }
       leafOn(); gl.uniform1f(ULF.uBend, 0.8); gl.uniform3f(ULF.uFade, f0, R, 0.35);
       for (let k = 0; k < 3; k++) {
         const L = VEG.grassTpl[k].greal; if (!L.leaf) continue;
-        for (const c of vis) { if (!c.n[k]) continue; vegBindLeaf(L.leaf, c.buf, c.off[k] * 48); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.leaf.n, c.n[k]); }
+        vegBindLeafMesh(L.leaf);
+        for (const c of vis) { if (!c.n[k]) continue; vegBindInst(c.buf, c.off[k] * 48); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, L.leaf.n, c.n[k]); }
       }
       leafOff();
     } else for (let k = 0; k < 3; k++) {
       const m = VEG.grassTpl[k].mesh;
-      for (const c of vis) { if (!c.n[k]) continue; vegBind(m, c.buf, c.off[k] * 48); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, m.n, c.n[k]); }
+      vegBindMesh(m);
+      for (const c of vis) { if (!c.n[k]) continue; vegBindInst(c.buf, c.off[k] * 48); INST.drawArraysInstancedANGLE(gl.TRIANGLES, 0, m.n, c.n[k]); }
     }
   }
   for (let a = 3; a <= 5; a++) { INST.vertexAttribDivisorANGLE(a, 0); gl.disableVertexAttribArray(a); }
@@ -5564,7 +5618,7 @@ function vegDrawAll(vp, ex, ey, ez, newFrame, vr) {
 }
 function vegRestore() {
   initVegProgram();
-  if (INST) for (const t of VEG.tpl) for (const L of t.lod) if (L) L.buf = gl.createBuffer();
+  if (INST) for (const t of VEG.tpl) for (const L of t.lod) if (L) { L.buf = gl.createBuffer(); L.cap = 0; }
   GRC.cells.clear(); GRC.lvl = -1;
   realRestore();
 }
@@ -5591,6 +5645,12 @@ function initLeafProgram() {
      uniform mat4 uVP; uniform vec3 uCam; uniform vec4 uWind; uniform vec3 uFade; uniform float uBend;
      varying vec3 vCol; varying vec3 vNor; varying vec3 vW; varying vec2 vUV;
      void main(){
+       float d = length(aI0.xz - uCam.xz);
+       /* a lo lejos las plantas se van aclarando (cada una aparece o desaparece entera, de golpe, a su distancia), en vez de encogerse:
+          ya no se ve crecer la hierba al andar */
+       float thr = 1.09 - 1.11*smoothstep(uFade.x, uFade.y, d);
+       float k = clamp((thr - aI2.w)*60.0, 0.0, 1.0);
+       if (k <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
        float c = cos(aI0.w), s = sin(aI0.w);
        vec3 p = aPos * vec3(aI1.x, aI1.y, aI1.x);
        p = vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z);
@@ -5602,11 +5662,6 @@ function initLeafProgram() {
        p.xz += uWind.zw * sw;
        float fl = sin(uWind.x*4.3 + dot(aPos, vec3(9.1, 6.3, 7.7)) + aI2.w*11.0) * 0.025 * uWind.y * min(hy, 1.5);
        p += vec3(fl, fl*0.6, -fl*0.8);
-       float d = length(aI0.xz - uCam.xz);
-       /* a lo lejos las plantas se van aclarando (cada una aparece o desaparece entera, de golpe, a su distancia), en vez de encogerse:
-          ya no se ve crecer la hierba al andar */
-       float thr = 1.09 - 1.11*smoothstep(uFade.x, uFade.y, d);
-       float k = clamp((thr - aI2.w)*60.0, 0.0, 1.0);
        vec3 w = aI0.xyz + p*k;
        vW = w; vCol = aCol*aI2.rgb; vUV = aUV;
        gl_Position = uVP*vec4(w, 1.0);
@@ -5621,10 +5676,10 @@ function initLeafProgram() {
        vec3 n = normalize(vNor);
        float nd = dot(n,uSun), dd = max(nd,0.0), wrap = nd*0.5+0.5;
        vec3 light = vec3(1.0,0.95,0.84)*(dd*0.46 + wrap*wrap*0.2) + mix(vec3(0.36,0.33,0.29), vec3(0.47,0.50,0.55), 0.5+0.5*n.y);
-       vec3 v = normalize(vW - uCam);
-       float sss = pow(max(dot(v, uSun), 0.0), 3.0) * 0.3;
+       vec3 dCam = vW - uCam; float camD = length(dCam);
+       float vs = max(dot(dCam / max(camD, 0.0001), uSun), 0.0), sss = vs * vs * vs * 0.3;
        vec3 c = t.rgb * vCol * (light + sss*vec3(0.85, 1.0, 0.55));
-       float f = clamp((length(vW-uCam)-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
+       float f = clamp((camD-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
        gl_FragColor = vec4(mix(c,uFogC,f*(2.0-f)*0.92), a);
      }`, ['aPos', 'aNor', 'aCol', 'aI0', 'aI1', 'aI2', 'aUV']);
   for (const n of ['uVP', 'uCam', 'uWind', 'uFade', 'uBend', 'uSun', 'uFogC', 'uFog', 'uTex', 'uA2C']) ULF[n] = gl.getUniformLocation(progLeaf, n);
@@ -6223,15 +6278,13 @@ function vegEnsureReal() {
 }
 function realRestore() {
   initLeafProgram(); if (REAL.levels) realUpload();
-  for (const t of VEG.tpl) if (t.real) { t.real.N.buf = gl.createBuffer(); t.real.F.buf = gl.createBuffer(); }
+  for (const t of VEG.tpl) if (t.real) { t.real.N.buf = gl.createBuffer(); t.real.N.cap = 0; t.real.F.buf = gl.createBuffer(); t.real.F.cap = 0; }
 }
-function vegBindLeaf(mesh, ibuf, off) {
-  off = off || 0;
+function vegBindLeafMesh(mesh) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 44, 24); gl.vertexAttribPointer(6, 2, gl.FLOAT, false, 44, 36);
-  gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);
-  gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 48, off); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 48, off + 16); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 48, off + 32);
 }
+function vegBindLeaf(mesh, ibuf, off) { vegBindLeafMesh(mesh); vegBindInst(ibuf, off || 0); }
 
 /* ============ soldados: modelos, IA ============ */
 const SKIN = [0xd9a57e, 0xc68e68, 0xe0b592, 0xa8754f].map(hex);
@@ -7214,7 +7267,7 @@ async function skPart(g, pr, cache, slot) {
   const f = pbr.baseColorFactor || [1, 1, 1, 1];
   const tex = pbr.baseColorTexture ? await skTexture(g, pbr.baseColorTexture.index, cache) : null;
   const b = { src: v, isrc: idx, n: idx.length, vbo: null, ibo: null }; skBufUpload(b); SK.bufs.push(b);
-  return { buf: b, tex, col: [enc(f[0]), enc(f[1]), enc(f[2])], u32: idx instanceof Uint32Array, a: mat && mat.alphaMode === 'BLEND' ? f[3] : 1, met: pbr.metallicFactor || 0 };
+  return { buf: b, tex, col: [enc(f[0]), enc(f[1]), enc(f[2])], u32: idx instanceof Uint32Array, a: mat && mat.alphaMode === 'BLEND' ? f[3] : 1, met: pbr.metallicFactor || 0, rgh: pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : (pbr.metallicFactor > 0 ? 0.35 : 1) };
 }
 
 /* prepara un personaje: esqueleto, cuerpo (LOD0 original, LOD1 y LOD2) y animaciones muestreadas a 30 por segundo */
@@ -7250,6 +7303,7 @@ async function skBuild(g, tag, maxU) {
       const map = Int16Array.from({ length: NJ }, (_, j) => j);
       if (lite) C.names.forEach((n, j) => {
         if (n === 'Rifle_Palanca__Portilla') { const ar = C.jx.Rifle_Palanca__Arma_Raiz; if (ar !== undefined) map[j] = ar; return; }
+        if (n === 'Breda__Cartuchos') { const bc = C.jx.Breda__Cargador; if (bc !== undefined) map[j] = bc; return; }
         const m = /^(ElbowArc|CodoSuave|ElbowVolume)_(Left|Right)/.exec(n); if (!m) return;
         const arm = C.jx['mixamorig:' + m[2] + 'Arm'], fore = C.jx['mixamorig:' + m[2] + 'ForeArm']; if (arm === undefined || fore === undefined) return;
         const d = Math.hypot(C.restT[j * 3], C.restT[j * 3 + 1], C.restT[j * 3 + 2]), e = Math.hypot(C.restT[fore * 3], C.restT[fore * 3 + 1], C.restT[fore * 3 + 2]);
@@ -7820,14 +7874,14 @@ function skProgram() {
        vLoc = p.xyz - vec3(0.5 * (uFv0.x + uFv0.y), uFv0.z, uFv0.w);
        vec3 sp = vec3(0.0), sn = vec3(0.0);
        IDX i; vec4 r0, r1, r2;
-       BONE(aJ.x) sp += aW.x*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.x*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
-       BONE(aJ.y) sp += aW.y*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.y*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
-       BONE(aJ.z) sp += aW.z*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.z*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
-       BONE(aJ.w) sp += aW.w*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.w*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
+       BONE(aJ.x) sp = aW.x*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn = aW.x*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor));
+       if (aW.y > 0.0) { BONE(aJ.y) sp += aW.y*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.y*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor)); }
+       if (aW.z > 0.0) { BONE(aJ.z) sp += aW.z*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.z*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor)); }
+       if (aW.w > 0.0) { BONE(aJ.w) sp += aW.w*vec3(dot(r0,p),dot(r1,p),dot(r2,p)); sn += aW.w*vec3(dot(r0.xyz,aNor),dot(r1.xyz,aNor),dot(r2.xyz,aNor)); }
        vec4 w = uM*vec4(sp,1.0); vW = w.xyz; vNor = (uM*vec4(sn,0.0)).xyz; vUV = aUV; gl_Position = uVP*w;
      }`,
     PREC + `varying vec2 vUV; varying vec3 vNor; varying vec3 vW; varying vec3 vLoc;
-     uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uCam; uniform vec3 uFogC; uniform vec2 uFog; uniform vec3 uTint; uniform float uA; uniform float uMet;
+     uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uCam; uniform vec3 uFogC; uniform vec2 uFog; uniform vec3 uTint; uniform float uA; uniform float uMet; uniform float uRgh;
      uniform vec4 uFf0; uniform vec4 uFf1; uniform vec4 uFf2; uniform vec4 uFf3; uniform vec4 uFf4; uniform vec4 uFf5; uniform vec4 uFf6;
      vec3 skEye(vec3 baseC, inout float lidN, vec2 lp, float ex, vec2 er, float side, float tilt, float blk, vec2 gaze, vec3 exSt, vec3 lidC, vec3 irisC, float fw){
        float u = (lp.x - ex) / er.x;
@@ -7930,18 +7984,33 @@ function skProgram() {
            }
          }
        }
+       vec3 toCam = uCam - vW; float camD = length(toCam);
        float nd = dot(n,uSun), d = max(nd,0.0), wrap = nd*0.5+0.5;
+       vec3 baseCol = c;
        c *= vec3(1.0,0.95,0.84)*(d*0.46 + wrap*wrap*0.2) + mix(vec3(0.36,0.33,0.29), vec3(0.47,0.50,0.55), 0.5+0.5*n.y);
-       if (uMet > 0.0) {       // acero pavonado (piezas metálicas del Mauser): brillo del sol y reflejo del cielo y del suelo, más fuerte de canto
-         vec3 v = normalize(uCam - vW), h = normalize(uSun + v);
-         float nv = max(dot(n, v), 0.0), sp = pow(max(dot(n, h), 0.0), 80.0)*0.55 + pow(max(dot(n, h), 0.0), 10.0)*0.05, fr = 0.025 + 0.22*pow(1.0 - nv, 5.0);
-         vec3 r = reflect(-v, n), env = mix(vec3(0.34,0.30,0.24), vec3(0.66,0.74,0.84), smoothstep(-0.25, 0.35, r.y));
-         c = mix(c, c*0.9 + env*fr + vec3(1.0,0.96,0.88)*sp*step(0.0, nd), uMet);
+       if (uMet > 0.0 || uRgh < 0.76) {       // respuesta PBR: acero pavonado, acero pulido, latón y madera aceitada (sin pow, con fresnel y rugosidad)
+         vec3 v = toCam / max(camD, 0.0001), h = normalize(uSun + v);
+         float nv = max(dot(n, v), 0.0), nh = max(dot(n, h), 0.0);
+         float omv = 1.0 - nv, omv2 = omv * omv, fr5 = omv2 * omv2 * omv;
+         float sm = clamp(1.0 - uRgh, 0.0, 1.0);
+         float nh2 = nh * nh, nh4 = nh2 * nh2, nh8 = nh4 * nh4, nh16 = nh8 * nh8, nh64 = nh16 * nh16 * nh16 * nh16;
+         vec3 r = reflect(-v, n), env = mix(vec3(0.34,0.30,0.24), vec3(0.68,0.76,0.88), smoothstep(-0.25, 0.35, r.y));
+         if (uMet > 0.0) {
+           float sp = (nh64 * (0.40 + 0.55 * sm) + nh8 * (0.04 + 0.08 * (1.0 - sm))) * step(0.0, nd);
+           float fr = (0.03 + 0.14 * sm) + (0.20 + 0.18 * sm) * fr5;
+           vec3 specTint = mix(vec3(1.0,0.96,0.88), clamp(baseCol * 1.45 + 0.25, 0.0, 1.15), 0.55);
+           c = mix(c, c * 0.88 + env * mix(vec3(1.0), specTint, 0.45) * fr + specTint * sp, uMet);
+         } else {
+           float wSpec = clamp((0.76 - uRgh) * 2.5, 0.0, 1.0);
+           float sp = (nh16 * 0.16 + nh8 * 0.06) * wSpec * d;
+           float fr = (0.015 + 0.085 * fr5) * wSpec;
+           c += env * fr + vec3(1.0,0.95,0.86) * sp;
+         }
        }
-       float f = clamp((length(vW-uCam)-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
+       float f = clamp((camD-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
        gl_FragColor = vec4(mix(c,uFogC,f*(2.0-f)*0.92),uA);
      }`, ['aPos', 'aNor', 'aUV', 'aJ', 'aW']);
-  for (const n of ['uVP', 'uM', 'uB', 'uBT', 'uBW', 'uTex', 'uSun', 'uCam', 'uFogC', 'uFog', 'uTint', 'uA', 'uMet', 'uFv0', 'uFv1', 'uFv2', 'uFf0', 'uFf1', 'uFf2', 'uFf3', 'uFf4', 'uFf5', 'uFf6']) SK.U[n] = gl.getUniformLocation(SK.prog, n);
+  for (const n of ['uVP', 'uM', 'uB', 'uBT', 'uBW', 'uTex', 'uSun', 'uCam', 'uFogC', 'uFog', 'uTint', 'uA', 'uMet', 'uRgh', 'uFv0', 'uFv1', 'uFv2', 'uFf0', 'uFf1', 'uFf2', 'uFf3', 'uFf4', 'uFf5', 'uFf6']) SK.U[n] = gl.getUniformLocation(SK.prog, n);
   if (tex) { const cur = gl.getParameter(gl.CURRENT_PROGRAM); gl.useProgram(SK.prog); gl.uniform1i(SK.U.uBT, 7); gl.uniform1f(SK.U.uBW, 1 / SK.tb.W); gl.useProgram(cur); }
 }
 /* sube los huesos del siguiente dibujo: a los uniformes o, en los móviles, a una textura de una fila. Cada dibujo del fotograma usa la
@@ -8097,8 +8166,10 @@ const _hq = new Float32Array(4), _inv = new Float32Array(4), _q1 = new Float32Ar
 /* giro extra de un hueso en el espacio del modelo (se aplica sobre lo que ya traiga): eje (ax, ay, az) unitario y ángulo */
 function skRot(st, j, ax, ay, az, ang) {
   if (j < 0 || !ang) return;
-  const h = ang / 2, sn = Math.sin(h); _ax[0] = ax * sn; _ax[1] = ay * sn; _ax[2] = az * sn; _ax[3] = Math.cos(h);
-  qmulTo(st.adjQ, j * 4, _ax, 0, st.adjQ, j * 4); st.adjOn[j] = 1;
+  const h = ang / 2, sn = Math.sin(h), o = j * 4;
+  if (!st.adjOn[j]) { st.adjQ[o] = ax * sn; st.adjQ[o + 1] = ay * sn; st.adjQ[o + 2] = az * sn; st.adjQ[o + 3] = Math.cos(h); st.adjOn[j] = 1; return; }
+  _ax[0] = ax * sn; _ax[1] = ay * sn; _ax[2] = az * sn; _ax[3] = Math.cos(h);
+  qmulTo(st.adjQ, o, _ax, 0, st.adjQ, o);
 }
 /* alrededor del eje X del modelo (el que va de hombro a hombro) */
 const skAdd = (st, j, ang) => skRot(st, j, 1, 0, 0, ang);
@@ -8160,7 +8231,7 @@ function skPose(s, C) {
     if (alive) st.walkCyc += (spd * dt * 1.9 / (2 * Math.PI)) * strRate * (st.back > 0.5 ? -1 : 1);
   }
   st.t += dt;
-  st.adjOn.fill(0); for (let j = 0; j < C.NJ; j++) { const o = j * 4; st.adjQ[o] = st.adjQ[o + 1] = st.adjQ[o + 2] = 0; st.adjQ[o + 3] = 1; }
+  st.adjOn.fill(0);
   if (s.aa && alive && C.aaClips) return skAAPose(s, C, st);
   const cyc = st.walkCyc, cl = C.clips, hold = clip => clip.dur * (SK_HOLD[clip.name] || 0.6);
   const breda = !C.leg && C.breda && SK.W.breda30 && s.wid === 'breda30';
@@ -8256,7 +8327,7 @@ function skPose(s, C) {
       if (Math.abs(st.face.hp) > 0.002) skAdd(st, C.J.Head, st.face.hp);
     }
   }
-  if (C.leg && alive) skLegApplyWoff(C, st, skLegKey(s));
+  if (C.leg && alive) { const lk = skLegKey(s); skLegApplyWoff(C, st, lk); if (lk === 'breda') skBredaBipod(C, st, pt); }
   skGlobals(C, st);
   return st;
 }
@@ -8384,7 +8455,7 @@ function skGripsFor(s, C) {
     if (s.boltT > 0) return null; const k = skLegKey(s);
     if ((k === 'carcano' || k === 'mauser' || k === 'mosin') && (s.reloadT > 0 || (s.ammo > 0 && game.time - (s.lastShot || -99) < 1.0))) return null;       // la derecha en la manija del cerrojo
     if (k === 'mp' && s.reloadT > 0 && (1 - s.reloadT / s.wpn.reload) > 0.70) return null;       // la derecha monta el cerrojo lateral del MP 28 / Naranjero
-    if (k === 'rifle' && s.reloadT > 0) return null;       // la derecha mete los cartuchos
+    if ((k === 'rifle' || k === 'breda') && s.reloadT > 0) return null;       // la derecha mete los cartuchos o acciona cargador/peine/manija de la Breda 30
     return { Right: skIsHandgun(k) ? (SK_GRIPF[k] ? k : 'revolver') : k === 'mosin' ? 'stockMosin' : 'stock' }; }       // la izquierda del legionario ya se apoya en el arma (skLegGrip)
   if (s.wid === 'breda30' && C.breda) return null;       // la Breda trae en sus clips las manos hechas para ella
   if (s.wpn && s.wpn.kind === 'pistol') return { Right: 'pistol', Left: 'relax' };
@@ -8405,7 +8476,7 @@ function skBonesTo(C, st, B) {
   }
 }
 /* huesos en el espacio del modelo (solo cuando cambia la postura) y el arma colgada del hueso Arma_R */
-function skBones(s, C, st) {
+function skBones(s, C, st, d2) {
   st.drawNade = null;
   if (s.aa && s.alive) {       // en la antiaérea: sin su arma, las dos manos en las empuñaduras
     st.gun = null; st.weapon = null; st.wpk = null;
@@ -8417,8 +8488,8 @@ function skBones(s, C, st) {
     const k = skLegKey(s);
     if (k === 'rifle' && s.alive && st.rgLock) skTigreLockHold(C, st);
     if (!skIsHandgun(k) && s.alive) {
-      const gw = k === 'rifle' && s.reloadT > 0 ? 1 - (st.rgOw || 0) : (k === 'thompson' || k === 'mp' || k === 'carcano' || k === 'breda') && s.reloadT > 0 ? (() => { const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1); return 1 - Math.min(1, r * 10, (1 - r) * 10); })() : 1;
-      skLegGrip(C, st, k, gw);
+      const gw = k === 'rifle' && s.reloadT > 0 ? 1 - (st.rgOw || 0) : (k === 'thompson' || k === 'mp' || k === 'carcano') && s.reloadT > 0 ? (() => { const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1); return 1 - Math.min(1, r * 10, (1 - r) * 10); })() : 1;
+      skLegGrip(C, st, k, gw, d2 > 324);
     }
   }
   st.gun = null;
@@ -8443,6 +8514,7 @@ function skBones(s, C, st) {
   if (C.leg && (st.wpk === 'mauser' || st.wpk === 'mosin')) skMauserHideParts(C, st, st.mzBoltU, st.mzRelU, st.wpk === 'mosin');
   if (C.leg && st.wpk === 'mp') skMpHideMag(C, st, st.mpRelU);
   if (C.leg && st.wpk === 'rifle') skTigreHideCartridge(C, st, !!st.rgShowCart);
+  if (C.leg && st.wpk === 'breda') skBredaHideParts(C, st, st.brRelU, s.ammo);
   skBonesTo(C, st, st.bones);
   /* agachado: cuánto hay que bajar el cuerpo para que los pies sigan en el suelo */
   st.drop = 0;
@@ -8467,7 +8539,7 @@ function skInView(vp, x, y, z, r) {
   return cw > -r && cx > -cw - m && cx < cw + m && cy > -cw - m && cy < cw + m;
 }
 /* estado de dibujo del programa de los soldados */
-let _skBuf = null, _skTex = null, _skMul = null, _skMet = -1, _skFaceOn = false;       // _skMul: tinte de todo lo que se dibuje (vehículos destruidos)
+let _skBuf = null, _skTex = null, _skMul = null, _skMet = -1, _skRgh = -1, _skFaceOn = false;       // _skMul: tinte de todo lo que se dibuje (vehículos destruidos)
 /* Landmarks faciales en coordenadas aPos medidos al submilímetro en Blender 5.2 sobre las cinco mallas de soldado (leg, nac, rep en
    legionario.json y nat_s, rep_s en soldado_nacional/republicano.json), más el tono exacto de piel del párpado superior de cada textura */
 const SK_FACE = {
@@ -8623,7 +8695,7 @@ function skBegin(vp, ex, ey, ez, fogNear, fogFar) {
   gl.uniform3f(SK.U.uFogC, fg[0], fg[1], fg[2]); gl.uniform2f(SK.U.uFog, fogNear, fogFar); gl.uniform1i(SK.U.uTex, 0); gl.uniform1f(SK.U.uA, 1);
   gl.activeTexture(gl.TEXTURE0);
   gl.enableVertexAttribArray(3); gl.enableVertexAttribArray(4);
-  _skBuf = null; _skTex = undefined; _skMet = 0; gl.uniform1f(SK.U.uMet, 0);
+  _skBuf = null; _skTex = undefined; _skMet = 0; gl.uniform1f(SK.U.uMet, 0); _skRgh = 1; gl.uniform1f(SK.U.uRgh, 1);
   _skFaceOn = true; skFaceOff();
 }
 function skEnd() { gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4); gl.useProgram(progMesh); _skBuf = null; }
@@ -8640,6 +8712,7 @@ function skParts(parts) {
     const t = part.tex || SK.white;
     if (t !== _skTex) { _skTex = t; gl.bindTexture(gl.TEXTURE_2D, t.tex); }
     const mt = part.met || 0; if (mt !== _skMet) { _skMet = mt; gl.uniform1f(SK.U.uMet, mt); }
+    const rg = part.rgh !== undefined ? part.rgh : 1; if (rg !== _skRgh) { _skRgh = rg; gl.uniform1f(SK.U.uRgh, rg); }
     const k = _skMul;
     if (k) gl.uniform3f(SK.U.uTint, part.col[0] * k[0], part.col[1] * k[1], part.col[2] * k[2]); else gl.uniform3f(SK.U.uTint, part.col[0], part.col[1], part.col[2]);
     gl.drawElements(gl.TRIANGLES, b.n, b.itype, 0);
@@ -8663,7 +8736,7 @@ function skDrawSoldiers(list, vp, ex, ey, ez, newFrame) {
       /* la postura se recalcula cada fotograma de cerca, uno de cada dos a media distancia y uno de cada cuatro lejos; la posición, siempre */
       const d2 = (s.x - ex) * (s.x - ex) + (s.z - ez) * (s.z - ez), every = aaFpSelf ? 1 : d2 < (lowVR ? 20 * 20 : ML.ev * ML.ev) ? 1 : d2 < 90 * 90 ? 2 : 4;
       if (!s.gunDropped && st && st.C === C && st.alive && !s.alive && st.fid >= SK.fid - 8) gunDrop(s, st);
-      if (!st || st.C !== C || (SK.fid + s.id) % every === 0 || st.alive !== s.alive || st.wk !== s.wid || (!s.alive && st.dieT < 1.6)) { st = skPose(s, C); skBones(s, C, st); st.alive = s.alive; st.wk = s.wid; }
+      if (!st || st.C !== C || (SK.fid + s.id) % every === 0 || st.alive !== s.alive || st.wk !== s.wid || (!s.alive && st.dieT < 1.6)) { st = skPose(s, C); skBones(s, C, st, d2); st.alive = s.alive; st.wk = s.wid; }
       skModel(s, C, st); st.fid = SK.fid;
     }
     vis.push(s);
@@ -8870,12 +8943,14 @@ function gunDropsTick(dt) {
         else { d.rest = true; d.yaw = Math.atan2(-d.Z[0], -d.Z[2]); d.r0 = d.t; d.M0 = [d.X[0], d.X[1], d.X[2], 0, d.Y[0], d.Y[1], d.Y[2], 0, d.Z[0], d.Z[1], d.Z[2], 0, d.p[0], d.p[1], d.p[2], 1]; }
       }
     }
+    if (d.settled) continue;
     const M = d.M;
     if (d.rest) {       // tumbada de lado sobre el terreno
       const e = 0.01, gx = (groundAt(d.p[0] + e, d.p[2]) - groundAt(d.p[0] - e, d.p[2])) / (2 * e), gz = (groundAt(d.p[0], d.p[2] + e) - groundAt(d.p[0], d.p[2] - e)) / (2 * e);
       M4.identity(M); M4.translate(M, d.p[0], d.p[1], d.p[2]); M4.rotY(M, d.yaw + Math.PI);
       const c = Math.cos(d.yaw), s = Math.sin(d.yaw); M4.rotX(M, Math.atan(clamp(-(gx * -s + gz * -c), -1, 1))); M4.rotZ(M, d.side * (Math.PI / 2 - 0.06));
-      if (d.M0) { const k = (d.t - d.r0) / 0.16; if (k >= 1) d.M0 = null; else { const e2 = k * k * (3 - 2 * k); for (let j = 0; j < 16; j++) M[j] = d.M0[j] + (M[j] - d.M0[j]) * e2; } }       // se asienta sin salto
+      if (d.M0) { const k = (d.t - d.r0) / 0.16; if (k >= 1) { d.M0 = null; d.settled = true; } else { const e2 = k * k * (3 - 2 * k); for (let j = 0; j < 16; j++) M[j] = d.M0[j] + (M[j] - d.M0[j]) * e2; } }       // se asienta sin salto
+      else d.settled = true;
     } else { M[0] = d.X[0]; M[1] = d.X[1]; M[2] = d.X[2]; M[3] = 0; M[4] = d.Y[0]; M[5] = d.Y[1]; M[6] = d.Y[2]; M[7] = 0; M[8] = d.Z[0]; M[9] = d.Z[1]; M[10] = d.Z[2]; M[11] = 0; M[12] = d.p[0]; M[13] = d.p[1]; M[14] = d.p[2]; M[15] = 1; }
   }
 }
@@ -8895,7 +8970,7 @@ function gunPick(p) {
   const old = p.weps[0].id === 'thompson' ? null : gunGet(p.weps[0].id), id = d.g.id, W = WEAPONS[id];       // la Thompson no se deja en el suelo: vuelve al campanario
   p.weps[0] = { id, def: W, ammo: W.mag, reserve: Math.round(W.reserve / 2), mesh: fpMesh(id, p.team) };
   p.wid = id; p.wpn = W; p.prim = null; p.bredaInspectAt = null; p.cur = 0; p.reloadT = 0; p.tigreRel = null; p.boltT = 0; p.switchT = 0.5; p.fireT = 0.5; p.aimT = 0; SFX.click();
-  if (old) { d.g = old; d.t = 0; d.side = -d.side; } else gunDrops.splice(gunDrops.indexOf(d), 1);
+  if (old) { d.g = old; d.t = 0; d.side = -d.side; d.settled = false; } else gunDrops.splice(gunDrops.indexOf(d), 1);
   return true;
 }
 let _gdLast = 0;
@@ -9466,7 +9541,7 @@ function skAAHands(s, C, st) {
 }
 /* capas encima del cuerpo: el retroceso de cada disparo, la palanca después de disparar y el cambio de tambor de la Thompson */
 function skLegOverlays(s, C, st, pre, since) {
-  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1; st.rgLock = false; st.rgShowCart = false; st.rgOw = 0;
+  st.mzBoltU = -1; st.mzRelU = -1; st.mpRelU = -1; st.brRelU = -1; st.rgLock = false; st.rgShowCart = false; st.rgOw = 0;
   const cl = C.clips, hips = C.J.Hips, hq = _hq; for (let c = 0; c < 4; c++) hq[c] = st.lr[hips * 4 + c];
   if (s.nadeHeld && cl.Granada__Sujetar) {
     const gc = s.nadeStage === 2 ? cl.Granada__Lanzar : s.nadeStage === 1 ? cl.Granada__Preparar : cl.Granada__Sujetar;
@@ -9499,7 +9574,7 @@ function skLegOverlays(s, C, st, pre, since) {
   }
   if ((pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__' || pre === 'Breda__') && s.reloadT > 0) {       // Carcano/Mauser/Mosin: peine por arriba; Breda: cargador lateral
     const r = clamp(1 - s.reloadT / s.wpn.reload, 0, 1), k = cl[(pre === 'Carcano__' || pre === 'Mauser__' || pre === 'Mosin__') ? pre + 'Recargar_Peine' : pre + 'Recargar'];
-    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; }
+    if (k) { skBlend(C, st, k, r * k.dur, Math.min(1, r * 10, (1 - r) * 10), C.upper, hq); if (pre === 'Mauser__' || pre === 'Mosin__') st.mzRelU = r; if (pre === 'Breda__') st.brRelU = r; }
   }
   if (pre === 'Rifle_Palanca__' && s.reloadT > 0) {       // carabina «El Tigre»: bala a bala exacta por la portilla lateral con arma fija
     const k = cl.Rifle_Palanca__Recargar;
@@ -9551,19 +9626,36 @@ const SK_LEGGRIP = {
   carcano: { pc: [0.10, 0.010, -0.007], n: [0.05, -0.22, 0.97], f: [0.58, -0.80, 0.14], pole: [-0.25, 0.75, -1], clav: 0.49, hs: 0.92, fs: 0.93, fr: [0.0135, 0.0122, 0.011, 0.017],
     flex: [[4, 95], [8, 105], [5, 75]], thumb: [[1, -0.06, 0.14]],
     body: [{ o: [0, 0, 0], ax: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], h: [[-0.0144, 0.0894], [-0.0209, 0.0693], [-0.0233, 0.0499], [-0.0196, 0.035], [-0.0155, 0.031], [-0.0072, 0.0284], [0.0136, 0.0314], [0.0199, 0.0412], [0.0211, 0.0509], [0.0189, 0.07], [0.007, 0.0863], [-0.0108, 0.0949]] }] },
-  breda: { pc: [0.06, 0.010, 0.028], n: [0.05, -0.22, 0.97], f: [0.58, -0.80, 0.14], pole: [-0.25, 0.75, -1], clav: 0.55, hs: 0.92, fs: 0.95, fr: [0.0135, 0.0122, 0.011, 0.017],
-    flex: [[4, 95], [8, 105], [5, 75]], thumb: [[1, -0.06, 0.14]],
-    body: [{ o: [0, 0, 0], ax: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], h: [[-0.0264, 0.1151], [-0.0265, 0.0838], [-0.0246, 0.0762], [-0.0057, 0.0626], [0.0038, 0.0627], [0.0271, 0.0773], [0.0288, 0.085], [0.0292, 0.1141], [0.0281, 0.1241], [0.0132, 0.1431], [-0.0141, 0.1432], [-0.0248, 0.1244]] }] }
+  breda: { pc: [-0.085, 0.018, 0.036], n: [0.04, -0.22, 0.97], f: [0.20, -0.96, 0.16], pole: [-0.25, 0.75, -1], clav: 0.55, hs: 0.92, fs: 0.95, fr: [0.0135, 0.0122, 0.011, 0.017],
+    flex: [[4, 58], [8, 68], [5, 48]], thumb: [[1, -0.06, 0.14]],
+    body: [{ o: [0, 0, 0], ax: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], h: [[-0.032, 0.076], [-0.0288, 0.073], [-0.0192, 0.073], [0.0245, 0.0842], [0.045, 0.1247], [0.0074, 0.151], [-0.006, 0.1568], [-0.014, 0.1568], [-0.0174, 0.1545], [-0.032, 0.124]] }] }
 };
-/* distancia con signo de un punto (2D) a un polígono convexo en sentido antihorario */
-function skPolyDist(h, a, b) {
+/* distancia con signo de un punto (2D) a un polígono convexo antihorario (aristas precalculadas, sin asignaciones) */
+for (const k in SK_LEGGRIP) for (const b of SK_LEGGRIP[k].body || []) {
+  const h = b.h, n = h.length, e = new Float32Array(n * 7);
+  for (let i = 0; i < n; i++) {
+    const p = h[i], q = h[(i + 1) % n], ex = q[0] - p[0], ey = q[1] - p[1], l2 = ex * ex + ey * ey || 1e-12, l = Math.sqrt(l2), o = i * 7;
+    e[o] = p[0]; e[o + 1] = p[1]; e[o + 2] = ex; e[o + 3] = ey; e[o + 4] = ey / l; e[o + 5] = ex / l; e[o + 6] = 1 / l2;
+  }
+  b._e = e;
+}
+function skPolyDist(e, a, b) {
   let mx = -1e9, out = false;
-  for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length], ex = q[0] - p[0], ey = q[1] - p[1], l = Math.hypot(ex, ey) || 1e-9, d = ((a - p[0]) * ey - (b - p[1]) * ex) / l; if (d > mx) mx = d; if (d > 0) out = true; }
+  for (let o = 0; o < e.length; o += 7) {
+    const d = (a - e[o]) * e[o + 4] - (b - e[o + 1]) * e[o + 5];
+    if (d > mx) mx = d;
+    if (d > 0) out = true;
+  }
   if (!out) return mx;
-  let m = 1e9;
-  for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length], ex = q[0] - p[0], ey = q[1] - p[1], t = clamp(((a - p[0]) * ex + (b - p[1]) * ey) / (ex * ex + ey * ey || 1e-12), 0, 1);
-    m = Math.min(m, Math.hypot(a - p[0] - ex * t, b - p[1] - ey * t)); }
-  return m;
+  let m2 = 1e9;
+  for (let o = 0; o < e.length; o += 7) {
+    const px = a - e[o], py = b - e[o + 1], ex = e[o + 2], ey = e[o + 3];
+    let t = (px * ex + py * ey) * e[o + 6];
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const dx = px - ex * t, dy = py - ey * t, d2 = dx * dx + dy * dy;
+    if (d2 < m2) m2 = d2;
+  }
+  return Math.sqrt(m2);
 }
 function skSetupGrip(C, side) {
   side = side || 'Left';
@@ -9627,6 +9719,29 @@ function skTigreHideCartridge(C, st, show) {
   if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
   st.sc[jc] = 0.0001;
 }
+/* Breda 30: muestra la lastrina de latón (peine de 20) solo mientras sube de la cartuchera, entra al cargador abisagrado y sale vacía;
+   los 20 cartuchos 6,5 mm entran con ella y se quedan visibles dentro del cargador al sacar el peine vacío */
+function skBredaHideParts(C, st, relU, ammo) {
+  const jp = C.jx.Breda__Peine, jc = C.jx.Breda__Cartuchos;
+  const showP = relU >= 0.278 && relU <= 0.645;
+  const showC = relU >= 0 ? (relU >= 0.278) : (ammo === undefined || ammo > 0);
+  if (showP && showC) return;
+  if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1);
+  if (!st.scOn) { st.sc.fill(1); st.scOn = true; }
+  if (!showP && jp !== undefined) st.sc[jp] = 0.0001;
+  if (!showC && jc !== undefined) st.sc[jc] = 0.0001;
+}
+/* despliega suavemente las patas del bípode de la Breda 30 al tumbarse */
+function skBredaBipod(C, st, deploy) {
+  if (deploy <= 0.001) return;
+  const lr = st.lr, d = clamp(deploy, 0, 1), id = 1 - d;
+  for (const name of ['Breda__Pata_Izq', 'Breda__Pata_Der']) {
+    const j = C.jx[name]; if (j === undefined) continue;
+    const o = j * 4, sg = lr[o + 3] < 0 ? -1 : 1;
+    lr[o] *= id; lr[o + 1] *= id; lr[o + 2] *= id; lr[o + 3] = lr[o + 3] * id + sg * d;
+    qNorm(lr, o);
+  }
+}
 /* fija rígidamente la carabina «El Tigre» respecto a Spine2 durante la carga de cada cartucho:
    al ser hija de RightHand, elimina por completo cualquier cabeceo o desplazamiento por interpolación de la mano derecha */
 function skTigreLockHold(C, st) {
@@ -9666,7 +9781,7 @@ function skShiftArm(C, st, g, d) {
   const qh = [gq[H * 4], gq[H * 4 + 1], gq[H * 4 + 2], gq[H * 4 + 3]];
   rotSub(g.subH, qMul(qh0, qConj(qh)), P(H));
 }
-function skLegGrip(C, st, key, w) {
+function skLegGrip(C, st, key, w, fast) {
   const G = SK_LEGGRIP[key], g = C.grip; if (!G || !g || w <= 0.01) return;
   const gp = st.gp, gq = st.gq, P = j => [gp[j * 3], gp[j * 3 + 1], gp[j * 3 + 2]];
   if (w < 0.999) { g.save.q.set(gq); g.save.p.set(gp); }
@@ -9754,10 +9869,6 @@ function skLegGrip(C, st, key, w) {
      dirección de la mano hacia la palma hasta tocar la superficie del arma (con el grueso del dedo), como una cadena que se apoya;
      el pulgar va a lo largo del arma y, si entraría en ella, se aparta hacia fuera */
   const fh = v3nrm(v3sub(P(g.mid), P(H))), nh = v3nrm(v3cross(fh, v3nrm(v3sub(P(g.idx), P(g.pky))))), sd = v3cross(nh, fh), D2R = Math.PI / 180;
-  const body = (G.body || []).map(b => ({ o: wp(b.o), u: v3nrm(wv(b.u)), v: v3nrm(wv(b.v)), h: b.h }));
-  const dist = q => { let m = 1e9; for (const b of body) { const r = v3sub(q, b.o); m = Math.min(m, skPolyDist(b.h, v3dot(r, b.u), v3dot(r, b.v))); } return m; };
-  const frs = (G.hs || 1) * (G.fs || 1), FR = G.fr || [0.013, 0.012, 0.011];
-  const clear = (a, d, L, i) => { const fr = FR[Math.min(i, FR.length - 1)] * frs; for (let k = 1; k <= 4; k++) if (dist(v3add(a, v3mul(d, L * k / 4))) < fr) return false; return true; };
   const fs = G.fs || 1, hs = G.hs || 1;       // (las posiciones se escalan del todo; la mezcla final con 'w' las deja a medias, igual que la escala de los huesos)
   if (fs !== 1 || hs !== 1) {
     if (!st.sc || st.sc.length !== C.NJ) st.sc = new Float32Array(C.NJ).fill(1);
@@ -9767,27 +9878,77 @@ function skLegGrip(C, st, key, w) {
     for (const ch of g.fingers.concat([g.thumb])) { const j0 = ch[0], p0 = P(j0); if (!g.sub[j0]) continue;
       for (const j of g.sub[j0]) { st.sc[j] = 1 + (hs * fs - 1) * w; if (j !== j0) for (let c = 0; c < 3; c++) gp[j * 3 + c] = p0[c] + (gp[j * 3 + c] - p0[c]) * fs; } }
   }
-  for (const ch of g.fingers) {
-    let phi = 0;
-    for (let i = 0; i < ch.length - 1 && i < G.flex.length; i++) {
-      const j = ch[i], pj = P(j), dv = v3sub(P(ch[i + 1]), pj), L = v3len(dv), cd = v3mul(dv, 1 / (L || 1)); if (!g.sub[j]) continue;
-      const sc = clamp(v3dot(cd, sd), -0.5, 0.5) * 0.4, dirAt = a => v3nrm(v3add(v3add(v3mul(fh, Math.cos(a)), v3mul(nh, Math.sin(a))), v3mul(sd, sc)));
-      const lo = phi + G.flex[i][0] * D2R, hi = phi + G.flex[i][1] * D2R;
-      let best = lo;
-      if (clear(pj, dirAt(lo), L, i)) { for (let a = lo + 2 * D2R; a <= hi + 1e-6; a += 2 * D2R) { if (!clear(pj, dirAt(a), L, i)) break; best = a; } }
-      else for (let a = lo - 2 * D2R; a >= phi - 30 * D2R; a -= 2 * D2R) { best = a; if (clear(pj, dirAt(a), L, i)) break; }
-      rotSub(g.sub[j], minRot(cd, dirAt(best)), pj);
-      phi = best;
+  if (fast) {       // soldados lejanos (> 18 m): los dedos se cierran al instante con el ángulo natural de agarre (brazos y muñeca idénticos)
+    const fastA = [44 * D2R, 102 * D2R, 136 * D2R];
+    for (const ch of g.fingers) for (let i = 0; i < ch.length - 1 && i < fastA.length; i++) {
+      const j = ch[i], pj = P(j), dv = v3sub(P(ch[i + 1]), pj), L = v3len(dv); if (!g.sub[j] || L < 1e-6) continue;
+      const cd = v3mul(dv, 1 / L), a = fastA[i], ca = Math.cos(a), sa = Math.sin(a);
+      rotSub(g.sub[j], minRot(cd, v3nrm([fh[0] * ca + nh[0] * sa, fh[1] * ca + nh[1] * sa, fh[2] * ca + nh[2] * sa])), pj);
     }
-  }
-  if (g.thumb.length > 1) for (let i = 0; i < g.thumb.length - 1; i++) {
-    const j = g.thumb[i], pj = P(j), dv = v3sub(P(g.thumb[i + 1]), pj), L = v3len(dv), cd = v3mul(dv, 1 / (L || 1)), tw2 = v3nrm(wv(G.thumb[Math.min(i, G.thumb.length - 1)])); if (!g.sub[j]) continue;
-    let want = v3nrm(v3add(v3mul(cd, i === 0 ? 0.5 : 0), v3mul(tw2, i === 0 ? 0.5 : 1)));
-    if (body.length && !clear(pj, want, L, 3)) {
-      const e = v3add(pj, v3mul(want, L)), h = 0.002, gr = v3nrm([dist(v3add(e, [h, 0, 0])) - dist(v3sub(e, [h, 0, 0])), dist(v3add(e, [0, h, 0])) - dist(v3sub(e, [0, h, 0])), dist(v3add(e, [0, 0, h])) - dist(v3sub(e, [0, 0, h]))]);
-      for (let k = 1; k <= 10; k++) { const d2 = v3nrm(v3add(want, v3mul(gr, k * 0.12))); if (clear(pj, d2, L, 3) || k === 10) { want = d2; break; } }
+  } else {
+    const gBody = G.body || [], nb = gBody.length, body = new Array(nb);
+    for (let bi = 0; bi < nb; bi++) { const b = gBody[bi]; body[bi] = { o: wp(b.o), u: v3nrm(wv(b.u)), v: v3nrm(wv(b.v)), e: b._e }; }
+    const dist3 = (qx, qy, qz) => {
+      let m = 1e9;
+      for (let bi = 0; bi < nb; bi++) {
+        const b = body[bi], rx = qx - b.o[0], ry = qy - b.o[1], rz = qz - b.o[2];
+        const dd = skPolyDist(b.e, rx * b.u[0] + ry * b.u[1] + rz * b.u[2], rx * b.v[0] + ry * b.v[1] + rz * b.v[2]);
+        if (dd < m) m = dd;
+      }
+      return m;
+    };
+    const frs = hs * fs, FR = G.fr || [0.013, 0.012, 0.011];
+    const clear3 = (ax, ay, az, dx, dy, dz, L, i) => {
+      const fr = FR[i < FR.length ? i : FR.length - 1] * frs, s = L * 0.25;
+      for (let k = 1; k <= 4; k++) if (dist3(ax + dx * s * k, ay + dy * s * k, az + dz * s * k) < fr) return false;
+      return true;
+    };
+    const step8 = 8 * D2R, step2 = 2 * D2R;
+    for (const ch of g.fingers) {
+      let phi = 0;
+      for (let i = 0; i < ch.length - 1 && i < G.flex.length; i++) {
+        const j = ch[i], pj = P(j), dv = v3sub(P(ch[i + 1]), pj), L = v3len(dv); if (!g.sub[j]) continue;
+        const cd = v3mul(dv, 1 / (L || 1)), sc = clamp(v3dot(cd, sd), -0.5, 0.5) * 0.4;
+        const sdx = sd[0] * sc, sdy = sd[1] * sc, sdz = sd[2] * sc;
+        const testA = a => {
+          const ca = Math.cos(a), sa = Math.sin(a);
+          let dx = fh[0] * ca + nh[0] * sa + sdx, dy = fh[1] * ca + nh[1] * sa + sdy, dz = fh[2] * ca + nh[2] * sa + sdz;
+          const dl = Math.hypot(dx, dy, dz) || 1;
+          return clear3(pj[0], pj[1], pj[2], dx / dl, dy / dl, dz / dl, L, i);
+        };
+        const lo = phi + G.flex[i][0] * D2R, hi = phi + G.flex[i][1] * D2R;
+        let best = lo;
+        if (testA(lo)) {
+          let fail = -1;
+          for (let a = lo + step8; a <= hi + 1e-6; a += step8) {
+            if (!testA(a)) { fail = a; break; }
+            best = a;
+          }
+          if (fail > 0) {
+            let lA = best, hA = fail;
+            for (let bi = 0; bi < 2; bi++) { const mid = (lA + hA) * 0.5; if (testA(mid)) lA = mid; else hA = mid; }
+            best = lA;
+          } else if (best < hi - 1e-4) {
+            for (let a = best + step2; a <= hi + 1e-6; a += step2) { if (!testA(a)) break; best = a; }
+          }
+        } else {
+          for (let a = lo - step2; a >= phi - 30 * D2R; a -= step2) { best = a; if (testA(a)) break; }
+        }
+        const ca = Math.cos(best), sa = Math.sin(best);
+        rotSub(g.sub[j], minRot(cd, v3nrm([fh[0] * ca + nh[0] * sa + sdx, fh[1] * ca + nh[1] * sa + sdy, fh[2] * ca + nh[2] * sa + sdz])), pj);
+        phi = best;
+      }
     }
-    rotSub(g.sub[j], minRot(cd, want), pj);
+    if (g.thumb.length > 1) for (let i = 0; i < g.thumb.length - 1; i++) {
+      const j = g.thumb[i], pj = P(j), dv = v3sub(P(g.thumb[i + 1]), pj), L = v3len(dv), cd = v3mul(dv, 1 / (L || 1)), tw2 = v3nrm(wv(G.thumb[Math.min(i, G.thumb.length - 1)])); if (!g.sub[j]) continue;
+      let want = v3nrm(v3add(v3mul(cd, i === 0 ? 0.5 : 0), v3mul(tw2, i === 0 ? 0.5 : 1)));
+      if (nb && !clear3(pj[0], pj[1], pj[2], want[0], want[1], want[2], L, 3)) {
+        const ex = pj[0] + want[0] * L, ey = pj[1] + want[1] * L, ez = pj[2] + want[2] * L, h = 0.002;
+        const gr = v3nrm([dist3(ex + h, ey, ez) - dist3(ex - h, ey, ez), dist3(ex, ey + h, ez) - dist3(ex, ey - h, ez), dist3(ex, ey, ez + h) - dist3(ex, ey, ez - h)]);
+        for (let k = 1; k <= 10; k++) { const d2 = v3nrm(v3add(want, v3mul(gr, k * 0.12))); if (clear3(pj[0], pj[1], pj[2], d2[0], d2[1], d2[2], L, 3) || k === 10) { want = d2; break; } }
+      }
+      rotSub(g.sub[j], minRot(cd, want), pj);
+    }
   }
   if (w < 0.999) for (const j of g.all) {
     for (let c = 0; c < 3; c++) gp[j * 3 + c] = g.save.p[j * 3 + c] + (gp[j * 3 + c] - g.save.p[j * 3 + c]) * w;
@@ -9869,14 +10030,16 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
     skBlend(C, st, capa, since, cw, C.capa[pre]);
   }
   skLegApplyWoff(C, st, key);
+  if (key === 'breda') skBredaBipod(C, st, p.proneT || 0);
   skGlobals(C, st);
   if (key === 'rifle' && tigreLock) skTigreLockHold(C, st);
-  if (!skIsHandgun(key)) skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || key === 'breda' || (key === 'rifle' && p.reloadT > 0) ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser se queda firme en el guardamanos al recargar)
-  if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: skIsHandgun(key) ? (SK_GRIPF[key] ? key : 'revolver') : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
+  if (!skIsHandgun(key)) skLegGrip(C, st, key, key === 'thompson' || key === 'mp' || key === 'carcano' || (key === 'rifle' && p.reloadT > 0) ? 1 - ow : 1);       // la mano izquierda, agarrando el arma (en el Mauser y la Breda se queda firme en el guardamanos al recargar)
+  if (lev < 0.05 && bolt < 0.05 && !((car || key === 'rifle' || key === 'breda') && ow > 0.05) && !(key === 'mp' && ow > 0.05 && relU > 0.70)) skFingers(C, st, { Right: skIsHandgun(key) ? (SK_GRIPF[key] ? key : 'revolver') : key === 'mosin' ? 'stockMosin' : 'stock' });       // la derecha, cerrada en la empuñadura
   if (key === 'rifle' && ow < 0.05) skHideFinger(C, st, 'Right', 'Index');       // con la carabina, el índice derecho atravesaba el cajón del arma: no se ve
   if (key === 'mauser' || key === 'mosin') skMauserHideParts(C, st, bolt > 0 ? boltU : -1, ow > 0 ? relU : -1, key === 'mosin');
   if (key === 'mp') skMpHideMag(C, st, ow > 0 ? relU : -1);
   if (key === 'rifle') skTigreHideCartridge(C, st, tigreShowCart);
+  if (key === 'breda') skBredaHideParts(C, st, ow > 0 ? relU : -1, ws.ammo);
   skBonesTo(C, st, _lfp.B);
   m4trs(_lfp.D, _lfp.t, _lfp.q, 1);
   /* al apuntar, la corrección que alinea las miras con el centro de la vista */
@@ -9897,7 +10060,8 @@ function skLegFpDraw(vp, K, p, key, ex, ey, ez) {
      se alejaba 15-22 cm y se veían) */
   if (key === 'mp' && ow > 0.001) M4.translate(_lfp.M, 0.025 * ow, FP_RELT[1] * 0.75 * ow, FP_RELT[2] * 0.7 * ow);
   else if ((key === 'mauser' || key === 'mosin') && ow > 0.001) M4.translate(_lfp.M, 0.025 * ow, -0.08 * ow, -0.145 * ow);
-  else if ((key === 'carcano' || key === 'breda') && ow > 0.001) { const t = key === 'carcano' ? FP_RELC : FP_RELT; M4.translate(_lfp.M, t[0] * ow, t[1] * ow, t[2] * ow); }
+  else if (key === 'carcano' && ow > 0.001) M4.translate(_lfp.M, FP_RELC[0] * ow, FP_RELC[1] * ow, FP_RELC[2] * ow);
+  else if (key === 'breda' && ow > 0.001) M4.translate(_lfp.M, 0.01 * ow, -0.055 * ow, -0.105 * ow);
   else if (key === 'rifle' && ow > 0.001) M4.translate(_lfp.M, -0.02 * ow, -0.03 * ow, -0.06 * ow);       // la carabina, algo más cerca que las otras: se ven los cartuchos entrar por la portilla
   if (bolt > 0.001) { const mz = key === 'mauser' || key === 'mosin'; M4.translate(_lfp.M, 0.025 * bolt, (mz ? -0.085 : -0.07) * bolt, (mz ? -0.175 : -0.14) * bolt); }       // al accionar el cerrojo, el arma baja un poco de la cara: la mano y la vaina se ven limpias sin tapar la vista
   if (fa > 0.001) { const q = fx.q, h = fa, qq = v3nrm([q[0] * h, q[1] * h, q[2] * h]), ang = 2 * Math.acos(clamp(q[3], -1, 1)) * h, qa = Math.hypot(q[0], q[1], q[2]) > 1e-9 ? qAxis(v3nrm([q[0], q[1], q[2]]), ang) : [0, 0, 0, 1];
@@ -11982,6 +12146,7 @@ async function vmBuild(g, texMax) {
     while (lods.length < 3) lods.push(lods[lods.length - 1]);
     M.meshes.push({ node: i, skin: nd.skin, lods: lods.map(ps => ({ solid: ps.filter(p => p.a >= 1), glass: ps.filter(p => p.a < 1) })) });
   }
+  M.hasGlass = M.meshes.some(m => m.lods.some(L => L.glass.length > 0));
   for (const s of J.skins || []) M.skins.push({ joints: s.joints, ibm: glbAcc(g, s.inverseBindMatrices), B: new Float32Array(s.joints.length * 12) });
   for (const an of J.animations || []) {
     const ch = []; let dur = 0;
@@ -12033,7 +12198,9 @@ const _vmM = M4.create(), _vmJ = M4.create();
 function vmDraw(M, P, base, lod, tint, vp, ex, ey, ez, after) {
   skBegin(vp, ex, ey, ez, FOG_N, FOG_F);
   _skMul = tint || null;
-  for (let pass = 0; pass < 2; pass++) {
+  const maxPass = M.hasGlass ? 2 : 1;
+  let identBound = false;
+  for (let pass = 0; pass < maxPass; pass++) {
     if (pass) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
     for (const m of M.meshes) {
       const L = m.lods[lod], parts = pass ? L.glass : L.solid; if (!parts.length) continue;
@@ -12049,9 +12216,10 @@ function vmDraw(M, P, base, lod, tint, vp, ex, ey, ez, after) {
           }
         }
         P.bonesFid = P.fid;
-        skSetB(S.B); gl.uniformMatrix4fv(SK.U.uM, false, base);
+        skSetB(S.B); identBound = false; gl.uniformMatrix4fv(SK.U.uM, false, base);
       } else {
-        skSetB(SK.ident); gl.uniformMatrix4fv(SK.U.uM, false, M4.mul(_vmM, base, P.W.subarray(m.node * 16, m.node * 16 + 16)));
+        if (!identBound) { skSetB(SK.ident); identBound = true; }
+        gl.uniformMatrix4fv(SK.U.uM, false, M4.mul(_vmM, base, P.W.subarray(m.node * 16, m.node * 16 + 16)));
       }
       if (pass) for (const p of parts) { gl.uniform1f(SK.U.uA, p.a); skParts([p]); }
       else skParts(parts);
@@ -13559,7 +13727,8 @@ function drawWorld(vp, ex, ey, ez, pscale, dt, hideP, cull) {
   for (const p of planes) { M4.identity(TMP); M4.translate(TMP, p.x, p.y, p.z); M4.rotY(TMP, Math.PI); drawModel(world.plane, TMP); }
   matState(0, 1, 0);
   for (const f of FLAGS) {
-    M4.identity(TMP); M4.translate(TMP, f.x, terrainH(f.x, f.z) + 8.1, f.z); M4.rotY(TMP, 0.6 + Math.sin(game.time * 1.3 + f.x) * 0.22);
+    if (f.y === undefined) f.y = terrainH(f.x, f.z);
+    M4.identity(TMP); M4.translate(TMP, f.x, f.y + 8.1, f.z); M4.rotY(TMP, 0.6 + Math.sin(game.time * 1.3 + f.x) * 0.22);
     drawMesh(world.flagMesh[f.owner >= 0 ? f.owner : 'none'], TMP);
   }
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -13884,83 +14053,95 @@ function renderScore(target) {
   };
   (target || $('score')).innerHTML = col(game.team) + col(1 - game.team);
 }
+const _setTxt = (el, v) => { const s = String(v); if (el._t !== s) { el._t = s; el.textContent = s; } };
+const _setCls = (el, s) => { if (el._c !== s) { el._c = s; el.className = s; } };
+const _setHid = (el, h) => { h = !!h; if (el._h !== h) { el._h = h; el.hidden = h; } };
 function uiTick(dt) {
   hudT -= dt;
   if (game.state === 'deploy') { if (hudT <= 0) { hudT = 0.25; uiDeployTick(); drawDeployMap(); } return; }
   if (game.state !== 'play') return;
-  if (cardNow) { cardNow.t -= dt; if (cardNow.t <= 0) { cardNow = null; $('parte').hidden = true; } }
-  else if (cards.length) { cardNow = cards.shift(); cardNow.t = 11; const el = $('parte'); el.querySelector('h3').textContent = cardNow.title; el.querySelector('p').textContent = cardNow.text; el.hidden = false; }
+  if (cardNow) { cardNow.t -= dt; if (cardNow.t <= 0) { cardNow = null; _setHid($('parte'), true); } }
+  else if (cards.length) { cardNow = cards.shift(); cardNow.t = 11; const el = $('parte'); _setTxt(el.querySelector('h3'), cardNow.title); _setTxt(el.querySelector('p'), cardNow.text); _setHid(el, false); }
   if (hudT > 0) return; hudT = 0.12;
   const p = P;
-  $('tkRep').textContent = game.tickets[REP]; $('tkNat').textContent = game.tickets[NAT];
+  _setTxt($('tkRep'), game.tickets[REP]); _setTxt($('tkNat'), game.tickets[NAT]);
   let near = null;
   for (const f of FLAGS) {
     if (f.base !== undefined) continue;
-    const el = $('fl' + f.id); el.className = (f.owner < 0 ? 'none' : f.owner === game.team ? 'ally' : 'foe') + (f.contested ? ' hot' : '');
+    _setCls($('fl' + f.id), (f.owner < 0 ? 'none' : f.owner === game.team ? 'ally' : 'foe') + (f.contested ? ' hot' : ''));
     if (p.alive && Math.hypot(p.x - f.x, p.z - f.z) < CAP_R) near = f;
   }
-  $('hp').textContent = Math.max(0, Math.ceil(p.hp));
+  _setTxt($('hp'), Math.max(0, Math.ceil(p.hp)));
   const ws = p.weps[p.cur], nv = p.alive && !p.veh && !p.aa && !p.ride ? (nearVehicle(p) || nearAA(p)) : null, pr = $('prompt');
   const padX = input.pad || xr.on;       // en las gafas, el botón X del mando izquierdo hace lo mismo que la X del mando
+  const elWN = $('wName'), elAm = $('ammo'), elEx = $('extra');
   if (p.aa) {
-    $('wName').textContent = p.aa.def.name; $('ammo').textContent = 'Antiaérea';
-    $('extra').textContent = input.touch ? 'Toca Bajar para dejarla' : padX ? 'X para dejarla · LT: apuntar' : 'E para dejarla · V: ' + (aaFirstPerson() ? 'tercera persona · Clic der.: apuntar' : 'primera persona');
+    _setTxt(elWN, p.aa.def.name); _setTxt(elAm, 'Antiaérea');
+    _setTxt(elEx, input.touch ? 'Toca Bajar para dejarla' : padX ? 'X para dejarla · LT: apuntar' : 'E para dejarla · V: ' + (aaFirstPerson() ? 'tercera persona · Clic der.: apuntar' : 'primera persona'));
   }
   else if (p.veh) {
     const v = p.veh, st = Math.max(0, Math.round(v.hp / v.def.hp * 100)) + ' %';
-    $('wName').textContent = v.name;
-    if (v.kind === 'truck') { $('ammo').textContent = Math.round(Math.abs(v.speed) * 3.6) + ' km/h'; $('extra').textContent = input.touch ? 'Toca Bajar para apearte' : padX ? 'X para bajar' : 'E para bajar'; }
-    else if (v.kind === 'tank') { $('ammo').textContent = v.def.cannon ? (v.fireT > 0 ? 'Cargando' : 'Cañón listo') : 'Ametralladoras'; $('extra').textContent = 'Blindaje ' + st + (v.def.cannon ? (input.touch ? ' · Apuntar: ametralladora' : xr.on ? ' · lateral: ametralladora' : input.pad ? ' · LT: ametralladora' : ' · clic derecho: ametralladora') : ''); }
-    else { $('ammo').textContent = v.def.bombs ? 'Bombas ' + v.bombs : 'Sin bombas'; $('extra').textContent = 'Estado ' + st + (v.def.bombs && !input.touch ? (padX ? ' · A: bomba' : ' · G: bomba') : '');
-      if (moscaPilot() && !input.touch && !xr.on) $('extra').textContent += p.moscaCabin ? ' · V: exterior' : ' · V: cabina'; }
+    _setTxt(elWN, v.name);
+    if (v.kind === 'truck') { _setTxt(elAm, Math.round(Math.abs(v.speed) * 3.6) + ' km/h'); _setTxt(elEx, input.touch ? 'Toca Bajar para apearte' : padX ? 'X para bajar' : 'E para bajar'); }
+    else if (v.kind === 'tank') { _setTxt(elAm, v.def.cannon ? (v.fireT > 0 ? 'Cargando' : 'Cañón listo') : 'Ametralladoras'); _setTxt(elEx, 'Blindaje ' + st + (v.def.cannon ? (input.touch ? ' · Apuntar: ametralladora' : xr.on ? ' · lateral: ametralladora' : input.pad ? ' · LT: ametralladora' : ' · clic derecho: ametralladora') : '')); }
+    else { _setTxt(elAm, v.def.bombs ? 'Bombas ' + v.bombs : 'Sin bombas'); let ex = 'Estado ' + st + (v.def.bombs && !input.touch ? (padX ? ' · A: bomba' : ' · G: bomba') : '');
+      if (moscaPilot() && !input.touch && !xr.on) ex += p.moscaCabin ? ' · V: exterior' : ' · V: cabina'; _setTxt(elEx, ex); }
   }
   else if (p.nadeHeld) {
     const gt = GREN_TYPES[grenIdFor(p)] || GREN_TYPES.lafitte;
-    $('wName').textContent = gt.name; $('ammo').textContent = p.nades + ' / 4';
-    $('extra').textContent = (input.touch ? 'Disparo: lanzar' : 'Clic izq.: lanzar · Clic der.: ver') + ' · 1/2: armas';
+    _setTxt(elWN, gt.name); _setTxt(elAm, p.nades + ' / 4');
+    _setTxt(elEx, (input.touch ? 'Disparo: lanzar' : 'Clic izq.: lanzar · Clic der.: ver') + ' · 1/2: armas');
   }
   else {
-    $('wName').textContent = ws.def.name; $('ammo').textContent = p.reloadT > 0 ? (p.tigreRel ? 'Recargando · ' + ws.ammo + ' / ' + ws.reserve : 'Recargando') : ws.ammo + ' / ' + ws.reserve;
-    $('extra').textContent = 'Granadas ' + p.nades + ' (4/G)' + (p.prone ? (ws.def.kind === 'lmg' ? ' · tumbado, bípode apoyado' : ' · tumbado') : p.crouch ? ' · agachado' : '') + (p.swim ? ' · a nado' : '');
+    _setTxt(elWN, ws.def.name); _setTxt(elAm, p.reloadT > 0 ? (p.tigreRel ? 'Recargando · ' + ws.ammo + ' / ' + ws.reserve : 'Recargando') : ws.ammo + ' / ' + ws.reserve);
+    _setTxt(elEx, 'Granadas ' + p.nades + ' (4/G)' + (p.prone ? (ws.def.kind === 'lmg' ? ' · tumbado, bípode apoyado' : ' · tumbado') : p.crouch ? ' · agachado' : '') + (p.swim ? ' · a nado' : ''));
   }
   const nt = !nv && tommyNear(p), ntOk = nt && tommyCan(p), nd = !nv && !nt && !p.veh && !p.aa && !p.ride ? nadeNear(p) : null, gn = !nv && !nt && !nd && !p.veh && !p.aa && !p.ride ? gunNear(p) : null;
-  if (p.ride && p.alive) { pr.textContent = (input.touch ? 'Toca Bajar' : padX ? 'Pulsa X' : 'Pulsa E') + ' para bajar del camión'; pr.hidden = false; }
-  else if (nv) { pr.textContent = (input.touch ? 'Toca Subir' : padX ? 'Pulsa X' : 'Pulsa E') + ' para ' + (nv.kind === 'truck' && nv.driver && !nv.driver.isPlayer ? (truckSeat(nv) < 0 ? 'subir: el camión va lleno' : 'subir a la caja de ' + nv.def.art + ', que conduce ' + nv.driver.name) : nv.def.verb + ' ' + nv.def.art + (nv.driver ? ': ' + nv.driver.name + ' se baja' : '')); pr.hidden = false; }
-  else if (nt) { pr.textContent = ntOk ? (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger la Thompson' : 'Una Thompson escondida: solo la pueden usar los legionarios'; pr.hidden = false; }
-  else if (nd) { pr.textContent = (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger: ' + (GREN_TYPES[nd.id] || GREN_TYPES.lafitte).name; pr.hidden = false; }
-  else if (!input.touch && !input.locked && !lockOff() && !(input.pad && pad.on) && !xr.on) { pr.textContent = 'Haz clic para capturar el ratón'; pr.hidden = false; }
-  else if (gn) { pr.textContent = (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger: ' + WEAPONS[gn.g.id].name; pr.hidden = false; }
-  else pr.hidden = true;
-  const ub = $('tbUse'); ub.hidden = !(nv || p.veh || p.aa || ntOk || p.ride || nd || gn); ub.textContent = p.veh || p.aa || p.ride ? 'Bajar' : nv ? 'Subir' : 'Coger';
+  if (p.ride && p.alive) { _setTxt(pr, (input.touch ? 'Toca Bajar' : padX ? 'Pulsa X' : 'Pulsa E') + ' para bajar del camión'); _setHid(pr, false); }
+  else if (nv) { _setTxt(pr, (input.touch ? 'Toca Subir' : padX ? 'Pulsa X' : 'Pulsa E') + ' para ' + (nv.kind === 'truck' && nv.driver && !nv.driver.isPlayer ? (truckSeat(nv) < 0 ? 'subir: el camión va lleno' : 'subir a la caja de ' + nv.def.art + ', que conduce ' + nv.driver.name) : nv.def.verb + ' ' + nv.def.art + (nv.driver ? ': ' + nv.driver.name + ' se baja' : ''))); _setHid(pr, false); }
+  else if (nt) { _setTxt(pr, ntOk ? (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger la Thompson' : 'Una Thompson escondida: solo la pueden usar los legionarios'); _setHid(pr, false); }
+  else if (nd) { _setTxt(pr, (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger: ' + (GREN_TYPES[nd.id] || GREN_TYPES.lafitte).name); _setHid(pr, false); }
+  else if (!input.touch && !input.locked && !lockOff() && !(input.pad && pad.on) && !xr.on) { _setTxt(pr, 'Haz clic para capturar el ratón'); _setHid(pr, false); }
+  else if (gn) { _setTxt(pr, (input.touch ? 'Toca Coger' : padX ? 'Pulsa X' : 'Pulsa E') + ' para coger: ' + WEAPONS[gn.g.id].name); _setHid(pr, false); }
+  else _setHid(pr, true);
+  const ub = $('tbUse'); _setHid(ub, !(nv || p.veh || p.aa || ntOk || p.ride || nd || gn)); _setTxt(ub, p.veh || p.aa || p.ride ? 'Bajar' : nv ? 'Subir' : 'Coger');
   const fly = !!(p.alive && p.veh && p.veh.kind === 'plane'), fh = $('flyHud');
-  document.body.classList.toggle('fly', fly); fh.hidden = !fly;
+  if (uiTick._fly !== fly) { uiTick._fly = fly; document.body.classList.toggle('fly', fly); }
+  _setHid(fh, !fly);
   const moscaButton = $('tbMoscaCam'), camBtnOn = !!(moscaPilot() || (p.alive && p.aa));
-  moscaButton.hidden = !input.touch || xr.on || !camBtnOn;
-  moscaButton.setAttribute('aria-pressed', String(p.aa ? aaFirstPerson() : !!moscaCockpit()));
-  $('tbRec').hidden = !(opts.gyro && gyro.ok) || fly || !!(p.veh && p.veh.kind === 'truck');
+  _setHid(moscaButton, !input.touch || xr.on || !camBtnOn);
+  const apS = String(p.aa ? aaFirstPerson() : !!moscaCockpit());
+  if (moscaButton._ap !== apS) { moscaButton._ap = apS; moscaButton.setAttribute('aria-pressed', apS); }
+  _setHid($('tbRec'), !(opts.gyro && gyro.ok) || fly || !!(p.veh && p.veh.kind === 'truck'));
   if (fly) {
     const v = p.veh;
-    $('flySpd').textContent = Math.round(v.speed * 3.6) + ' km/h';
-    $('flyWarn').hidden = !(v.air && !v.falling && v.driver === p && (v.lift === undefined ? 1 : v.lift) < 0.75);
-    $('flyInfo').textContent = 'ALTITUD ' + Math.max(0, Math.round(v.y - Math.max(groundAt(v.x, v.z), waterY))) + ' m · MOTOR ' + Math.round(v.thr * 100) + ' %';
-    $('tbBomb').hidden = !v.def.bombs; $('tbBomb').textContent = 'Bomba ' + v.bombs;
+    _setTxt($('flySpd'), Math.round(v.speed * 3.6) + ' km/h');
+    _setHid($('flyWarn'), !(v.air && !v.falling && v.driver === p && (v.lift === undefined ? 1 : v.lift) < 0.75));
+    _setTxt($('flyInfo'), 'ALTITUD ' + Math.max(0, Math.round(v.y - Math.max(groundAt(v.x, v.z), waterY))) + ' m · MOTOR ' + Math.round(v.thr * 100) + ' %');
+    _setHid($('tbBomb'), !v.def.bombs); _setTxt($('tbBomb'), 'Bomba ' + v.bombs);
   }
   const cap = $('capture');
   if (near && !fly) {
-    const v = game.team === REP ? near.control : -near.control;
-    $('capName').textContent = (near.owner === game.team ? (near.contested ? 'Defiende ' : 'En tu poder: ') : 'Tomando ') + near.name;
-    $('capFill').style.width = ((v + 1) * 50).toFixed(0) + '%'; cap.hidden = false;
-  } else cap.hidden = true;
-  $('dmg').style.opacity = clamp(Math.max(game.dmgT, 0) * 0.75 + (p.alive ? clamp((40 - p.hp) / 80, 0, 0.45) : 0.7), 0, 0.9);
+    const v = game.team === REP ? near.control : -near.control, pct = ((v + 1) * 50).toFixed(0) + '%';
+    _setTxt($('capName'), (near.owner === game.team ? (near.contested ? 'Defiende ' : 'En tu poder: ') : 'Tomando ') + near.name);
+    const cf = $('capFill'); if (cf._w !== pct) { cf._w = pct; cf.style.width = pct; }
+    _setHid(cap, false);
+  } else _setHid(cap, true);
+  const dmgO = clamp(Math.max(game.dmgT, 0) * 0.75 + (p.alive ? clamp((40 - p.hp) / 80, 0, 0.45) : 0.7), 0, 0.9).toFixed(3);
+  const dmEl = $('dmg'); if (dmEl._op !== dmgO) { dmEl._op = dmgO; dmEl.style.opacity = dmgO; }
   if (scoreOn) renderScore();
   tagT -= 0.12;
   if (p.alive && !uiTick.towerTold && !p.veh) { const T = world.tower; if (Math.abs(p.x - T.x) < T.h && Math.abs(p.z - T.z) < T.h && p.y < T.yf + 1) { uiTick.towerTold = true; showHint('Campanario de Sant Pere: sube por la rampa que rodea el pilar hasta las campanas. Desde arriba se domina la plaza, y en una caja hay una Thompson escondida que pueden coger los legionarios.'); } }
   if (p.veh || p.aa || !p.alive) tag = null;
   else if (p.alive && tagT <= 0) { tagT = 0.12; const c = camBasis(), h = rayWorld(c.ex, c.ey, c.ez, c.fx, c.fy, c.fz, 140, p.team); tag = h.s ? h.s.name : null; }
 }
+const _projOut = [0, 0, 0];
 function project(x, y, z) {
   const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < 0.3) return null;
-  return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * cw, (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * ch, w];
+  _projOut[0] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * cw;
+  _projOut[1] = (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * ch;
+  _projOut[2] = w;
+  return _projOut;
 }
 function drawOverlay() {
   const c = ovc; c.setTransform(ovScale, 0, 0, ovScale, 0, 0); c.clearRect(0, 0, cw, ch);
@@ -13980,7 +14161,8 @@ function drawOverlay() {
   c.globalAlpha = 1;
   /* banderas */
   for (const f of FLAGS) {
-    const q = project(f.x, terrainH(f.x, f.z) + 10.2, f.z); if (!q) continue;
+    if (f.y === undefined) f.y = terrainH(f.x, f.z);
+    const q = project(f.x, f.y + 10.2, f.z); if (!q) continue;
     const d = Math.hypot(f.x - p.x, f.z - p.z), x = clamp(q[0], 24, cw - 24), y = clamp(q[1], safe.t + 64, ch - 120);
     c.globalAlpha = d < 22 ? 0.4 : 0.95;
     flagIcon(c, x - 12, y - 8, 24, 16, f.owner);
@@ -14974,7 +15156,7 @@ const PRELOAD = {
   groups: {
     core:     { label: 'Soldados y armas base', weight: 0.48, keys: ['rep', 'nat', 'armas', 'leg'], items: {} },
     vehicles: { label: 'Vehículos y aviación', weight: 0.30, keys: ['mosca', 'pz1', 't26n', 't26'], items: {} },
-    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24', 'tp:astra', 'tp:star', 'tp:hotch', 'tp:maxim'], items: {} },
+    weapons:  { label: 'Armas detalladas', weight: 0.14, keys: ['fpv:naranjero', 'fpv:lewis', 'fpv:dp27', 'tp:mauser93', 'tp:mosin', 'tp:tigre', 'tp:lewis', 'tp:dp27', 'tp:lafitte', 'tp:m24', 'tp:astra', 'tp:star', 'tp:hotch', 'tp:maxim', 'tp:breda30'], items: {} },
     textures: { label: 'Texturas del terreno', weight: 0.08, keys: Object.keys(PBR).flatMap(k => ['mat_' + k + '_c', 'mat_' + k + '_n']), items: {} }
   },
   initItems() {
