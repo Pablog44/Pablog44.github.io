@@ -3156,7 +3156,8 @@ const RELOAD_SND = {
   naranjero: { D: 2.8, ev: RS_SMG(1.03) },
   thompson: { D: 3.6, ev: [[0.40, 'click', 2200], [0.50, 'slide', 900, 600, 0.25], [1.10, 'rustle', 0.3], [1.70, 'slide', 600, 900, 0.22], [1.95, 'clank', 800], [1.96, 'thud', 220],
     [2.55, 'slide', 1500, 900, 0.12], [2.70, 'clank', 1200], [3.05, 'clank', 1700]] },
-  dp27: { D: 4.4, ev: RS_PAN(1) },
+  dp27: { D: 4.4, ev: [[0.45, 'click', 2150], [0.58, 'slide', 540, 360, 0.32], [1.45, 'rustle', 0.42], [2.38, 'slide', 420, 580, 0.26], [2.67, 'thud', 195], [2.68, 'clank', 740],
+    [2.93, 'thud', 240], [2.93, 'click', 2350], [2.94, 'clank', 960], [3.45, 'slide', 1480, 860, 0.20], [3.64, 'clank', 1150], [3.79, 'clank', 1560]] },
   lewis: { D: 4.0, ev: RS_PAN(0.9).map(e => [e[0] * 0.91, ...e.slice(1)]) },
   breda30: { D: 4.2, ev: [[0.40, 'click', 2100], [0.50, 'slide', 680, 960, 0.30], [0.83, 'clank', 740], [1.05, 'rustle', 0.34], [1.52, 'slide', 2250, 1420, 0.44], [1.56, 'rattle', 2680, 6, 0.068], [2.00, 'clank', 1120], [2.02, 'click', 2500],
     [2.18, 'slide', 1550, 2600, 0.28], [2.45, 'shell', 3850], [2.95, 'slide', 960, 620, 0.22], [3.15, 'clank', 680], [3.17, 'thud', 220], [3.19, 'click', 1950], [3.42, 'slide', 1650, 1020, 0.18], [3.60, 'clank', 1240], [3.68, 'slide', 1050, 1950, 0.10], [3.78, 'clank', 1580], [3.82, 'click', 2350]] },
@@ -12479,6 +12480,8 @@ async function fpvLoad(id) {
     if (F.tex) for (const im of g.j.images || []) if (new RegExp('^' + F.tex + '_\\dk\\.jpg$').test(im.uri || '')) im.uri = gfxTexName(F.tex);
     const M = await vmBuild(g, gfxTexCap());
     for (const k of ['Cadera', 'Apuntar', 'Recarga']) if (!M.clips[k]) throw new Error('falta el clip ' + k);
+    const nj = Math.max(0, ...(g.j.skins || []).map(s => s.joints.length));
+    if (nj > SK.nj) { SK.nj = nj; skProgram(); }
     F.P = vmState(M); F.Q = vmState(M); F.P.fid = 0; F.M = M;
     if (typeof PRELOAD !== 'undefined') PRELOAD.setItem('weapons', pk, 1, 'ok');
   } catch (e) {
@@ -12530,7 +12533,7 @@ function fpvDraw(id, camWorld, p, w, ws) {
   if (id === 'dp27' && C.Bipode && bip > 0) { const bi = M.ix.Bipode_I, bd = M.ix.Bipode_D; vmClip(M, P, 'Bipode', bip * C.Bipode.dur, i => i === bi || i === bd); }
   /* plato de la Lewis: un paso por cartucho gastado, con un giro corto tras cada disparo; al cambiarlo, el nuevo llega lleno */
   if (F.pan && M.ix.Tambor !== undefined && ws) {
-    const used = rel > 0.5 ? 0 : (w.mag - ws.ammo) - (since >= 0 && since < 0.06 ? 1 - since / 0.06 : 0);
+    const used = rel > (id === 'dp27' ? 0.40 : 0.5) ? 0 : (w.mag - ws.ammo) - (since >= 0 && since < 0.06 ? 1 - since / 0.06 : 0);
     vmSpinY(P, M.ix.Tambor, -used * Math.PI * 2 / F.pan);
   }
   vmWorld(M, P); P.fid++;
