@@ -182,7 +182,7 @@ h2{font-size:clamp(20px,2.4vw,25px);margin:0;letter-spacing:-.04em}
     <button class="pill-btn" id="logo" aria-haspopup="dialog" title="Abrir archivo completo de proyectos">
       <svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3z"/></svg>
       <span>Pablog44</span>
-      <span class="badge">20</span>
+      <span class="badge">22</span>
     </button>
     <div class="nav-group">
       <button class="pill-btn" id="themeBtn" aria-label="Cambiar entre tarde y noche" title="Cambiar luz: tarde / noche (también clic en la lámpara)">
@@ -289,21 +289,21 @@ const FEATURED = [
     tone: 659.25
   },
   {
-    id: 'organo',
-    name: 'Grand Orgue',
-    tag: 'Catedral · WebXR',
-    desc: 'Órgano monumental de 735 tubos acústicos para PC, móvil y realidad virtual.',
-    href: 'organo/',
-    cta: 'Entrar a la Catedral',
+    id: 'geo',
+    name: 'Jamnitzer · Partenón',
+    tag: 'Exposición 3D · VR',
+    desc: 'El Partenón de Atenas y 164 poliedros de Wenzel Jamnitzer (1568) en 3D y VR.',
+    href: 'geo/',
+    cta: 'Entrar al Partenón',
     tone: 698.46
   },
   {
-    id: 'billar',
-    name: 'Billar VR',
-    tag: 'Física 3D',
-    desc: 'Partidas de billar con física realista y soporte inmersivo en realidad virtual.',
-    href: 'billar/',
-    cta: 'Jugar al Billar',
+    id: 'luces',
+    name: 'Mil arcos',
+    tag: 'Luz y Música · 3D',
+    desc: 'Bosque de columnas y arcos de Córdoba iluminado en cinco conciertos visuales.',
+    href: 'luces/',
+    cta: 'Ver Mil arcos',
     tone: 783.99
   },
   {
@@ -334,6 +334,8 @@ const ARCHIVE_GROUPS = [
   {
     title: 'Más mundos y visores 3D',
     items: [
+      { name: 'Grand Orgue', sub: 'Órgano de catedral · VR', href: 'organo/' },
+      { name: 'Billar VR', sub: 'Física 3D', href: 'billar/' },
       { name: 'Gran Tour Minigolf', sub: 'Juego 3D', href: 'golf/' },
       { name: 'Hangar de Modelos', sub: 'Visor GLB 3D', href: 'gbl/' },
       { name: 'Nexus Villa', sub: 'FPS en la mansión', href: 'mansion/' },
@@ -524,7 +526,7 @@ function selectProject(newIdx, userTriggered = false) {
     if (userTriggered) {
       dismissHint();
       playClick('tick');
-      if (FEATURED[activeIndex].id === 'piano' || FEATURED[activeIndex].id === 'organo') {
+      if (FEATURED[activeIndex].id === 'piano' || FEATURED[activeIndex].id === 'luces') {
         playTone(FEATURED[activeIndex].tone, 0.26, 'sine', 0.03);
       }
     }
@@ -2597,183 +2599,420 @@ function buildPiano() {
   };
 }
 
-// 4. GRAND ORGUE — Gothic Cathedral Organ with 21 Pipes & Rose-Window Halo
-function buildOrgano() {
+// 4. JAMNITZER · PARTENÓN (geo/) — Polychrome Athens Parthenon + Golden Athena + Jamnitzer Polyhedra
+function buildPartenon() {
   const root = new THREE.Group();
 
-  // Carved walnut base & console
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.26), M.darkWood);
-  base.position.set(0, 0.11, -0.02); base.castShadow = true; base.receiveShadow = true;
-  root.add(base);
-
-  // 3 stepped manuals & bench
-  for (let m = 0; m < 3; m++) {
-    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.016, 0.055), M.cream);
-    kb.position.set(0, 0.13 + m * 0.024, 0.14 - m * 0.02);
-    root.add(kb);
+  // Procedural polychrome Doric frieze texture (royal-blue triglyphs & crimson metopes)
+  const [fc, fg] = makeCanvas(512, 64);
+  fg.fillStyle = '#8b2424';
+  fg.fillRect(0, 0, 512, 64);
+  for (let i = 0; i < 16; i++) {
+    const x = i * 32;
+    // Royal-blue triglyph block with 3 subtle vertical channels
+    fg.fillStyle = '#193b6e';
+    fg.fillRect(x, 0, 14, 64);
+    fg.fillStyle = '#0d2244';
+    fg.fillRect(x + 3, 6, 2, 52);
+    fg.fillRect(x + 8, 6, 2, 52);
+    // Tiny sculpted ivory-gold metope relief figure
+    fg.fillStyle = '#ebd9b3';
+    fg.fillRect(x + 20, 18, 6, 28);
+    fg.beginPath(); fg.arc(x + 23, 14, 4, 0, Math.PI * 2); fg.fill();
   }
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.07, 0.08), M.walnut);
-  bench.position.set(0, 0.035, 0.27); bench.castShadow = true;
-  root.add(bench);
+  fg.fillStyle = '#e7d7b8';
+  fg.fillRect(0, 0, 512, 6);
+  fg.fillRect(0, 58, 512, 6);
+  const friezeTex = new THREE.CanvasTexture(fc);
+  friezeTex.colorSpace = THREE.SRGBColorSpace;
+  friezeTex.wrapS = THREE.RepeatWrapping;
 
-  // Upper Gothic wooden casing frame
-  const upperCase = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.18), M.darkWood);
-  upperCase.position.set(0, 0.45, -0.06); upperCase.castShadow = true;
-  root.add(upperCase);
+  const marbleMat = new THREE.MeshStandardMaterial({ color: '#f1e7d2', roughness: 0.48, metalness: 0.04 });
+  const marbleWarm = new THREE.MeshStandardMaterial({ color: '#dfd0b4', roughness: 0.56, metalness: 0.04 });
+  const crimsonMat = new THREE.MeshStandardMaterial({ color: '#781d1d', roughness: 0.65 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#9c4b34', roughness: 0.62 });
+  const friezeMat = new THREE.MeshStandardMaterial({ map: friezeTex, roughness: 0.52 });
 
-  // Golden cornice trims
-  const midTrim = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.03, 0.22), M.agedBrass);
-  midTrim.position.set(0, 0.225, -0.04);
-  root.add(midTrim);
+  // Warm Attic limestone circular plaza
+  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.53, 0.042, 36), new THREE.MeshStandardMaterial({ color: '#c8b698', roughness: 0.82 }));
+  plaza.position.y = 0.021; plaza.receiveShadow = true;
+  root.add(plaza);
 
-  // 21 Graduated Acoustic Organ Pipes across 3 iconic towers!
-  const pipes = [];
-  const addPipe = (x, h, r, z, mat) => {
-    const g = new THREE.Group();
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.94, h, 10), mat);
-    cyl.position.y = h * 0.5 + 0.06;
-    const foot = new THREE.Mesh(new THREE.ConeGeometry(r * 0.94, 0.06, 8), M.agedBrass);
-    foot.rotation.x = Math.PI; foot.position.y = 0.03;
-    g.add(cyl, foot);
-    g.position.set(x, 0.23, z);
-    g.castShadow = true;
-    root.add(g);
-    pipes.push({ mesh: g, baseY: 0.23, phase: x * 8 });
-  };
-
-  for (let i = -8; i <= 8; i++) {
-    const x = i * 0.038;
-    const distCenter = Math.abs(i);
-    let h;
-    if (distCenter <= 2) h = 0.56 - distCenter * 0.055; // Central tall tower
-    else if (distCenter >= 6) h = 0.48 - Math.abs(distCenter - 7) * 0.04; // Outer flanking towers
-    else h = 0.30 + (distCenter - 3) * 0.035; // Inner flats
-    const r = distCenter <= 2 || distCenter >= 6 ? 0.017 : 0.013;
-    const z = distCenter <= 2 || distCenter >= 6 ? 0.055 : 0.025;
-    addPipe(x, h, r, z, i % 2 === 0 ? M.silver : M.brass);
+  // 3-step Pentelic marble stylobate
+  const steps = [
+    [0.70, 0.024, 0.50, 0.054],
+    [0.65, 0.024, 0.45, 0.078],
+    [0.60, 0.024, 0.40, 0.102]
+  ];
+  for (const [w, h, d, y] of steps) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), marbleWarm);
+    st.position.set(0, y, -0.05); st.castShadow = true; st.receiveShadow = true;
+    root.add(st);
   }
 
-  // Glowing Cathedral Rose-Window Halo behind the organ
-  const roseMat = new THREE.MeshBasicMaterial({ color: '#ffbb5c', transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-  const roseHalo = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), roseMat);
-  roseHalo.position.set(0, 0.56, -0.17);
-  root.add(roseHalo);
+  // Peristyle Doric Colonnade (8 front + 8 back + 4 flank columns = 20 columns via InstancedMesh!)
+  const colPositions = [];
+  for (let i = 0; i < 8; i++) {
+    const x = -0.255 + (i / 7) * 0.51;
+    colPositions.push([x, 0.125]);  // Front facade
+    colPositions.push([x, -0.225]); // Rear facade
+  }
+  for (const z of [-0.11, 0.01]) {
+    colPositions.push([-0.255, z]);
+    colPositions.push([ 0.255, z]);
+  }
+  const shaftGeo = new THREE.CylinderGeometry(0.0155, 0.0195, 0.245, 10);
+  const capGeo = new THREE.BoxGeometry(0.046, 0.020, 0.046);
+  const shafts = new THREE.InstancedMesh(shaftGeo, marbleMat, colPositions.length);
+  const caps = new THREE.InstancedMesh(capGeo, marbleMat, colPositions.length);
+  shafts.castShadow = true; shafts.receiveShadow = true;
+  caps.castShadow = true;
+  const cd = new THREE.Object3D();
+  colPositions.forEach(([cx, cz], idx) => {
+    cd.position.set(cx, 0.236, cz); cd.updateMatrix(); shafts.setMatrixAt(idx, cd.matrix);
+    cd.position.set(cx, 0.365, cz); cd.updateMatrix(); caps.setMatrixAt(idx, cd.matrix);
+  });
+  shafts.instanceMatrix.needsUpdate = true;
+  caps.instanceMatrix.needsUpdate = true;
+  root.add(shafts, caps);
 
-  const roseRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.01, 8, 24), M.brass);
-  roseRing.position.set(0, 0.56, -0.165);
-  root.add(roseRing);
+  // Inner Cella + Open Sanctuary Doorway + Radiant Golden Athena Parthenos
+  const cella = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.25, 0.25), marbleWarm);
+  cella.position.set(0, 0.24, -0.06); cella.castShadow = true;
+  root.add(cella);
+
+  const doorRecess = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.20, 0.02), new THREE.MeshStandardMaterial({ color: '#1b110d', roughness: 0.9 }));
+  doorRecess.position.set(0, 0.215, 0.062);
+  root.add(doorRecess);
+
+  const athenaGlowMat = new THREE.MeshStandardMaterial({ color: '#ffe38d', emissive: '#ffad33', emissiveIntensity: 0.95, roughness: 0.22, metalness: 0.85 });
+  const athena = new THREE.Group();
+  athena.position.set(0, 0.125, 0.072);
+  const aBody = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.024, 0.12, 10), athenaGlowMat);
+  aBody.position.y = 0.06;
+  const aHead = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), athenaGlowMat);
+  aHead.position.y = 0.132;
+  const aShield = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 12), M.brass);
+  aShield.rotation.x = Math.PI / 2; aShield.position.set(0.024, 0.055, 0.01);
+  athena.add(aBody, aHead, aShield);
+  root.add(athena);
+
+  // Entablature: Architrave + Polychrome Triglyph/Metope Frieze + Cornice
+  const architrave = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.026, 0.40), marbleMat);
+  architrave.position.set(0, 0.388, -0.05); architrave.castShadow = true;
+  const frieze = new THREE.Mesh(new THREE.BoxGeometry(0.576, 0.036, 0.396), friezeMat);
+  frieze.position.set(0, 0.418, -0.05);
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.020, 0.43), marbleMat);
+  cornice.position.set(0, 0.445, -0.05); cornice.castShadow = true;
+  root.add(architrave, frieze, cornice);
+
+  // Sculpted Triangular Pediment with Crimson Tympanum & Pitched Roof
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-0.305, 0); pedShape.lineTo(0.305, 0); pedShape.lineTo(0, 0.115); pedShape.closePath();
+  const pedGeo = new THREE.ExtrudeGeometry(pedShape, { depth: 0.41, bevelEnabled: false });
+  pedGeo.translate(0, 0, -0.205);
+  const pediment = new THREE.Mesh(pedGeo, marbleMat);
+  pediment.position.set(0, 0.455, -0.05); pediment.castShadow = true;
+  root.add(pediment);
+
+  // Recessed crimson tympanum + miniature sculpted golden-cream figures on front facade
+  const tympShape = new THREE.Shape();
+  tympShape.moveTo(-0.245, 0.008); tympShape.lineTo(0.245, 0.008); tympShape.lineTo(0, 0.094); tympShape.closePath();
+  const tymp = new THREE.Mesh(new THREE.ShapeGeometry(tympShape), crimsonMat);
+  tymp.position.set(0, 0.455, 0.157);
+  root.add(tymp);
+
+  for (let i = -3; i <= 3; i++) {
+    const h = 0.056 - Math.abs(i) * 0.011;
+    const fig = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, h, 6), marbleMat);
+    fig.position.set(i * 0.044, 0.464 + h * 0.5, 0.163);
+    root.add(fig);
+  }
+
+  // Pitched terracotta-marble roof panels + Golden Acroteria ornaments
+  const slopeLen = Math.hypot(0.32, 0.12);
+  const slopeAng = Math.atan2(0.118, 0.31);
+  for (const sgn of [-1, 1]) {
+    const rSlab = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.016, 0.44), roofMat);
+    rSlab.position.set(sgn * 0.156, 0.518, -0.05);
+    rSlab.rotation.z = -sgn * slopeAng;
+    rSlab.castShadow = true;
+    root.add(rSlab);
+  }
+  const apexAcro = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), M.brass);
+  apexAcro.scale.set(0.9, 1.35, 0.4); apexAcro.position.set(0, 0.598, 0.155);
+  root.add(apexAcro);
+  for (const sx of [-0.305, 0.305]) {
+    const wingAcro = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.042, 6), M.brass);
+    wingAcro.position.set(sx, 0.478, 0.155);
+    root.add(wingAcro);
+  }
+
+  // Jamnitzer's Iconic Golden Polyhedral Wreaths / Stellated Sculptures flanking the front steps!
+  const polySculpts = [];
+  for (const [px, dir] of [[-0.22, 1], [0.22, -1]]) {
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.08), M.darkTeal);
+    ped.position.set(px, 0.058, 0.295); ped.castShadow = true;
+    root.add(ped);
+
+    const wreath = new THREE.Group();
+    wreath.position.set(px, 0.145, 0.295);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 12), M.brass);
+    const starA = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), marbleMat);
+    const starB = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), M.brass);
+    starB.rotation.set(Math.PI / 4, Math.PI / 4, 0);
+    wreath.add(ring, starA, starB);
+    root.add(wreath);
+    polySculpts.push({ mesh: wreath, dir });
+  }
+
+  // Two flickering warm sanctuary torches flanking the steps
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#ffcb62' });
+  const flames = [];
+  for (const tx of [-0.095, 0.095]) {
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.011, 0.09, 8), M.agedBrass);
+    stand.position.set(tx, 0.088, 0.305);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.036, 7), flameMat);
+    fl.position.set(tx, 0.148, 0.305);
+    root.add(stand, fl);
+    flames.push(fl);
+  }
+
+  // Warm inner temple glow illuminating Athena & the front Doric columns
+  const templeLight = new THREE.PointLight('#ffbd58', 0.55, 1.8, 1.8);
+  templeLight.position.set(0, 0.24, 0.18);
+  root.add(templeLight);
 
   return {
     root,
     update(t, nightVal) {
-      roseHalo.rotation.z = t * 0.18;
-      roseMat.opacity = (0.28 + nightVal * 0.32) + Math.sin(t * 2.4) * 0.09;
-      const sc = 0.96 + Math.sin(t * 2.4) * 0.06;
-      roseHalo.scale.setScalar(sc);
-      for (let i = 0; i < pipes.length; i++) {
-        pipes[i].mesh.scale.y = 1 + Math.max(0, Math.sin(t * 3.1 + pipes[i].phase)) * 0.022;
+      for (let i = 0; i < polySculpts.length; i++) {
+        polySculpts[i].mesh.rotation.y = t * 0.65 * polySculpts[i].dir;
+        polySculpts[i].mesh.rotation.x = Math.sin(t * 0.9 + i) * 0.18;
       }
+      const flk = 0.88 + Math.sin(t * 9.5) * 0.12;
+      flames.forEach((f, idx) => {
+        const s = 0.88 + Math.sin(t * 11 + idx * 2.3) * 0.22;
+        f.scale.set(0.95, s, 0.95);
+      });
+      athenaGlowMat.emissiveIntensity = (0.75 + nightVal * 1.45) * flk;
+      templeLight.intensity = (0.38 + nightVal * 1.25) * flk;
     }
   };
 }
 
-// 5. BILLAR VR — Walnut & Brass Table + Animated Cue Strike & Caroming Balls
-function buildBillar() {
+// 5. MIL ARCOS (luces/) — Hypostyle Forest of Columns, Córdoba Striped Arches & 320 Musical Concert Lights!
+function buildMilArcos() {
   const root = new THREE.Group();
 
-  // 4 legs
-  for (const [lx, lz] of [[-0.36, -0.20], [0.36, -0.20], [-0.36, 0.20], [0.36, 0.20]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, 0.22, 10), M.darkWood);
-    leg.position.set(lx, 0.11, lz); leg.castShadow = true;
-    root.add(leg);
+  // Procedural Córdoba alternating red-brick & warm-ochre arch voussoir stripe texture!
+  const [ac, ag] = makeCanvas(256, 32);
+  const segs = 12;
+  for (let i = 0; i < segs; i++) {
+    ag.fillStyle = i % 2 === 0 ? '#94211b' : '#d6bc90';
+    ag.fillRect((i / segs) * 256, 0, 256 / segs + 1, 32);
+  }
+  const archTex = new THREE.CanvasTexture(ac);
+  archTex.colorSpace = THREE.SRGBColorSpace;
+  archTex.wrapS = THREE.RepeatWrapping;
+
+  const archMat = new THREE.MeshStandardMaterial({ map: archTex, roughness: 0.58, metalness: 0.08 });
+  const colShaftMat = new THREE.MeshStandardMaterial({ color: '#3b2b24', roughness: 0.36, metalness: 0.22 });
+  const capMat = new THREE.MeshStandardMaterial({ color: '#c89b5a', roughness: 0.44, metalness: 0.35 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: '#140f0d', roughness: 0.20, metalness: 0.28 });
+
+  // Polished dark cathedral floor disc (catches rich concert light reflections!)
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.52, 0.044, 36), floorMat);
+  floor.position.y = 0.022; floor.receiveShadow = true;
+  root.add(floor);
+
+  // Grid of 16 symmetrical columns (4 aisles x 4 rows) inside the circular plinth via InstancedMesh!
+  const xs = [-0.27, -0.09, 0.09, 0.27];
+  const zs = [-0.27, -0.09, 0.09, 0.27];
+  const colPts = [];
+  for (const x of xs) {
+    for (const z of zs) {
+      if (Math.hypot(x, z) < 0.44) colPts.push([x, z]);
+    }
   }
 
-  // Walnut outer table frame
-  const tableBody = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.085, 0.48), M.walnut);
-  tableBody.position.y = 0.25; tableBody.castShadow = true; tableBody.receiveShadow = true;
-  root.add(tableBody);
+  const colGeo = new THREE.CylinderGeometry(0.016, 0.018, 0.22, 10);
+  const capGeo = new THREE.BoxGeometry(0.052, 0.026, 0.052);
+  const pierGeo = new THREE.BoxGeometry(0.026, 0.125, 0.026);
+  const colMesh = new THREE.InstancedMesh(colGeo, colShaftMat, colPts.length);
+  const capMesh = new THREE.InstancedMesh(capGeo, capMat, colPts.length);
+  const pierMesh = new THREE.InstancedMesh(pierGeo, archMat, colPts.length);
+  colMesh.castShadow = true; colMesh.receiveShadow = true;
+  capMesh.castShadow = true;
+  const dm = new THREE.Object3D();
+  colPts.forEach(([x, z], idx) => {
+    dm.position.set(x, 0.154, z); dm.updateMatrix(); colMesh.setMatrixAt(idx, dm.matrix);
+    dm.position.set(x, 0.272, z); dm.updateMatrix(); capMesh.setMatrixAt(idx, dm.matrix);
+    dm.position.set(x, 0.348, z); dm.updateMatrix(); pierMesh.setMatrixAt(idx, dm.matrix);
+  });
+  colMesh.instanceMatrix.needsUpdate = true;
+  capMesh.instanceMatrix.needsUpdate = true;
+  pierMesh.instanceMatrix.needsUpdate = true;
+  root.add(colMesh, capMesh, pierMesh);
 
-  // Emerald-teal playing baize felt
-  const felt = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.015, 0.38), M.felt);
-  felt.position.y = 0.296; felt.receiveShadow = true;
-  root.add(felt);
+  // Double-tiered iconic red-and-cream striped Córdoba arches spanning along X and Z!
+  const lowerArchGeo = new THREE.TorusGeometry(0.09, 0.0135, 7, 16, Math.PI);
+  const upperArchGeo = new THREE.TorusGeometry(0.09, 0.0155, 7, 16, Math.PI);
+  const archCenters = [];
 
-  // 4 cushion rails
-  const addRail = (w, d, x, z) => {
-    const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.032, d), M.darkWood);
-    r.position.set(x, 0.305, z); r.castShadow = true;
-    root.add(r);
+  const addArchPair = (cx, cz, rotY) => {
+    const aLo = new THREE.Mesh(lowerArchGeo, archMat);
+    aLo.position.set(cx, 0.268, cz);
+    aLo.rotation.y = rotY;
+    const aHi = new THREE.Mesh(upperArchGeo, archMat);
+    aHi.position.set(cx, 0.365, cz);
+    aHi.rotation.y = rotY;
+    root.add(aLo, aHi);
+    archCenters.push({ x: cx, z: cz, rotY });
   };
-  addRail(0.78, 0.042, 0, -0.215);
-  addRail(0.78, 0.042, 0, 0.215);
-  addRail(0.042, 0.46, -0.395, 0);
-  addRail(0.042, 0.46, 0.395, 0);
 
-  // 6 dark pockets with brass corner collars
-  const pocketMat = new THREE.MeshBasicMaterial({ color: '#030d10' });
-  for (const [px, pz] of [[-0.365, -0.185], [0, -0.195], [0.365, -0.185], [-0.365, 0.185], [0, 0.195], [0.365, 0.185]]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 12), pocketMat);
-    p.position.set(px, 0.305, pz);
-    root.add(p);
+  // Arches running along X (facing the viewer — iconic receding Córdoba arcades!)
+  for (let zi = 0; zi < zs.length; zi++) {
+    for (let xi = 0; xi < xs.length - 1; xi++) {
+      const cx = (xs[xi] + xs[xi + 1]) * 0.5;
+      const cz = zs[zi];
+      if (Math.hypot(cx, cz) < 0.38) addArchPair(cx, cz, 0);
+    }
+  }
+  // Transverse arches running along Z (depth colonnade aisles!)
+  for (let xi = 0; xi < xs.length; xi++) {
+    for (let zi = 0; zi < zs.length - 1; zi++) {
+      const cx = xs[xi];
+      const cz = (zs[zi] + zs[zi + 1]) * 0.5;
+      if (Math.hypot(cx, cz) < 0.38) addArchPair(cx, cz, Math.PI / 2);
+    }
   }
 
-  // Glossy billiard balls
-  const makeBall = col => {
-    const b = new THREE.Mesh(
-      new THREE.SphereGeometry(0.024, 16, 12),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.12, metalness: 0.08 })
-    );
-    b.position.y = 0.326; b.castShadow = true;
-    root.add(b);
-    return b;
-  };
-  const cueBall = makeBall('#fff8ea');
-  const b8 = makeBall('#161b20');
-  const bRed = makeBall('#d94b34');
-  const bYel = makeBall('#f5bd38');
-  const bBlu = makeBall('#2979b8');
-  const bGrn = makeBall('#2ba368');
+  // Subtle gilded Andalusian star-vault rib medallion crowning the center bay
+  const vaultStar = new THREE.Group();
+  vaultStar.position.set(0, 0.465, 0);
+  for (let i = 0; i < 4; i++) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.008, 0.009), M.brass);
+    rib.rotation.y = (i / 4) * Math.PI;
+    vaultStar.add(rib);
+  }
+  const vaultRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.006, 6, 20), M.brass);
+  vaultRing.rotation.x = Math.PI / 2;
+  vaultStar.add(vaultRing);
+  root.add(vaultStar);
 
-  // Tapered wooden pool cue
-  const cue = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.012, 0.44, 10), M.cream);
-  cue.rotation.z = Math.PI / 2;
-  cue.position.set(-0.46, 0.34, 0);
-  cue.rotation.y = 0.04;
-  cue.castShadow = true;
-  root.add(cue);
+  // 320 Musical Concert Fairy Lights wrapped around every column & striped arch (1 single Points draw call!)
+  const lightPositions = [];
+  const lightMeta = []; // { z, y, phase, kind }
+
+  // 1) Fairy lights spiraling around every column shaft
+  for (const [cx, cz] of colPts) {
+    for (let k = 0; k < 8; k++) {
+      const u = k / 7;
+      const ang = u * Math.PI * 3.8 + (cx + cz) * 12;
+      const lx = cx + Math.cos(ang) * 0.024;
+      const ly = 0.075 + u * 0.205;
+      const lz = cz + Math.sin(ang) * 0.024;
+      lightPositions.push(lx, ly, lz);
+      lightMeta.push({ z: lz, y: ly, phase: (cx * 7 + cz * 9 + k * 0.6), kind: 0 });
+    }
+  }
+  // 2) Lights tracing every lower & upper Córdoba striped arch curve + draped light curtains!
+  for (const ar of archCenters) {
+    for (const tierY of [0.268, 0.365]) {
+      for (let s = 1; s <= 5; s++) {
+        const ang = (s / 6) * Math.PI;
+        const dx = Math.cos(ang) * 0.095;
+        const dy = Math.sin(ang) * 0.095;
+        const lx = ar.x + (ar.rotY === 0 ? dx : 0);
+        const lz = ar.z + (ar.rotY === 0 ? 0 : dx);
+        const ly = tierY + dy;
+        lightPositions.push(lx, ly, lz);
+        lightMeta.push({ z: lz, y: ly, phase: (ar.x * 11 + ar.z * 11 + s), kind: tierY > 0.3 ? 2 : 1 });
+      }
+    }
+    // Hanging vertical fairy-light curtain strands draping down from the arch soffits (signature Mil arcos look!)
+    for (let h = 0; h < 3; h++) {
+      const hy = 0.25 - h * 0.052;
+      const off = (h - 1) * 0.025;
+      const lx = ar.x + (ar.rotY === 0 ? off : 0);
+      const lz = ar.z + (ar.rotY === 0 ? 0 : off);
+      lightPositions.push(lx, hy, lz);
+      lightMeta.push({ z: lz, y: hy, phase: (ar.x * 15 - ar.z * 13 + h * 1.3), kind: 2 });
+    }
+  }
+
+  const pCount = lightMeta.length;
+  const pColors = new Float32Array(pCount * 3);
+  const lightsGeo = new THREE.BufferGeometry();
+  lightsGeo.setAttribute('position', new THREE.Float32BufferAttribute(lightPositions, 3));
+  lightsGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+
+  const lightsMat = new THREE.PointsMaterial({
+    map: dustTex,
+    size: 0.088,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.98,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const concertPoints = new THREE.Points(lightsGeo, lightsMat);
+  root.add(concertPoints);
+
+  // Inner concert PointLight + warm golden floor reflection synchronized with the musical light waves!
+  const concertLight = new THREE.PointLight('#ffbb4a', 0.9, 2.2, 1.65);
+  concertLight.position.set(0, 0.28, 0.05);
+  root.add(concertLight);
+
+  const floorGlowMat = new THREE.MeshBasicMaterial({
+    map: dustTex, color: '#ffae44', transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), floorGlowMat);
+  floorGlow.rotation.x = -Math.PI / 2;
+  floorGlow.position.y = 0.047;
+  root.add(floorGlow);
+
+  // Concert palette: warm amber gold, fiery crimson-orange, starlight ivory & occasional electric cyan accent
+  const cGold  = new THREE.Color('#ffbe42');
+  const cWarm  = new THREE.Color('#fff4d6');
+  const cRed   = new THREE.Color('#ff4828');
+  const cCyan  = new THREE.Color('#70e6ff');
+  const tmpC   = new THREE.Color();
 
   return {
     root,
-    update(t) {
-      const cyc = (t * 0.48) % 1; // 0..1 smooth choreographed shot loop
-      if (cyc < 0.22) {
-        // Draw back cue & strike
-        const p = cyc / 0.22;
-        const pullback = Math.sin(p * Math.PI);
-        cue.position.x = -0.45 - pullback * 0.12;
-        cueBall.position.set(-0.20, 0.326, 0);
-        b8.position.set(0.14, 0.326, 0.0);
-        bRed.position.set(0.185, 0.326, 0.028);
-        bYel.position.set(0.185, 0.326, -0.028);
-        bBlu.position.set(0.23, 0.326, 0.0);
-        bGrn.position.set(0.23, 0.326, 0.055);
-      } else if (cyc < 0.42) {
-        // Cue ball races to triangle
-        const p = (cyc - 0.22) / 0.20;
-        cue.position.x = -0.45;
-        cueBall.position.set(-0.20 + p * 0.30, 0.326, 0);
-      } else {
-        // Scatter + graceful elastic ease back
-        const p = (cyc - 0.42) / 0.58;
-        const out = Math.sin(p * Math.PI);
-        cue.position.x = -0.45;
-        cueBall.position.set(0.10 - out * 0.26, 0.326, out * 0.11);
-        b8.position.set(0.14 + out * 0.14, 0.326, -out * 0.12);
-        bRed.position.set(0.185 + out * 0.12, 0.326, 0.028 + out * 0.11);
-        bYel.position.set(0.185 - out * 0.08, 0.326, -0.028 - out * 0.10);
-        bBlu.position.set(0.23 + out * 0.09, 0.326, out * 0.05);
-        bGrn.position.set(0.23 - out * 0.16, 0.326, 0.055 + out * 0.08);
+    update(t, nightVal) {
+      // Rhythmic concert pulse wave (~148 BPM feel inspired by Capricho n.º 24!)
+      const beat = 0.72 + 0.28 * Math.pow(Math.max(0, Math.sin(t * 7.6)), 2);
+      const moodWave = 0.5 + 0.5 * Math.sin(t * 0.55); // smoothly alternates warm gold-crimson & shimmering ivory-cyan highlights
+      const colAttr = lightsGeo.attributes.color;
+      const arr = colAttr.array;
+
+      for (let i = 0; i < pCount; i++) {
+        const m = lightMeta[i];
+        const wave = 0.5 + 0.5 * Math.sin(t * 4.4 - m.z * 9.5 + m.y * 5.0);
+        const tw = 0.6 + 0.4 * Math.sin(t * 6.5 + m.phase);
+        const br = THREE.MathUtils.clamp((0.35 + wave * 0.65) * tw * beat * (0.85 + nightVal * 0.5), 0.15, 1.35);
+
+        if (m.kind === 2) {
+          tmpC.copy(cGold).lerp(moodWave > 0.65 ? cCyan : cWarm, wave * 0.65);
+        } else if (m.kind === 1) {
+          tmpC.copy(cRed).lerp(cGold, wave * 0.78);
+        } else {
+          tmpC.copy(cWarm).lerp(cGold, 0.55);
+        }
+        arr[i * 3]     = Math.min(1, tmpC.r * br);
+        arr[i * 3 + 1] = Math.min(1, tmpC.g * br);
+        arr[i * 3 + 2] = Math.min(1, tmpC.b * br);
       }
+      colAttr.needsUpdate = true;
+
+      concertLight.color.copy(cGold).lerp(cRed, (1 - moodWave) * 0.35);
+      concertLight.intensity = (0.70 + nightVal * 2.1) * beat;
+      floorGlowMat.color.copy(concertLight.color);
+      floorGlowMat.opacity = (0.26 + nightVal * 0.42) * beat;
+      lightsMat.size = 0.082 + nightVal * 0.028 + (beat - 0.72) * 0.032;
     }
   };
 }
@@ -3081,7 +3320,7 @@ function buildDron() {
   };
 }
 
-const builders = [buildCasaBrisa, buildTresIslas, buildPiano, buildOrgano, buildBillar, buildT26Guerra, buildDron];
+const builders = [buildCasaBrisa, buildTresIslas, buildPiano, buildPartenon, buildMilArcos, buildT26Guerra, buildDron];
 const stations = [];
 
 builders.forEach((buildFn, idx) => {
@@ -3273,7 +3512,7 @@ canvas.addEventListener('pointermove', e => {
         label = hit.index === activeIndex ? `${p.name} · Clic para ver enlace` : `${p.name} · Clic para girar`;
       } else if (hit.type === 'lamp') label = isNight ? 'Lámpara · Volver a tarde' : 'Lámpara · Modo noche';
       else if (hit.type === 'clock') label = 'Reloj del taller · Hora local';
-      else if (hit.type === 'shelf') label = 'Estantería · Archivo completo (20)';
+      else if (hit.type === 'shelf') label = 'Estantería · Archivo completo (22)';
       else if (hit.type === 'fishbowl') label = 'Pecera 404 · Haz clic para saltar';
       else if (hit.type === 'seasonal') label = seasonalHoverLabel;
       else if (hit.type === 'plant') label = 'Brisa mediterránea';
