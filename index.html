@@ -34,8 +34,8 @@
   --ui-bottom:clamp(16px,3.2vh,36px);
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#04151b;color:var(--shell);font-family:Brisa,system-ui,-apple-system,sans-serif;font-weight:800;-webkit-font-smoothing:antialiased}
-main{position:relative;width:100%;height:100dvh;min-height:360px;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#082b35 0%,#154350 42%,#04161d 60%,#021016 100%)}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#04151b;color:var(--shell);font-family:Brisa,system-ui,-apple-system,sans-serif;font-weight:800;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+main{position:relative;width:100%;height:100dvh;min-height:320px;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#082b35 0%,#154350 42%,#04161d 60%,#021016 100%)}
 #viewport{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .55s cubic-bezier(.22,1,.36,1)}
 #viewport.ready{opacity:1}
 #viewport.dragging{cursor:grabbing}
@@ -49,7 +49,7 @@ button:active,a:active{transform:scale(.96)}
 svg{width:20px;height:20px;display:block;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
 /* Top Navigation (matching 404.html) */
-nav{position:absolute;top:calc(var(--edge)*.78 + env(safe-area-inset-top));left:var(--edge);right:var(--edge);display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;z-index:10}
+nav{position:absolute;top:calc(var(--edge)*.78 + env(safe-area-inset-top));left:calc(var(--edge) + env(safe-area-inset-left));right:calc(var(--edge) + env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;z-index:10}
 .nav-group{display:flex;align-items:center;gap:9px;pointer-events:none}
 .pill-btn{pointer-events:auto;background:var(--glass);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);border:1px solid #ffffff2e;border-radius:32px;display:inline-flex;align-items:center;justify-content:center;height:44px;width:44px;color:var(--shell);box-shadow:0 8px 24px #0000002b}
 .pill-btn:hover{background:#11394a;border-color:#ffdf9c55}
@@ -127,22 +127,40 @@ h2{font-size:clamp(20px,2.4vw,25px);margin:0;letter-spacing:-.04em}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 @media (max-aspect-ratio:1/1){
-  .stage-ui{top:58%;padding:6px 16px calc(24px + env(safe-area-inset-bottom));gap:10px}
-  .hint{bottom:calc(6px + env(safe-area-inset-bottom));font-size:10.5px;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
-  h1{font-size:clamp(28px,8.2vw,44px)}
-  .desc{font-size:13.5px;max-width:34ch}
-  .cta,.cta-ghost{height:46px;font-size:14px}
-  .cta{padding:0 20px}
+  .stage-ui{top:57%;padding:6px 14px calc(22px + env(safe-area-inset-bottom));gap:clamp(6px,1.4vh,11px)}
+  .hint{bottom:calc(5px + env(safe-area-inset-bottom));font-size:10.5px;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  h1{font-size:clamp(24px,7.6vw,42px)}
+  .desc{font-size:clamp(12.5px,3.4vw,14px);max-width:34ch}
+  .cta,.cta-ghost{height:44px;font-size:13.5px}
+  .cta{padding:0 18px}
+  .cta-ghost{padding:0 15px}
   .proj-grid{grid-template-columns:1fr}
-  nav{top:calc(14px + env(safe-area-inset-top))}
+  nav{top:calc(12px + env(safe-area-inset-top))}
+}
+@media (max-aspect-ratio:1/1) and (max-height:700px){
+  .stage-ui{top:55%;gap:6px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  h1{font-size:clamp(22px,6.8vw,32px)}
+  .desc{font-size:12px;line-height:1.3}
+  .cta,.cta-ghost{height:40px;font-size:13px}
+  .pill-btn{height:38px;width:38px}
+  #logo{font-size:13.5px;padding:0 12px}
+  .hint{display:none}
+}
+@media (max-width:360px){
+  .actions{gap:7px}
+  .cta,.cta-ghost{padding:0 13px;font-size:12.5px;gap:7px}
+  #logo .badge{display:none}
 }
 @media (max-height:540px) and (orientation:landscape){
-  .stage-ui{top:58%;gap:6px;padding-bottom:10px}
+  .stage-ui{top:56%;gap:5px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
   .desc{display:none}
-  h1{font-size:clamp(20px,5.5vh,30px)}
-  .cta,.cta-ghost{height:38px;font-size:13px;padding:0 16px}
+  .eyebrow{font-size:10px}
+  h1{font-size:clamp(19px,5.4vh,28px)}
+  .cta,.cta-ghost{height:36px;font-size:12.5px;padding:0 15px}
+  .dial-bar{padding:3px 6px}
+  .dial-arrow{width:26px;height:26px}
   .pill-btn{height:36px;width:36px}
-  #logo{font-size:13px;padding:0 12px}
+  #logo{font-size:12.5px;padding:0 11px}
   .hint{display:none}
 }
 @media (prefers-reduced-motion:reduce){
@@ -453,8 +471,14 @@ function playClick(kind = 'tick') {
     playTone(784, 0.24, 'sine', 0.035);
     setTimeout(() => playTone(1174.66, 0.28, 'sine', 0.024), 70);
   } else if (kind === 'fish') {
-    playTone(620, 0.08, 'sine', 0.035);
-    setTimeout(() => playTone(940, 0.12, 'sine', 0.03), 65);
+    playTone(540, 0.07, 'sine', 0.032);
+    setTimeout(() => playTone(880, 0.09, 'sine', 0.028), 55);
+    setTimeout(() => playTone(1240, 0.06, 'triangle', 0.018), 115);
+  } else if (kind === 'splash') {
+    playTone(390, 0.06, 'sine', 0.022);
+    setTimeout(() => playTone(680, 0.08, 'sine', 0.018), 45);
+  } else if (kind === 'festive') {
+    [784, 987.77, 1174.66, 1567.98].forEach((f, idx) => setTimeout(() => playTone(f, 0.22, 'sine', 0.026), idx * 65));
   }
 }
 
@@ -920,10 +944,12 @@ function addContactShadow(parent, x, z, sx, sz = sx, y = 0.004) {
 const hemiLight = new THREE.HemisphereLight('#ffe9cc', '#0c303d', 1.05);
 scene.add(hemiLight);
 
+const isCompactViewport = Math.min(window.innerWidth, window.innerHeight) < 760;
 const sunLight = new THREE.DirectionalLight('#ffdfb4', 2.05);
 sunLight.position.set(-4.9, 4.4, 3.6);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+const shadowRes = isCompactViewport ? 512 : 1024;
+sunLight.shadow.mapSize.set(shadowRes, shadowRes);
 sunLight.shadow.camera.left = -4.8;
 sunLight.shadow.camera.right = 4.8;
 sunLight.shadow.camera.top = 3.8;
@@ -961,17 +987,16 @@ scene.add(heroFillLight);
 const room = new THREE.Group();
 scene.add(room);
 
-// 1. Back Wall
-const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 9.5), M.wall);
+// 1. Back Wall (extra-wide for ultrawide displays)
+const backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10.5), M.wall);
 backWall.position.set(0, 2.3, -1.86);
 backWall.receiveShadow = true;
 room.add(backWall);
 
-// 2. Fluted Wainscoting (instanced slats, cleanly stopping outside window recess!)
+// 2. Fluted Wainscoting (instanced slats across full ultrawide span in 1 draw call!)
 const slatPositions = [];
-for (let i = 0; i < 74; i++) {
-  const x = -6.5 + i * 0.18;
-  slatPositions.push(x);
+for (let i = 0; i < 140; i++) {
+  slatPositions.push(-12.5 + i * 0.18);
 }
 const slatGeo = new THREE.BoxGeometry(0.145, 1.12, 0.055);
 const slatMesh = new THREE.InstancedMesh(slatGeo, M.wainscot, slatPositions.length);
@@ -986,32 +1011,32 @@ slatMesh.instanceMatrix.needsUpdate = true;
 room.add(slatMesh);
 
 // Dado rail
-const dadoRail = new THREE.Mesh(new THREE.BoxGeometry(15, 0.075, 0.11), M.wainscot);
+const dadoRail = new THREE.Mesh(new THREE.BoxGeometry(28, 0.075, 0.11), M.wainscot);
 dadoRail.position.set(0, 1.14, -1.79);
 dadoRail.castShadow = true;
 dadoRail.receiveShadow = true;
 room.add(dadoRail);
 
 // 3. Walnut Countertop + Front Rounded Nosing
-const deskTop = new THREE.Mesh(new THREE.BoxGeometry(15, 0.11, 3.7), M.walnut);
+const deskTop = new THREE.Mesh(new THREE.BoxGeometry(28, 0.11, 3.7), M.walnut);
 deskTop.position.set(0, -0.055, 0.0);
 deskTop.receiveShadow = true;
 deskTop.castShadow = true;
 room.add(deskTop);
 
-const deskLip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 15, 16), M.walnut);
+const deskLip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 28, 16), M.walnut);
 deskLip.rotation.z = Math.PI / 2;
 deskLip.position.set(0, -0.055, 1.85);
 deskLip.receiveShadow = true;
 room.add(deskLip);
 
-// 4. Dark Petrol-Teal Credenza Base with 3 Shaker Doors & Brass Knobs
-const cabBody = new THREE.Mesh(new THREE.BoxGeometry(15, 3.6, 3.42), M.cabinet);
-cabBody.position.set(0, -1.91, -0.03);
+// 4. Dark Petrol-Teal Credenza Base with 5 Shaker Doors & Brass Knobs (seamless on ultrawide)
+const cabBody = new THREE.Mesh(new THREE.BoxGeometry(28, 3.8, 3.42), M.cabinet);
+cabBody.position.set(0, -2.01, -0.03);
 cabBody.receiveShadow = true;
 room.add(cabBody);
 
-for (const dx of [-3.15, 0, 3.15]) {
+for (const dx of [-6.30, -3.15, 0, 3.15, 6.30]) {
   const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(2.96, 2.35, 0.06), M.cabinet);
   frameOuter.position.set(dx, -1.42, 1.69);
   room.add(frameOuter);
@@ -1025,14 +1050,33 @@ for (const dx of [-3.15, 0, 3.15]) {
   room.add(knob);
 }
 
-// 5. Recessed Mullioned Window with Custom Day/Night Living Sky Shader (rests cleanly above dado rail!)
+// Seasonal detection (automatic by real calendar date, or optional ?season=navidad|invierno|primavera|verano|otono)
+function detectSeason() {
+  const q = new URLSearchParams(location.search).get('season');
+  if (q && ['navidad', 'invierno', 'primavera', 'verano', 'otono'].includes(q.toLowerCase())) {
+    return q.toLowerCase();
+  }
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  if (m === 12 || (m === 1 && d <= 7)) return 'navidad';
+  if ((m === 1 && d > 7) || m === 2 || (m === 3 && d < 20)) return 'invierno';
+  if ((m === 3 && d >= 20) || m === 4 || m === 5 || (m === 6 && d < 21)) return 'primavera';
+  if ((m === 6 && d >= 21) || m === 7 || m === 8 || (m === 9 && d < 22)) return 'verano';
+  return 'otono';
+}
+const CURRENT_SEASON = detectSeason();
+const HAS_SNOW = CURRENT_SEASON === 'navidad' || CURRENT_SEASON === 'invierno';
+
+// 5. Recessed Mullioned Window with Custom Day/Night Living Sky & Seasonal Snow Shader
 const windowGroup = new THREE.Group();
 windowGroup.position.set(-3.55, 2.28, -1.78);
 room.add(windowGroup);
 
 const skyUniforms = {
   uNight: { value: 0 },
-  uTime: { value: 0 }
+  uTime: { value: 0 },
+  uSnow: { value: HAS_SNOW ? 1.0 : 0.0 }
 };
 
 const skyMat = new THREE.ShaderMaterial({
@@ -1048,6 +1092,7 @@ const skyMat = new THREE.ShaderMaterial({
     varying vec2 vUv;
     uniform float uNight;
     uniform float uTime;
+    uniform float uSnow;
 
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -1055,7 +1100,6 @@ const skyMat = new THREE.ShaderMaterial({
 
     void main() {
       vec2 uv = vUv;
-      // Day sky (warm cream & apricot) vs Night sky (deep petrol indigo)
       vec3 dayTop = vec3(0.95, 0.89, 0.81);
       vec3 dayBot = vec3(0.96, 0.78, 0.68);
       vec3 nightTop = vec3(0.03, 0.10, 0.16);
@@ -1063,11 +1107,9 @@ const skyMat = new THREE.ShaderMaterial({
       vec3 sky = mix(mix(dayBot, dayTop, smoothstep(0.0, 1.0, uv.y)),
                      mix(nightBot, nightTop, smoothstep(0.0, 1.0, uv.y)), uNight);
 
-      // Soft daytime sun glow
       float sunD = length((uv - vec2(0.72, 0.74)) * vec2(1.0, 1.15));
       sky += vec3(1.0, 0.92, 0.74) * exp(-sunD * 4.5) * 0.55 * (1.0 - uNight);
 
-      // Night stars + crescent moon
       if (uNight > 0.05) {
         vec2 grid = floor(uv * vec2(26.0, 30.0));
         vec2 f = fract(uv * vec2(26.0, 30.0)) - 0.5;
@@ -1082,7 +1124,6 @@ const skyMat = new THREE.ShaderMaterial({
         sky += vec3(0.98, 0.93, 0.78) * max(0.0, m1 - m2) * uNight;
       }
 
-      // Layered Mediterranean hills matching 404.html's window view
       float h1 = 0.44 + 0.07 * sin(uv.x * 5.2 + 0.6) + 0.03 * cos(uv.x * 11.0);
       float h2 = 0.30 + 0.055 * sin(uv.x * 4.3 + 2.5) + 0.02 * sin(uv.x * 9.0);
       float h3 = 0.16 + 0.035 * sin(uv.x * 6.0 + 4.4);
@@ -1095,6 +1136,25 @@ const skyMat = new THREE.ShaderMaterial({
       col = mix(col, hill1, smoothstep(h1 + 0.006, h1 - 0.006, uv.y));
       col = mix(col, hill2, smoothstep(h2 + 0.006, h2 - 0.006, uv.y));
       col = mix(col, hill3, smoothstep(h3 + 0.006, h3 - 0.006, uv.y));
+
+      // Gentle falling snow in Christmas / Winter
+      if (uSnow > 0.5) {
+        for (int layer = 0; layer < 2; layer++) {
+          float sc = layer == 0 ? 11.0 : 18.0;
+          float spd = layer == 0 ? 0.14 : 0.09;
+          vec2 suv = uv * sc;
+          suv.y += uTime * spd * sc;
+          suv.x += sin(uTime * 0.7 + float(layer) * 2.1 + suv.y * 0.4) * 0.35;
+          vec2 cell = floor(suv);
+          vec2 loc = fract(suv) - 0.5;
+          float rnd = hash(cell + float(layer) * 37.0);
+          if (rnd > 0.68) {
+            vec2 off = vec2(fract(rnd * 13.7) - 0.5, fract(rnd * 29.3) - 0.5) * 0.55;
+            float fl = smoothstep(0.16, 0.03, length(loc - off));
+            col = mix(col, vec3(0.97, 0.99, 1.0), fl * (layer == 0 ? 0.72 : 0.45));
+          }
+        }
+      }
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -1439,50 +1499,187 @@ tableLampGroup.add(pullChain);
 
 registerInteractive(tableLampGroup, { type: 'lamp' });
 
-// 12. 404.html Easter Egg: Mini Crystal Fishbowl + Brass Loupe (Front-Left Desk Corner)
+// 12. 404.html Easter Egg: Crystal Fishbowl with Real Water, Bubbles, Jumping Fish & 3D Splashes + Brass Loupe
 const easterGroup = new THREE.Group();
 easterGroup.position.set(-2.55, 0, 1.12);
 room.add(easterGroup);
-addContactShadow(room, -2.55, 1.12, 0.56);
+addContactShadow(easterGroup, 0, 0, 0.58);
 
-const miniBowl = new THREE.Mesh(new THREE.SphereGeometry(0.20, 24, 18), M.glass);
-miniBowl.position.y = 0.19;
-miniBowl.scale.set(1, 0.92, 1);
-easterGroup.add(miniBowl);
+// River pebbles & swaying kelp on bowl floor
+const pebbleCols = ['#d9c9aa', '#9fb3b5', '#b9896c', '#e6ddc7', '#6c8b90'];
+for (let i = 0; i < 12; i++) {
+  const a = i * 2.39996;
+  const rr = 0.02 + (i % 4) * 0.024;
+  const peb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.021 + (i % 3) * 0.006, 8, 6),
+    new THREE.MeshStandardMaterial({ color: pebbleCols[i % pebbleCols.length], roughness: 0.75 })
+  );
+  peb.scale.set(1.2, 0.55, 1.0);
+  peb.position.set(Math.cos(a) * rr, 0.034, Math.sin(a) * rr);
+  easterGroup.add(peb);
+}
 
-const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 10, 24), M.glass);
-bowlRim.rotation.x = Math.PI / 2;
-bowlRim.position.y = 0.355;
-easterGroup.add(bowlRim);
+const bowlKelp = [];
+const kelpMat = new THREE.MeshStandardMaterial({ color: '#2ea06c', roughness: 0.55, side: THREE.DoubleSide });
+for (let i = 0; i < 4; i++) {
+  const a = 0.6 + i * 1.55;
+  const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.13, 1, 4), kelpMat);
+  blade.geometry.translate(0, 0.065, 0);
+  blade.position.set(Math.cos(a) * 0.095, 0.04, Math.sin(a) * 0.095);
+  blade.rotation.y = a;
+  easterGroup.add(blade);
+  bowlKelp.push(blade);
+}
 
+// Luminous aqua water volume inside the bowl
+const waterVolMat = new THREE.MeshPhysicalMaterial({
+  color: '#1eb7cc',
+  emissive: '#0c5c6e',
+  emissiveIntensity: 0.34,
+  roughness: 0.08,
+  metalness: 0.06,
+  transparent: true,
+  opacity: 0.44,
+  depthWrite: false
+});
 const miniWater = new THREE.Mesh(
-  new THREE.SphereGeometry(0.175, 20, 14, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.68),
-  new THREE.MeshStandardMaterial({ color: '#37bdd0', roughness: 0.12, transparent: true, opacity: 0.42 })
+  new THREE.SphereGeometry(0.186, 24, 16, 0, Math.PI * 2, Math.PI * 0.34, Math.PI * 0.66),
+  waterVolMat
 );
-miniWater.position.y = 0.19;
+miniWater.position.y = 0.195;
+miniWater.scale.set(1, 0.92, 1);
+miniWater.renderOrder = 2;
 easterGroup.add(miniWater);
 
-// Tiny golden fish swimming inside the bowl
+// Glossy animated water surface meniscus disc (y = 0.278)
+const WATER_Y = 0.278;
+const waterSurfaceMat = new THREE.MeshStandardMaterial({
+  color: '#73ecfa',
+  emissive: '#1e8a9c',
+  emissiveIntensity: 0.35,
+  roughness: 0.06,
+  metalness: 0.2,
+  transparent: true,
+  opacity: 0.62,
+  side: THREE.DoubleSide,
+  depthWrite: false
+});
+const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(0.168, 28), waterSurfaceMat);
+waterSurface.rotation.x = -Math.PI / 2;
+waterSurface.position.y = WATER_Y;
+waterSurface.renderOrder = 3;
+easterGroup.add(waterSurface);
+
+// 2 expanding concentric water ripple rings on the meniscus
+const bowlRipples = [];
+for (let i = 0; i < 2; i++) {
+  const rm = new THREE.MeshBasicMaterial({ color: '#e6ffff', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+  const rMesh = new THREE.Mesh(new THREE.RingGeometry(0.025, 0.036, 28), rm);
+  rMesh.rotation.x = -Math.PI / 2;
+  rMesh.position.y = WATER_Y + 0.004;
+  rMesh.renderOrder = 4;
+  easterGroup.add(rMesh);
+  bowlRipples.push({ mesh: rMesh, mat: rm, age: 9, dur: 0.95 });
+}
+
+// 7 continuous rising underwater air bubbles
+const bowlBubbles = [];
+const bubbleMat = new THREE.MeshBasicMaterial({ color: '#dffeff', transparent: true, opacity: 0.72 });
+for (let i = 0; i < 7; i++) {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.008 + (i % 3) * 0.003, 8, 6), bubbleMat);
+  easterGroup.add(b);
+  bowlBubbles.push({ mesh: b, phase: i / 7, ang: i * 1.9, rad: 0.04 + (i % 3) * 0.035 });
+}
+
+// 18 physical 3D splash droplets (erupting with gravity whenever the fish exits or plunges back in!)
+const splashDrops = [];
+const dropGeo = new THREE.SphereGeometry(0.011, 7, 6);
+const dropMatBase = new THREE.MeshStandardMaterial({
+  color: '#bdf9ff', emissive: '#62d7eb', emissiveIntensity: 0.55, roughness: 0.08, transparent: true, opacity: 0.92
+});
+for (let i = 0; i < 18; i++) {
+  const dm = dropMatBase.clone();
+  const d = new THREE.Mesh(dropGeo, dm);
+  d.visible = false;
+  d.renderOrder = 5;
+  easterGroup.add(d);
+  splashDrops.push({ mesh: d, mat: dm, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.7 });
+}
+
+let rippleCursor = 0;
+function triggerBowlSplash(cx, cz, strength = 1.0) {
+  // Expand concentric surface ring
+  const rp = bowlRipples[rippleCursor % bowlRipples.length];
+  rippleCursor++;
+  rp.mesh.position.set(cx * 0.65, WATER_Y + 0.004, cz * 0.65);
+  rp.age = 0;
+  rp.dur = 0.78 + strength * 0.22;
+
+  // Burst 18 water droplets upward & outward in realistic parabolic arcs
+  for (let i = 0; i < splashDrops.length; i++) {
+    const dp = splashDrops[i];
+    const ang = (i / splashDrops.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+    const spd = (0.28 + Math.random() * 0.52) * strength;
+    dp.mesh.position.set(cx * 0.75 + Math.cos(ang) * 0.02, WATER_Y + 0.01, cz * 0.75 + Math.sin(ang) * 0.02);
+    dp.vx = Math.cos(ang) * spd * 0.58;
+    dp.vy = (0.85 + Math.random() * 0.78) * strength;
+    dp.vz = Math.sin(ang) * spd * 0.58;
+    dp.maxLife = 0.48 + Math.random() * 0.34;
+    dp.life = dp.maxLife;
+    dp.mesh.scale.setScalar(0.75 + Math.random() * 0.65);
+    dp.mesh.visible = true;
+  }
+}
+
+// Sculpted Golden Koi / Goldfish inside the bowl
 const miniFishPivot = new THREE.Group();
-miniFishPivot.position.y = 0.18;
+miniFishPivot.position.y = 0.165;
 easterGroup.add(miniFishPivot);
 const miniFish = new THREE.Group();
-miniFish.position.x = 0.08;
-const fBody = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), new THREE.MeshStandardMaterial({ color: '#ffbf48', emissive: '#ff8a24', emissiveIntensity: 0.35, roughness: 0.3 }));
-fBody.scale.set(0.65, 0.85, 1.45);
-const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.045, 4), M.coral);
+miniFish.position.x = 0.088;
+const fishMat = new THREE.MeshStandardMaterial({ color: '#ffbe42', emissive: '#ff821c', emissiveIntensity: 0.38, roughness: 0.26 });
+const fBody = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 10), fishMat);
+fBody.scale.set(0.62, 0.85, 1.55);
+const fDorsal = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.032, 4), M.coral);
+fDorsal.position.set(0, 0.024, -0.005); fDorsal.rotation.x = -0.35;
+const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.048, 4), M.coral);
 fTail.rotation.x = Math.PI / 2;
-fTail.position.z = -0.045;
-miniFish.add(fBody, fTail);
+fTail.position.z = -0.048;
+const eyeMat = new THREE.MeshBasicMaterial({ color: '#0c1b21' });
+for (const ex of [-0.014, 0.014]) {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 6, 6), eyeMat);
+  eye.position.set(ex, 0.007, 0.034);
+  miniFish.add(eye);
+}
+miniFish.add(fBody, fDorsal, fTail);
 miniFishPivot.add(miniFish);
+
+// Clear outer crystal globe + rim lip (rendered after water so everything inside sparkles clearly!)
+const bowlGlassMat = new THREE.MeshPhysicalMaterial({
+  color: '#e2ffff', roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.28, depthWrite: false
+});
+const miniBowl = new THREE.Mesh(
+  new THREE.SphereGeometry(0.21, 28, 20, 0, Math.PI * 2, Math.PI * 0.17, Math.PI * 0.83),
+  bowlGlassMat
+);
+miniBowl.position.y = 0.20;
+miniBowl.scale.set(1, 0.92, 1);
+miniBowl.renderOrder = 6;
+easterGroup.add(miniBowl);
+
+const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.014, 10, 28), bowlGlassMat);
+bowlRim.rotation.x = Math.PI / 2;
+bowlRim.position.y = 0.368;
+bowlRim.renderOrder = 6;
+easterGroup.add(bowlRim);
 
 // Mini brass magnifying glass resting next to the bowl (direct tribute to 404.html!)
 const miniLoupe = new THREE.Group();
-miniLoupe.position.set(0.28, 0.032, 0.12);
+miniLoupe.position.set(0.29, 0.032, 0.12);
 miniLoupe.rotation.set(0, -0.58, 0);
 const lRing = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.016, 10, 24), M.brass);
 lRing.rotation.x = Math.PI / 2;
-const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 20), M.glass);
+const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 20), bowlGlassMat);
 const lHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.022, 0.22, 12), M.darkTeal);
 lHandle.rotation.z = Math.PI / 2;
 lHandle.position.x = 0.21;
@@ -1493,6 +1690,205 @@ miniLoupe.add(lRing, lGlass, lHandle, lFerrule);
 easterGroup.add(miniLoupe);
 
 registerInteractive(easterGroup, { type: 'fishbowl' });
+
+// 13. AUTOMATIC SEASONAL STUDIO DECORATION (Navidad: Christmas Tree with Twinkling Lights!)
+const seasonalGroup = new THREE.Group();
+seasonalGroup.position.set(2.42, 0, -0.92);
+room.add(seasonalGroup);
+addContactShadow(seasonalGroup, 0, 0, 0.82);
+
+let seasonalImpulse = 0;
+let updateSeasonal = () => {};
+let seasonalHoverLabel = 'Decoración de temporada';
+let seasonalToastMsg = 'El taller cambia según la época del año';
+
+function buildSeasonalDecor(season) {
+  if (season === 'navidad') {
+    seasonalHoverLabel = 'Árbol de Navidad · ¡Felices fiestas!';
+    seasonalToastMsg = '¡Felices fiestas en el taller de Pablog44!';
+
+    // Festive cream & brass fluted planter
+    const potPtsX = [
+      new THREE.Vector2(0, 0), new THREE.Vector2(0.12, 0),
+      new THREE.Vector2(0.16, 0.19), new THREE.Vector2(0.175, 0.22), new THREE.Vector2(0.145, 0.22)
+    ];
+    const potMesh = new THREE.Mesh(new THREE.LatheGeometry(potPtsX, 24), M.coral);
+    potMesh.castShadow = true; potMesh.receiveShadow = true;
+    const potBand = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.012, 8, 24), M.brass);
+    potBand.rotation.x = Math.PI / 2; potBand.position.y = 0.205;
+    seasonalGroup.add(potMesh, potBand);
+
+    // Trunk
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.24, 10), M.darkWood);
+    trunk.position.y = 0.26; trunk.castShadow = true;
+    seasonalGroup.add(trunk);
+
+    // 5 lush layered spruce tiers with subtle frosted tips
+    const pineDark = new THREE.MeshStandardMaterial({ color: '#144f35', roughness: 0.78 });
+    const pineMid  = new THREE.MeshStandardMaterial({ color: '#1d6844', roughness: 0.76 });
+    const snowTrim = new THREE.MeshStandardMaterial({ color: '#eef7fa', roughness: 0.65 });
+    const tiers = [
+      { y: 0.38, r: 0.30, h: 0.25 },
+      { y: 0.51, r: 0.25, h: 0.23 },
+      { y: 0.63, r: 0.20, h: 0.21 },
+      { y: 0.74, r: 0.145, h: 0.18 },
+      { y: 0.84, r: 0.095, h: 0.15 }
+    ];
+    tiers.forEach((tr, idx) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 11), idx % 2 ? pineMid : pineDark);
+      cone.position.y = tr.y; cone.rotation.y = idx * 0.45;
+      cone.castShadow = true; cone.receiveShadow = true;
+      seasonalGroup.add(cone);
+
+      const frost = new THREE.Mesh(new THREE.TorusGeometry(tr.r * 0.92, 0.008, 6, 16), snowTrim);
+      frost.rotation.x = Math.PI / 2; frost.position.y = tr.y - tr.h * 0.44;
+      seasonalGroup.add(frost);
+    });
+
+    // 22 twinkling colorful & warm fairy-light bulbs spiraling up the tree!
+    const bulbPalette = ['#ffd566', '#ff6454', '#7df2ff', '#fff4d4', '#ffae45'];
+    const bulbs = [];
+    const bulbGeo = new THREE.SphereGeometry(0.018, 8, 8);
+    for (let i = 0; i < 22; i++) {
+      const u = i / 21;
+      const y = 0.30 + u * 0.58;
+      const r = THREE.MathUtils.lerp(0.28, 0.055, u);
+      const a = u * Math.PI * 6.8 + 0.4;
+      const col = bulbPalette[i % bulbPalette.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: col, emissive: col, emissiveIntensity: 1.5, roughness: 0.18
+      });
+      const b = new THREE.Mesh(bulbGeo, mat);
+      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      seasonalGroup.add(b);
+      bulbs.push({ mat, mesh: b, phase: i * 0.75, u });
+    }
+
+    // Golden 3D Star Topper
+    const starGroup = new THREE.Group();
+    starGroup.position.y = 0.955;
+    const starMat = new THREE.MeshStandardMaterial({
+      color: '#ffe588', emissive: '#ffbd42', emissiveIntensity: 1.6, roughness: 0.2, metalness: 0.75
+    });
+    const st1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), starMat);
+    st1.scale.set(1, 1.15, 0.35);
+    const st2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), starMat);
+    st2.scale.set(1, 1.15, 0.35); st2.rotation.z = Math.PI / 4;
+    starGroup.add(st1, st2);
+    seasonalGroup.add(starGroup);
+
+    // Subtle warm festive glow light casting twinkle onto nearby wood & wall
+    const treeGlow = new THREE.PointLight('#ffca68', 0.55, 2.8, 1.8);
+    treeGlow.position.set(0, 0.58, 0.18);
+    seasonalGroup.add(treeGlow);
+
+    // Two tiny wrapped holiday gifts resting at the base
+    const addGift = (gx, gz, w, h, d, boxCol, ribCol, ry) => {
+      const gg = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.55 }));
+      box.castShadow = true; box.receiveShadow = true;
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, h + 0.006, 0.016), new THREE.MeshStandardMaterial({ color: ribCol, roughness: 0.3, metalness: 0.55 }));
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.016, h + 0.006, d + 0.008), new THREE.MeshStandardMaterial({ color: ribCol, roughness: 0.3, metalness: 0.55 }));
+      gg.add(box, r1, r2);
+      gg.position.set(gx, h * 0.5, gz);
+      gg.rotation.y = ry;
+      seasonalGroup.add(gg);
+    };
+    addGift(-0.19, 0.14, 0.11, 0.085, 0.11, '#c84b36', '#ffd26a', 0.32);
+    addGift( 0.17, 0.16, 0.095, 0.075, 0.095, '#195a69', '#f5e6c8', -0.42);
+
+    updateSeasonal = (t, nightVal) => {
+      starGroup.rotation.y = t * 0.9 + seasonalImpulse * 4.5;
+      starMat.emissiveIntensity = 1.3 + nightVal * 1.4 + Math.sin(t * 3.5) * 0.3 + seasonalImpulse * 1.5;
+      treeGlow.intensity = 0.42 + nightVal * 1.25 + Math.sin(t * 4.1) * 0.12 + seasonalImpulse * 0.9;
+      for (let i = 0; i < bulbs.length; i++) {
+        const bl = bulbs[i];
+        const cascade = seasonalImpulse > 0 ? Math.max(0, 1 - Math.abs((1 - seasonalImpulse) - bl.u) * 4) * 2.4 : 0;
+        const tw = 0.55 + 0.45 * Math.sin(t * 3.4 + bl.phase);
+        bl.mat.emissiveIntensity = (0.75 + nightVal * 1.35) * tw + cascade;
+        bl.mesh.scale.setScalar(0.92 + tw * 0.18 + cascade * 0.16);
+      }
+    };
+  } else if (season === 'primavera') {
+    seasonalHoverLabel = 'Ramas en flor · Primavera';
+    seasonalToastMsg = 'Primavera en el taller de Pablog44';
+    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.28, 20), M.cream);
+    vase.position.y = 0.14; vase.castShadow = true;
+    seasonalGroup.add(vase);
+    const blossomMat = new THREE.MeshStandardMaterial({ color: '#f7b7c6', roughness: 0.65 });
+    const blossoms = [];
+    for (let i = 0; i < 3; i++) {
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.48, 8), M.darkWood);
+      br.position.set((i - 1) * 0.05, 0.42, (i === 1 ? -0.02 : 0.02));
+      br.rotation.z = (i - 1) * 0.34;
+      seasonalGroup.add(br);
+      for (let j = 0; j < 6; j++) {
+        const pet = new THREE.Mesh(new THREE.DodecahedronGeometry(0.032, 0), blossomMat);
+        pet.position.set((i - 1) * (0.07 + j * 0.022) + Math.sin(j * 2) * 0.03, 0.34 + j * 0.065, Math.cos(j * 3) * 0.04);
+        seasonalGroup.add(pet);
+        blossoms.push(pet);
+      }
+    }
+    updateSeasonal = t => {
+      seasonalGroup.rotation.z = Math.sin(t * 1.4) * 0.015 + Math.sin(seasonalImpulse * Math.PI * 4) * seasonalImpulse * 0.08;
+    };
+  } else if (season === 'verano') {
+    seasonalHoverLabel = 'Brisa de verano · Farolillo';
+    seasonalToastMsg = 'Verano mediterráneo en el taller de Pablog44';
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.04, 24), new THREE.MeshStandardMaterial({ color: '#e6cf9b', roughness: 0.88 }));
+    dish.position.y = 0.02; seasonalGroup.add(dish);
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.24, 16), M.glass);
+    lantern.position.set(-0.04, 0.16, -0.02); seasonalGroup.add(lantern);
+    const candleMat = new THREE.MeshStandardMaterial({ color: '#fff0c4', emissive: '#ffad42', emissiveIntensity: 1.4 });
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), candleMat);
+    flame.position.set(-0.04, 0.14, -0.02); seasonalGroup.add(flame);
+    const starFish = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), M.coral);
+    starFish.scale.set(1.2, 0.28, 1.2); starFish.position.set(0.11, 0.05, 0.09); seasonalGroup.add(starFish);
+    const glow = new THREE.PointLight('#ffb854', 0.5, 2.4, 1.8);
+    glow.position.set(-0.04, 0.18, 0.02); seasonalGroup.add(glow);
+    updateSeasonal = (t, nightVal) => {
+      const flk = 0.85 + Math.sin(t * 7.2) * 0.15;
+      candleMat.emissiveIntensity = (1.1 + nightVal * 1.4) * flk;
+      glow.intensity = (0.35 + nightVal * 1.1) * flk;
+    };
+  } else if (season === 'otono') {
+    seasonalHoverLabel = 'Calabaza y vela · Otoño';
+    seasonalToastMsg = 'Otoño acogedor en el taller de Pablog44';
+    const pumpMat = new THREE.MeshStandardMaterial({ color: '#d86628', roughness: 0.65 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), pumpMat);
+      lobe.scale.set(0.75, 0.88, 0.75);
+      lobe.position.set(Math.cos(a) * 0.055, 0.11, Math.sin(a) * 0.055);
+      lobe.castShadow = true;
+      seasonalGroup.add(lobe);
+    }
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.09, 8), M.darkWood);
+    stem.position.set(0, 0.24, 0); stem.rotation.z = 0.22; seasonalGroup.add(stem);
+    const candleMat = new THREE.MeshStandardMaterial({ color: '#ffe5a8', emissive: '#ff9d36', emissiveIntensity: 1.5 });
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.058, 0.13, 14), candleMat);
+    jar.position.set(0.18, 0.065, 0.10); seasonalGroup.add(jar);
+    const glow = new THREE.PointLight('#ffaa44', 0.5, 2.4, 1.8);
+    glow.position.set(0.18, 0.16, 0.12); seasonalGroup.add(glow);
+    updateSeasonal = (t, nightVal) => {
+      const flk = 0.88 + Math.sin(t * 6.5) * 0.12;
+      glow.intensity = (0.38 + nightVal * 1.15) * flk;
+      candleMat.emissiveIntensity = (1.1 + nightVal * 1.3) * flk;
+    };
+  } else {
+    seasonalHoverLabel = 'Bola de nieve · Invierno';
+    seasonalToastMsg = 'Invierno en el taller de Pablog44';
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.08, 22), M.darkTeal);
+    base.position.y = 0.04; seasonalGroup.add(base);
+    const pine = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.20, 9), leafMatDark);
+    pine.position.y = 0.18; seasonalGroup.add(pine);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.17, 22, 16), bowlGlassMat);
+    globe.position.y = 0.22; seasonalGroup.add(globe);
+    updateSeasonal = t => { pine.rotation.y = t * 0.35 + seasonalImpulse * 4; };
+  }
+}
+buildSeasonalDecor(CURRENT_SEASON);
+registerInteractive(seasonalGroup, { type: 'seasonal' });
 
 /* =========================================================================
    BRASS MECHANICAL ASTROLABE TURNTABLE & 8 LIVING 3D MINIATURE WORLDS
@@ -2288,70 +2684,197 @@ function buildT26Guerra(stationIdx) {
   };
 }
 
-// 8. DRON EN CASA — Cutaway Cozy Room Floorplan + Live Hovering FPV Quadcopter
+// 7. DRON EN CASA — Detailed Cutaway Living Room + Sculpted Cinewhoop FPV Drone
 function buildDron() {
   const root = new THREE.Group();
 
-  // Parquet room floor disc + miniature rug + sofa
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.52, 0.04, 32), M.walnut);
-  floor.position.y = 0.02; floor.receiveShadow = true;
+  // Warm parquet room base + woven rug with coral border
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.52, 0.044, 36), M.walnut);
+  floor.position.y = 0.022; floor.receiveShadow = true;
   root.add(floor);
 
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.012, 0.34), M.cream);
-  rug.position.set(0.02, 0.046, 0.04); rug.receiveShadow = true;
-  root.add(rug);
+  const rugBorder = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.009, 0.36), M.coral);
+  rugBorder.position.set(0.03, 0.048, 0.06); rugBorder.receiveShadow = true;
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.011, 0.31), M.cream);
+  rug.position.set(0.03, 0.049, 0.06); rug.receiveShadow = true;
+  root.add(rugBorder, rug);
 
-  // Mini sofa
-  const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.13), M.tealCeramic);
-  sofaBase.position.set(0, 0.08, -0.22); sofaBase.castShadow = true;
-  const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.04), M.tealCeramic);
-  sofaBack.position.set(0, 0.13, -0.27); sofaBack.castShadow = true;
-  root.add(sofaBase, sofaBack);
+  // Architectural low corner wall backdrop + mini framed art
+  const miniWallMat = new THREE.MeshStandardMaterial({ color: '#144452', roughness: 0.85 });
+  const wBack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.24, 0.026), miniWallMat);
+  wBack.position.set(-0.04, 0.16, -0.30); wBack.castShadow = true; wBack.receiveShadow = true;
+  const wSide = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.24, 0.34), miniWallMat);
+  wSide.position.set(-0.30, 0.16, -0.14); wSide.castShadow = true; wSide.receiveShadow = true;
+  const miniArt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.012), M.cream);
+  miniArt.position.set(-0.04, 0.20, -0.282);
+  const miniArtSun = new THREE.Mesh(new THREE.CircleGeometry(0.028, 12), new THREE.MeshBasicMaterial({ color: '#e67e4f' }));
+  miniArtSun.position.set(-0.04, 0.205, -0.275);
+  root.add(wBack, wSide, miniArt, miniArtSun);
 
-  // Brass FPV slalom gate arch
-  const gate = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 10, 28, Math.PI), M.brass);
-  gate.position.set(0.0, 0.24, 0.06);
-  gate.rotation.y = 0.35;
-  root.add(gate);
-
-  // Sleek FPV Quadcopter Drone
-  const drone = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.032, 0.12), M.ebony);
-  const cam = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.022, 10), M.coral);
-  cam.rotation.x = Math.PI / 2; cam.position.set(0, 0.002, 0.065);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: '#6ff7ff' }));
-  led.position.set(0, 0.02, -0.03);
-  drone.add(body, cam, led);
-
-  const rotors = [];
-  const rotorDiscMat = new THREE.MeshBasicMaterial({ color: '#a8f9ff', transparent: true, opacity: 0.36, side: THREE.DoubleSide });
-  for (const [ax, az] of [[-0.085, -0.085], [0.085, -0.085], [-0.085, 0.085], [0.085, 0.085]]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 0.014), M.agedBrass);
-    arm.position.set(ax * 0.55, 0, az * 0.55);
-    arm.rotation.y = Math.atan2(ax, az) + Math.PI / 2;
-    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.006, 6, 18), M.brass);
-    guard.rotation.x = Math.PI / 2; guard.position.set(ax, 0.012, az);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.004, 0.012), M.cream);
-    blade.position.set(ax, 0.016, az);
-    const blur = new THREE.Mesh(new THREE.CircleGeometry(0.048, 16), rotorDiscMat);
-    blur.rotation.x = -Math.PI / 2; blur.position.set(ax, 0.018, az);
-    drone.add(arm, guard, blade, blur);
-    rotors.push(blade);
+  // Sculpted mid-century teal sofa with armrests, cushions & throw pillows
+  const sofaMat = new THREE.MeshStandardMaterial({ color: '#21717b', roughness: 0.72 });
+  const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.052, 0.125), sofaMat);
+  sofaSeat.position.set(-0.03, 0.088, -0.19); sofaSeat.castShadow = true;
+  const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.095, 0.038), sofaMat);
+  sofaBack.position.set(-0.03, 0.135, -0.245); sofaBack.castShadow = true;
+  for (const ax of [-0.17, 0.11]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.085, 0.13), sofaMat);
+    arm.position.set(ax, 0.105, -0.19); arm.castShadow = true;
+    root.add(arm);
   }
+  for (const [lx, lz] of [[-0.16, -0.14], [0.10, -0.14], [-0.16, -0.24], [0.10, -0.24]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.036, 6), M.darkWood);
+    leg.position.set(lx, 0.058, lz); root.add(leg);
+  }
+  const pillow1 = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.048, 0.028), new THREE.MeshStandardMaterial({ color: '#ffc565', roughness: 0.8 }));
+  pillow1.position.set(-0.11, 0.128, -0.21); pillow1.rotation.set(-0.2, 0.22, 0.15);
+  const pillow2 = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.044, 0.026), M.coral);
+  pillow2.position.set(0.05, 0.126, -0.21); pillow2.rotation.set(-0.18, -0.24, -0.12);
+  root.add(sofaSeat, sofaBack, pillow1, pillow2);
+
+  // Miniature round walnut coffee table + white ceramic mug
+  const tblTop = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.014, 18), M.darkWood);
+  tblTop.position.set(0.04, 0.105, 0.05); tblTop.castShadow = true; tblTop.receiveShadow = true;
+  const tblBase = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.035, 0.055, 10), M.agedBrass);
+  tblBase.position.set(0.04, 0.074, 0.05);
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.022, 10), M.cream);
+  mug.position.set(0.07, 0.122, 0.03);
+  root.add(tblTop, tblBase, mug);
+
+  // Illuminated FPV Slalom Gate Arch
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(0.14, 0.048, 0.12);
+  gateGroup.rotation.y = -0.45;
+  const gateFrame = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.011, 10, 28, Math.PI), M.ebony);
+  gateFrame.position.y = 0.095;
+  const gateLedMat = new THREE.MeshStandardMaterial({ color: '#78f5ff', emissive: '#3fe6ff', emissiveIntensity: 1.25 });
+  const gateLed = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.0055, 8, 28, Math.PI), gateLedMat);
+  gateLed.position.y = 0.095;
+  for (const gx of [-0.185, 0.185]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.095, 8), M.brass);
+    leg.position.set(gx, 0.048, 0);
+    gateGroup.add(leg);
+  }
+  gateGroup.add(gateFrame, gateLed);
+  root.add(gateGroup);
+
+  // Live soft shadow blob directly under the hovering drone
+  const droneShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.11, 18),
+    new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, opacity: 0.55, depthWrite: false })
+  );
+  droneShadow.rotation.x = -Math.PI / 2;
+  droneShadow.position.y = 0.058;
+  root.add(droneShadow);
+
+  // Sculpted High-Detail FPV Cinewhoop Quadcopter
+  const drone = new THREE.Group();
+  const carbonMat = new THREE.MeshStandardMaterial({ color: '#1c262d', roughness: 0.34, metalness: 0.42 });
+  const ductMat   = new THREE.MeshStandardMaterial({ color: '#e67542', roughness: 0.42, metalness: 0.12 });
+  const lensMat   = new THREE.MeshStandardMaterial({ color: '#102438', roughness: 0.08, metalness: 0.85 });
+
+  // Dual-deck carbon chassis + 4 brass standoffs + strapped LiPo battery
+  const botPlate = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.008, 0.122), carbonMat);
+  botPlate.position.y = -0.012;
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.008, 0.112), carbonMat);
+  topPlate.position.y = 0.014;
+  const coreStack = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.020, 0.068), M.darkTeal);
+  for (const [sx, sz] of [[-0.028, -0.042], [0.028, -0.042], [-0.028, 0.042], [0.028, 0.042]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.026, 6), M.brass);
+    post.position.set(sx, 0.001, sz);
+    drone.add(post);
+  }
+  const battery = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.022, 0.072), new THREE.MeshStandardMaterial({ color: '#276d7c', roughness: 0.45 }));
+  battery.position.set(0, 0.029, -0.006);
+  const batStrap = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.025, 0.018), M.coral);
+  batStrap.position.set(0, 0.029, -0.006);
+
+  // Tilted Front FPV Camera Cage + wide-angle fisheye lens
+  const camCage = new THREE.Group();
+  camCage.position.set(0, 0.008, 0.062);
+  camCage.rotation.x = -0.26;
+  const camHousing = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.032, 0.026), M.agedBrass);
+  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.016, 12), lensMat);
+  camLens.rotation.x = Math.PI / 2; camLens.position.z = 0.016;
+  const camRing = new THREE.Mesh(new THREE.TorusGeometry(0.0135, 0.0025, 6, 14), M.brass);
+  camRing.position.z = 0.022;
+  camCage.add(camHousing, camLens, camRing);
+
+  // Angled VTX Mushroom Antenna + Rear LED Bar + Nose Status LED
+  const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.052, 6), M.brass);
+  antStem.position.set(0, 0.032, -0.068); antStem.rotation.x = -0.62;
+  const antCap = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), M.cream);
+  antCap.scale.set(1, 0.72, 1); antCap.position.set(0, 0.054, -0.084);
+  const tailLedMat = new THREE.MeshBasicMaterial({ color: '#ff6e48' });
+  const tailLed = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.007, 0.008), tailLedMat);
+  tailLed.position.set(0, 0.004, -0.062);
+  const noseLed = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), new THREE.MeshBasicMaterial({ color: '#78f5ff' }));
+  noseLed.position.set(0, 0.024, 0.048);
+
+  drone.add(botPlate, topPlate, coreStack, battery, batStrap, camCage, antStem, antCap, tailLed, noseLed);
+
+  // 4 Swept Carbon Arms, Gold Brushless Motor Bells, Cinewhoop Ducts & Tri-Blade Propellers
+  const rotors = [];
+  const rotorDiscMat = new THREE.MeshBasicMaterial({ color: '#b4fbff', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+  for (const [ax, az] of [[-0.098, -0.088], [0.098, -0.088], [-0.098, 0.088], [0.098, 0.088]]) {
+    const armLen = Math.hypot(ax, az);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.008, armLen), carbonMat);
+    arm.position.set(ax * 0.5, -0.006, az * 0.5);
+    arm.rotation.y = Math.atan2(ax, az);
+
+    // Cylindrical protective cinewhoop prop duct + chamfer rim
+    const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.026, 20, 1, true), ductMat);
+    duct.position.set(ax, 0.008, az);
+    const ductLip = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.005, 6, 20), ductMat);
+    ductLip.rotation.x = Math.PI / 2; ductLip.position.set(ax, 0.021, az);
+
+    // Brushless gold motor bell
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.018, 12), M.brass);
+    motor.position.set(ax, 0.006, az);
+
+    // Tri-blade propeller hub + 3 angled blades
+    const propGroup = new THREE.Group();
+    propGroup.position.set(ax, 0.017, az);
+    const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.012, 8), M.silver);
+    spinner.position.y = 0.005;
+    propGroup.add(spinner);
+    for (let b = 0; b < 3; b++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.003, 0.011), M.cream);
+      const ba = (b / 3) * Math.PI * 2;
+      bl.position.set(Math.cos(ba) * 0.024, 0, Math.sin(ba) * 0.024);
+      bl.rotation.set(0.18, -ba, 0);
+      propGroup.add(bl);
+    }
+
+    const blur = new THREE.Mesh(new THREE.CircleGeometry(0.052, 18), rotorDiscMat);
+    blur.rotation.x = -Math.PI / 2; blur.position.set(ax, 0.018, az);
+
+    drone.add(arm, duct, ductLip, motor, propGroup, blur);
+    rotors.push(propGroup);
+  }
+  drone.scale.setScalar(1.12);
   drone.traverse(c => { if (c.isMesh) c.castShadow = true; });
   root.add(drone);
 
   return {
     root,
-    update(t) {
-      const a = t * 1.45;
-      const x = Math.sin(a) * 0.21;
-      const z = Math.sin(a * 2) * 0.14 + 0.03;
-      const y = 0.36 + Math.sin(a * 2.2) * 0.055;
+    update(t, nightVal) {
+      const a = t * 1.35;
+      const x = Math.sin(a) * 0.22;
+      const z = Math.sin(a * 2) * 0.14 + 0.04;
+      const y = 0.34 + Math.sin(a * 2.1 + 0.4) * 0.055;
+      const vx = Math.cos(a) * 0.22;
+      const vz = Math.cos(a * 2) * 0.28;
       drone.position.set(x, y, z);
-      drone.rotation.set(Math.cos(a * 2) * 0.20, Math.atan2(Math.cos(a) * 0.21, Math.cos(a * 2) * 0.28), -Math.cos(a) * 0.24);
+      drone.rotation.set(0.16 + Math.cos(a * 2) * 0.14, Math.atan2(vx, vz), -Math.cos(a) * 0.26);
+
+      droneShadow.position.set(x, 0.058, z);
+      const shSc = THREE.MathUtils.clamp(1.22 - (y - 0.26) * 1.4, 0.65, 1.15);
+      droneShadow.scale.setScalar(shSc);
+
+      gateLedMat.emissiveIntensity = 0.95 + nightVal * 1.35 + Math.sin(t * 4.5) * 0.25;
       for (let i = 0; i < rotors.length; i++) {
-        rotors[i].rotation.y = t * (i % 2 ? 42 : -42);
+        rotors[i].rotation.y = t * (i % 2 ? 46 : -46);
       }
     }
   };
@@ -2398,37 +2921,70 @@ scene.add(dustPoints);
    RESPONSIVE CAMERA & POINTER / DRAG / RAYCAST INTERACTION
    ========================================================================= */
 let viewW = 1, viewH = 1, baseCamZ = 8.4, baseCamY = 1.62, baseLookY = 0.42;
+let activeStageRX = STAGE_RX;
+let isTouchCompact = false;
 
 function resize() {
-  viewW = window.innerWidth;
-  viewH = window.innerHeight;
+  viewW = document.documentElement.clientWidth || window.innerWidth;
+  viewH = document.documentElement.clientHeight || window.innerHeight;
   const aspect = viewW / Math.max(1, viewH);
-  const dpr = Math.min(window.devicePixelRatio || 1, aspect < 1 ? 1.85 : 2);
+  isTouchCompact = aspect < 1.0 || Math.min(viewW, viewH) < 620;
+  const dpr = Math.min(window.devicePixelRatio || 1, isTouchCompact ? 1.65 : 2);
   renderer.setPixelRatio(dpr);
   renderer.setSize(viewW, viewH, false);
   camera.aspect = aspect;
 
   if (aspect < 1.0) {
-    // Portrait phone framing: showcase hero diorama & room cleanly in top 56%
-    camera.fov = 38;
-    baseCamZ = THREE.MathUtils.clamp(8.5 / Math.pow(aspect, 0.46), 8.8, 12.6);
-    baseCamY = 1.92;
-    baseLookY = 0.28;
+    // Portrait phones & vertical tablets: smooth continuous framing + bring fishbowl & seasonal tree cleanly into view!
+    const tPort = THREE.MathUtils.clamp((1.0 - aspect) / 0.56, 0, 1);
+    camera.fov = THREE.MathUtils.lerp(36.5, 39.5, tPort);
+    baseCamZ = THREE.MathUtils.clamp(8.6 / Math.pow(aspect, 0.45), 8.9, 12.8);
+    baseCamY = THREE.MathUtils.lerp(1.75, 1.98, tPort);
+    baseLookY = THREE.MathUtils.lerp(0.36, 0.26, tPort);
+    activeStageRX = THREE.MathUtils.lerp(2.06, 1.84, tPort);
+
+    // Reposition fishbowl & seasonal tree so mobile visitors see & can tap both cleanly without overlapping flanking miniatures!
+    easterGroup.position.set(THREE.MathUtils.lerp(-2.25, -1.08, tPort), 0, THREE.MathUtils.lerp(1.12, 1.54, tPort));
+    easterGroup.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.76, tPort));
+    seasonalGroup.position.set(THREE.MathUtils.lerp(2.15, 1.32, tPort), 0, THREE.MathUtils.lerp(-0.98, -1.36, tPort));
+    seasonalGroup.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.86, tPort));
   } else if (aspect < 1.38) {
-    camera.fov = 35;
-    baseCamZ = 9.2;
-    baseCamY = 1.66;
-    baseLookY = 0.42;
+    // Tablets landscape & square-ish desktop windows
+    const tMid = (aspect - 1.0) / 0.38;
+    camera.fov = THREE.MathUtils.lerp(36, 34, tMid);
+    baseCamZ = THREE.MathUtils.lerp(9.6, 8.65, tMid);
+    baseCamY = THREE.MathUtils.lerp(1.70, 1.58, tMid);
+    baseLookY = 0.43;
+    activeStageRX = STAGE_RX;
+    easterGroup.position.set(-2.50, 0, 1.12);
+    easterGroup.scale.setScalar(1.0);
+    seasonalGroup.position.set(2.38, 0, -0.92);
+    seasonalGroup.scale.setScalar(1.0);
   } else {
-    camera.fov = 33.5;
-    baseCamZ = 8.35;
-    baseCamY = 1.56;
-    baseLookY = 0.44;
+    // Desktop, laptops, ultrawide monitors & landscape phones
+    camera.fov = viewH < 520 ? 35.5 : 33.5;
+    baseCamZ = aspect > 2.0 ? 8.15 : 8.35;
+    baseCamY = viewH < 520 ? 1.68 : 1.56;
+    baseLookY = viewH < 520 ? 0.34 : 0.44;
+    activeStageRX = STAGE_RX;
+    easterGroup.position.set(-2.55, 0, 1.12);
+    easterGroup.scale.setScalar(1.0);
+    seasonalGroup.position.set(2.42, 0, -0.92);
+    seasonalGroup.scale.setScalar(1.0);
   }
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
+
+// Graceful WebGL context recovery on mobile Safari / Chrome tab switches
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+});
+canvas.addEventListener('webglcontextrestored', () => { resize(); startLoop(); });
 
 // Pointer parallax, carousel drag, wheel, and tactile object raycasting
 const raycaster = new THREE.Raycaster();
@@ -2437,7 +2993,18 @@ let ptrX = 0, ptrY = 0;
 let dragActive = false, dragMoved = false, dragStartX = 0, dragStartCarousel = 0;
 let carouselAngle = 0;
 let hoveredStation = -1;
-let plantImpulse = 0, clockImpulse = 0, lampImpulse = 0, fishJump = 0;
+let plantImpulse = 0, clockImpulse = 0, lampImpulse = 0;
+let fishJumpProg = -1; // -1 = swimming, 0..1 = active jump arc
+let fishBreachOut = false, fishBreachIn = false;
+let nextAutoJump = 4.2;
+function startFishJump(fromClick = false) {
+  if (fishJumpProg >= 0 && fishJumpProg < 0.72) return;
+  fishJumpProg = 0;
+  fishBreachOut = false;
+  fishBreachIn = false;
+  nextAutoJump = simTime + 7.5 + Math.random() * 4.0;
+  if (fromClick) playClick('fish');
+}
 
 function updateNDC(e) {
   const rect = canvas.getBoundingClientRect();
@@ -2506,7 +3073,8 @@ canvas.addEventListener('pointermove', e => {
       } else if (hit.type === 'lamp') label = isNight ? 'Lámpara · Volver a tarde' : 'Lámpara · Modo noche';
       else if (hit.type === 'clock') label = 'Reloj del taller · Hora local';
       else if (hit.type === 'shelf') label = 'Estantería · Archivo completo (20)';
-      else if (hit.type === 'fishbowl') label = 'Pecera 404 · Guiño secreto';
+      else if (hit.type === 'fishbowl') label = 'Pecera 404 · Haz clic para saltar';
+      else if (hit.type === 'seasonal') label = seasonalHoverLabel;
       else if (hit.type === 'plant') label = 'Brisa mediterránea';
       hoverTagEl.textContent = label;
       hoverTagEl.style.transform = `translate3d(${Math.min(viewW - 220, e.clientX + 16)}px,${Math.max(58, e.clientY - 34)}px,0)`;
@@ -2555,9 +3123,12 @@ function endDrag(e) {
       playClick('tick');
       archiveDlg.showModal();
     } else if (hit.type === 'fishbowl') {
-      fishJump = 1;
-      playClick('fish');
+      startFishJump(true);
       showToast('¿Buscas el pez hecho de letras? <a href="404.html">Ir al salón 404 →</a>', 4500);
+    } else if (hit.type === 'seasonal') {
+      seasonalImpulse = 1;
+      playClick('festive');
+      showToast(seasonalToastMsg, 3600);
     }
   }
 }
@@ -2654,7 +3225,7 @@ function tick(now) {
     st.bounce = Math.max(0, st.bounce - dt * 2.4);
     const bounceLift = Math.sin(st.bounce * Math.PI) * 0.14;
 
-    const px = sinT * STAGE_RX;
+    const px = sinT * activeStageRX;
     const pz = STAGE_Z + cosT * STAGE_RZ;
     const sc = 0.34 + Math.pow(frontness, 2.75) * 0.86 + st.hover * 0.045;
     const lift = Math.pow(frontness, 4) * 0.035 + st.hover * 0.03 + bounceLift;
@@ -2686,11 +3257,99 @@ function tick(now) {
   pullChain.position.y = 0.68 - Math.sin(lampImpulse * Math.PI) * 0.055;
   tableShade.rotation.z = Math.sin(lampImpulse * Math.PI * 4) * lampImpulse * 0.05;
 
-  // Mini 404 fish swimming & jumping on click!
-  fishJump = Math.max(0, fishJump - dt * 1.5);
-  miniFishPivot.rotation.y = -simTime * 1.35;
-  miniFish.position.y = Math.sin(simTime * 3.1) * 0.025 + Math.sin(fishJump * Math.PI) * 0.16;
-  miniFish.rotation.x = Math.cos(fishJump * Math.PI) * fishJump * 0.8;
+  // Mini 404 crystal fishbowl: kelp sway, rising bubbles, autonomous & click fish jumps + 3D splash physics!
+  for (let i = 0; i < bowlKelp.length; i++) {
+    bowlKelp[i].rotation.z = Math.sin(simTime * 1.9 + i * 1.4) * 0.14;
+  }
+  for (let i = 0; i < bowlBubbles.length; i++) {
+    const bb = bowlBubbles[i];
+    const p = (bb.phase + simTime * 0.24) % 1;
+    const by = 0.055 + p * (WATER_Y - 0.068);
+    bb.mesh.position.set(
+      Math.cos(bb.ang + simTime * 0.6) * bb.rad + Math.sin(p * 8 + i) * 0.008,
+      by,
+      Math.sin(bb.ang + simTime * 0.6) * bb.rad
+    );
+    bb.mesh.scale.setScalar(0.55 + p * 0.65);
+  }
+
+  if (!isPaused && fishJumpProg < 0 && simTime >= nextAutoJump) {
+    startFishJump(false);
+  }
+
+  miniFishPivot.rotation.y = -simTime * 1.38;
+  fTail.rotation.y = Math.sin(simTime * 12) * 0.28;
+  let fishWorldY = 0.165 + Math.sin(simTime * 3.1) * 0.022;
+  let fishPitch = 0;
+
+  if (fishJumpProg >= 0) {
+    fishJumpProg += dt * 1.05;
+    const u = Math.min(1, fishJumpProg);
+    const arc = Math.sin(u * Math.PI); // 0 -> 1 -> 0 smooth jump
+    fishWorldY = 0.165 + arc * 0.36;   // clears bowl rim cleanly up to y ~ 0.525!
+    fishPitch = -Math.cos(u * Math.PI) * 1.05;
+    // Slight inward arc toward bowl center opening while jumping above rim
+    miniFish.position.x = THREE.MathUtils.lerp(0.088, 0.032, Math.pow(arc, 1.4));
+
+    const fxW = Math.cos(-miniFishPivot.rotation.y) * miniFish.position.x;
+    const fzW = Math.sin(-miniFishPivot.rotation.y) * miniFish.position.x;
+
+    // Trigger splash #1 when breaking UP out of water
+    if (!fishBreachOut && u >= 0.14) {
+      fishBreachOut = true;
+      triggerBowlSplash(fxW, fzW, 0.85);
+    }
+    // Trigger splash #2 (bigger fountain!) when diving BACK into water
+    if (!fishBreachIn && u >= 0.84) {
+      fishBreachIn = true;
+      triggerBowlSplash(fxW, fzW, 1.25);
+      playClick('splash');
+    }
+    if (fishJumpProg >= 1) {
+      fishJumpProg = -1;
+      miniFish.position.x = 0.088;
+    }
+  } else {
+    miniFish.position.x = 0.088;
+  }
+  miniFishPivot.position.y = fishWorldY;
+  miniFish.rotation.x = fishPitch;
+
+  // Water meniscus subtle wave & splash wobble
+  waterSurface.rotation.z = Math.sin(simTime * 2.5) * 0.018;
+  waterSurface.position.y = WATER_Y + Math.sin(simTime * 3.2) * 0.0025;
+
+  // Expanding concentric surface ripple rings
+  for (let i = 0; i < bowlRipples.length; i++) {
+    const rp = bowlRipples[i];
+    if (rp.age < rp.dur) {
+      rp.age += dt;
+      const p = Math.min(1, rp.age / rp.dur);
+      rp.mesh.scale.setScalar(0.6 + p * 3.9);
+      rp.mat.opacity = (1 - p) * (1 - p) * 0.82;
+    } else {
+      rp.mat.opacity = 0;
+    }
+  }
+
+  // Parabolic gravity physics for the 18 3D water splash droplets
+  for (let i = 0; i < splashDrops.length; i++) {
+    const dp = splashDrops[i];
+    if (dp.life > 0) {
+      dp.life -= dt;
+      dp.vy -= 3.9 * dt;
+      dp.mesh.position.x += dp.vx * dt;
+      dp.mesh.position.y += dp.vy * dt;
+      dp.mesh.position.z += dp.vz * dt;
+      const p = Math.max(0, dp.life / dp.maxLife);
+      dp.mat.opacity = Math.min(0.95, p * 1.45);
+      if (dp.life <= 0 || dp.mesh.position.y < 0.01) dp.mesh.visible = false;
+    }
+  }
+
+  // Seasonal studio decor animation (Christmas tree twinkling lights + star!)
+  seasonalImpulse = Math.max(0, seasonalImpulse - dt * 1.15);
+  updateSeasonal(simTime, nightBlend);
 
   // Gentle bookshelf hover lift
   const dPos = dustGeo.attributes.position.array;
@@ -2703,9 +3362,10 @@ function tick(now) {
   dustGeo.attributes.position.needsUpdate = true;
   dustMat.opacity = THREE.MathUtils.lerp(0.56, 0.38, nightBlend);
 
-  // 5. Smooth Architectural Camera Parallax
-  const targetCamX = ptrX * 0.38;
-  const targetCamY = baseCamY - ptrY * 0.16;
+  // 5. Smooth Architectural Camera Parallax (softer on touch/mobile so framing stays rock-solid)
+  const parScale = isTouchCompact ? 0.12 : 1.0;
+  const targetCamX = ptrX * 0.36 * parScale;
+  const targetCamY = baseCamY - ptrY * 0.15 * parScale;
   camX = THREE.MathUtils.lerp(camX, targetCamX, 1 - Math.exp(-dt * 4.5));
   camY = THREE.MathUtils.lerp(camY, targetCamY, 1 - Math.exp(-dt * 4.5));
   camera.position.set(camX, camY, baseCamZ);
