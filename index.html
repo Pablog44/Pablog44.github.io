@@ -912,7 +912,7 @@ const M = {
   wainscot: new THREE.MeshStandardMaterial({ color: '#113a46', roughness: 0.72, metalness: 0.05 }),
   cabinet: new THREE.MeshStandardMaterial({ color: '#071d25', roughness: 0.65, metalness: 0.08 }),
   cabinetInner: new THREE.MeshStandardMaterial({ color: '#05171e', roughness: 0.78, metalness: 0.05 }),
-  walnut: new THREE.MeshStandardMaterial({ map: walnutTex.map, roughnessMap: walnutTex.roughnessMap, roughness: 0.46, metalness: 0.04 }),
+  walnut: new THREE.MeshStandardMaterial({ map: walnutTex.map, roughnessMap: walnutTex.roughnessMap, roughness: 0.36, metalness: 0.06 }),
   darkWood: new THREE.MeshStandardMaterial({ color: '#5c3419', roughness: 0.52, metalness: 0.06 }),
   brass: new THREE.MeshStandardMaterial({ color: '#ebb65e', roughness: 0.24, metalness: 0.88 }),
   agedBrass: new THREE.MeshStandardMaterial({ color: '#b47c35', roughness: 0.34, metalness: 0.84 }),
@@ -1704,17 +1704,20 @@ let seasonalToastMsg = 'El taller cambia según la época del año';
 
 function buildSeasonalDecor(season) {
   if (season === 'navidad') {
-    seasonalHoverLabel = 'Árbol de Navidad · ¡Felices fiestas!';
-    seasonalToastMsg = '¡Felices fiestas en el taller de Pablog44!';
+    const xmasModes = ['Alternancia RGB clásica', 'Onda espiral RGB', 'Destello multicolor'];
+    let xmasMode = 0;
+    let xmasModeManual = false;
+    seasonalHoverLabel = 'Árbol RGB · Clic para cambiar efecto';
+    seasonalToastMsg = 'Árbol RGB · Modo: Alternancia RGB clásica';
 
-    // Festive cream & brass fluted planter
+    // Festive terracotta-red & brushed-brass fluted planter
     const potPtsX = [
-      new THREE.Vector2(0, 0), new THREE.Vector2(0.12, 0),
-      new THREE.Vector2(0.16, 0.19), new THREE.Vector2(0.175, 0.22), new THREE.Vector2(0.145, 0.22)
+      new THREE.Vector2(0, 0), new THREE.Vector2(0.125, 0),
+      new THREE.Vector2(0.165, 0.19), new THREE.Vector2(0.18, 0.22), new THREE.Vector2(0.148, 0.22)
     ];
-    const potMesh = new THREE.Mesh(new THREE.LatheGeometry(potPtsX, 24), M.coral);
+    const potMesh = new THREE.Mesh(new THREE.LatheGeometry(potPtsX, 24), new THREE.MeshStandardMaterial({ color: '#b83c2b', roughness: 0.48, metalness: 0.08 }));
     potMesh.castShadow = true; potMesh.receiveShadow = true;
-    const potBand = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.012, 8, 24), M.brass);
+    const potBand = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.012, 8, 24), M.brass);
     potBand.rotation.x = Math.PI / 2; potBand.position.y = 0.205;
     seasonalGroup.add(potMesh, potBand);
 
@@ -1723,91 +1726,289 @@ function buildSeasonalDecor(season) {
     trunk.position.y = 0.26; trunk.castShadow = true;
     seasonalGroup.add(trunk);
 
-    // 5 lush layered spruce tiers with subtle frosted tips
-    const pineDark = new THREE.MeshStandardMaterial({ color: '#144f35', roughness: 0.78 });
-    const pineMid  = new THREE.MeshStandardMaterial({ color: '#1d6844', roughness: 0.76 });
-    const snowTrim = new THREE.MeshStandardMaterial({ color: '#eef7fa', roughness: 0.65 });
+    // 5 lush deep-spruce tiers tuned to catch colorful RGB light naturally
+    const pineDark = new THREE.MeshStandardMaterial({ color: '#0f3f29', roughness: 0.66, metalness: 0.04 });
+    const pineMid  = new THREE.MeshStandardMaterial({ color: '#17593a', roughness: 0.64, metalness: 0.04 });
     const tiers = [
-      { y: 0.38, r: 0.30, h: 0.25 },
-      { y: 0.51, r: 0.25, h: 0.23 },
-      { y: 0.63, r: 0.20, h: 0.21 },
-      { y: 0.74, r: 0.145, h: 0.18 },
-      { y: 0.84, r: 0.095, h: 0.15 }
+      { y: 0.38, r: 0.31, h: 0.26 },
+      { y: 0.51, r: 0.26, h: 0.24 },
+      { y: 0.63, r: 0.205, h: 0.22 },
+      { y: 0.74, r: 0.15, h: 0.19 },
+      { y: 0.845, r: 0.098, h: 0.16 }
     ];
     tiers.forEach((tr, idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 11), idx % 2 ? pineMid : pineDark);
-      cone.position.y = tr.y; cone.rotation.y = idx * 0.45;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 12), idx % 2 ? pineMid : pineDark);
+      cone.position.y = tr.y; cone.rotation.y = idx * 0.42;
       cone.castShadow = true; cone.receiveShadow = true;
       seasonalGroup.add(cone);
-
-      const frost = new THREE.Mesh(new THREE.TorusGeometry(tr.r * 0.92, 0.008, 6, 16), snowTrim);
-      frost.rotation.x = Math.PI / 2; frost.position.y = tr.y - tr.h * 0.44;
-      seasonalGroup.add(frost);
     });
 
-    // 22 twinkling colorful & warm fairy-light bulbs spiraling up the tree!
-    const bulbPalette = ['#ffd566', '#ff6454', '#7df2ff', '#fff4d4', '#ffae45'];
-    const bulbs = [];
-    const bulbGeo = new THREE.SphereGeometry(0.018, 8, 8);
-    for (let i = 0; i < 22; i++) {
-      const u = i / 21;
-      const y = 0.30 + u * 0.58;
-      const r = THREE.MathUtils.lerp(0.28, 0.055, u);
-      const a = u * Math.PI * 6.8 + 0.4;
-      const col = bulbPalette[i % bulbPalette.length];
-      const mat = new THREE.MeshStandardMaterial({
-        color: col, emissive: col, emissiveIntensity: 1.5, roughness: 0.18
-      });
-      const b = new THREE.Mesh(bulbGeo, mat);
-      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-      seasonalGroup.add(b);
-      bulbs.push({ mat, mesh: b, phase: i * 0.75, u });
+    // 8 glossy metallic glass baubles catching real live RGB point-light specular reflections!
+    const baubleCols = ['#d92638', '#f2bd48', '#226ce0', '#e3ecf2', '#1fa85c', '#e64262', '#f2bd48', '#2c8ae6'];
+    const baubleGeo = new THREE.SphereGeometry(0.025, 12, 10);
+    for (let i = 0; i < 8; i++) {
+      const u = 0.12 + (i / 8) * 0.72;
+      const y = 0.30 + u * 0.52;
+      const r = THREE.MathUtils.lerp(0.285, 0.088, u);
+      const a = i * 2.35 + 0.5;
+      const bMat = new THREE.MeshStandardMaterial({ color: baubleCols[i], roughness: 0.10, metalness: 0.90 });
+      const bMesh = new THREE.Mesh(baubleGeo, bMat);
+      bMesh.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      seasonalGroup.add(bMesh);
     }
 
-    // Golden 3D Star Topper
+    // Real dark-green insulated helical fairy-light wire garland draped naturally around the tree
+    const wirePts = [];
+    const wireSteps = 64;
+    for (let i = 0; i <= wireSteps; i++) {
+      const u = i / wireSteps;
+      const a = u * Math.PI * 8.2 + 0.3;
+      const sag = Math.sin(u * Math.PI * 16) * 0.012;
+      const y = 0.28 + u * 0.60 - Math.abs(sag);
+      const r = THREE.MathUtils.lerp(0.305, 0.056, u) + 0.008;
+      wirePts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+    }
+    const wireCurve = new THREE.CatmullRomCurve3(wirePts);
+    const wireMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(wireCurve, 96, 0.0042, 5, false),
+      new THREE.MeshStandardMaterial({ color: '#0a2619', roughness: 0.75 })
+    );
+    seasonalGroup.add(wireMesh);
+
+    // 32 Realistic RGB Christmas Fairy-Light Mini-Bulbs (socket + glass teardrop + live optical halo bloom!)
+    const rgbPalette = [
+      new THREE.Color('#ff1c35'), // Ruby Red
+      new THREE.Color('#14f058'), // Emerald Green
+      new THREE.Color('#1f78ff'), // Royal Blue
+      new THREE.Color('#ffba1e'), // Warm Amber Gold
+      new THREE.Color('#df29ff')  // Festive Magenta
+    ];
+    const socketGeo = new THREE.CylinderGeometry(0.006, 0.007, 0.011, 6);
+    const socketMat = new THREE.MeshStandardMaterial({ color: '#0b2b1c', roughness: 0.8 });
+    const bulbGeo = new THREE.SphereGeometry(0.0135, 10, 8);
+    bulbGeo.scale(0.82, 1.32, 0.82);
+
+    const bulbs = [];
+    const BULB_COUNT = 32;
+    for (let i = 0; i < BULB_COUNT; i++) {
+      const u = (i + 0.35) / BULB_COUNT;
+      const pos = wireCurve.getPointAt(u);
+      const outDir = new THREE.Vector3(pos.x, 0, pos.z).normalize();
+      const baseCol = rgbPalette[i % rgbPalette.length];
+
+      const holder = new THREE.Group();
+      holder.position.copy(pos).addScaledVector(outDir, 0.006);
+      holder.lookAt(pos.x + outDir.x, pos.y - 0.08, pos.z + outDir.z);
+
+      const sock = new THREE.Mesh(socketGeo, socketMat);
+      sock.rotation.x = Math.PI / 2;
+      const mat = new THREE.MeshStandardMaterial({
+        color: baseCol,
+        emissive: baseCol,
+        emissiveIntensity: 1.8,
+        roughness: 0.12,
+        metalness: 0.05
+      });
+      const glass = new THREE.Mesh(bulbGeo, mat);
+      glass.rotation.x = Math.PI / 2;
+      glass.position.z = 0.011;
+      holder.add(sock, glass);
+      seasonalGroup.add(holder);
+
+      // Photographic optical bloom halo around each lit bulb
+      const haloMat = new THREE.SpriteMaterial({
+        map: dustTex,
+        color: baseCol.clone(),
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const halo = new THREE.Sprite(haloMat);
+      halo.position.copy(pos).addScaledVector(outDir, 0.018);
+      halo.scale.set(0.095, 0.095, 1);
+      seasonalGroup.add(halo);
+
+      bulbs.push({
+        mat, glass, halo, haloMat,
+        pos: pos.clone(),
+        baseCol,
+        liveCol: baseCol.clone(),
+        ch: i % rgbPalette.length,
+        phase: i * 0.68,
+        u
+      });
+    }
+
+    // Golden 3D Star Topper + subtle star halo
     const starGroup = new THREE.Group();
-    starGroup.position.y = 0.955;
+    starGroup.position.y = 0.965;
     const starMat = new THREE.MeshStandardMaterial({
-      color: '#ffe588', emissive: '#ffbd42', emissiveIntensity: 1.6, roughness: 0.2, metalness: 0.75
+      color: '#ffe999', emissive: '#ffbd38', emissiveIntensity: 1.8, roughness: 0.16, metalness: 0.78
     });
     const st1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), starMat);
-    st1.scale.set(1, 1.15, 0.35);
+    st1.scale.set(1, 1.18, 0.34);
     const st2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), starMat);
-    st2.scale.set(1, 1.15, 0.35); st2.rotation.z = Math.PI / 4;
-    starGroup.add(st1, st2);
+    st2.scale.set(1, 1.18, 0.34); st2.rotation.z = Math.PI / 4;
+    const starHaloMat = new THREE.SpriteMaterial({
+      map: dustTex, color: '#ffd978', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const starHalo = new THREE.Sprite(starHaloMat);
+    starHalo.scale.set(0.28, 0.28, 1);
+    starGroup.add(st1, st2, starHalo);
     seasonalGroup.add(starGroup);
 
-    // Subtle warm festive glow light casting twinkle onto nearby wood & wall
-    const treeGlow = new THREE.PointLight('#ffca68', 0.55, 2.8, 1.8);
-    treeGlow.position.set(0, 0.58, 0.18);
-    seasonalGroup.add(treeGlow);
+    // 3 Dedicated Color-Pure RGB PointLights (never averaging R+G+B into white — true distinct Red, Green & Blue illumination!)
+    const rgbLights = [
+      { light: new THREE.PointLight('#ff1830', 0.8, 3.0, 1.75), pos: new THREE.Vector3(-0.30, 0.44,  0.24), chs: [0, 4], baseCol: new THREE.Color('#ff1832') },
+      { light: new THREE.PointLight('#14f258', 0.8, 3.0, 1.75), pos: new THREE.Vector3( 0.30, 0.48,  0.24), chs: [1, 3], baseCol: new THREE.Color('#14f058') },
+      { light: new THREE.PointLight('#1e74ff', 0.8, 3.4, 1.65), pos: new THREE.Vector3( 0.00, 0.66, -0.32), chs: [2],    baseCol: new THREE.Color('#1c72ff') }
+    ];
+    rgbLights.forEach(rl => {
+      rl.light.position.copy(rl.pos);
+      seasonalGroup.add(rl.light);
+    });
 
-    // Two tiny wrapped holiday gifts resting at the base
+    // Subtle colored oiled-walnut wood reflection streaks strictly locked 1:1 to each RGB channel light!
+    const makeDeskRefl = (rx, rz, sx, sz) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: dustTex, color: '#ff1830', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(rx, 0.007, rz);
+      seasonalGroup.add(m);
+      return mat;
+    };
+    const deskReflR = makeDeskRefl(-0.26, 0.34, 0.88, 0.68);
+    const deskReflG = makeDeskRefl( 0.26, 0.32, 0.88, 0.68);
+    const deskReflB = makeDeskRefl( 0.00, 0.44, 0.82, 0.58);
+
+    // Two tiny wrapped holiday gifts resting at the base (glossy satin ribbons catch RGB reflections!)
     const addGift = (gx, gz, w, h, d, boxCol, ribCol, ry) => {
       const gg = new THREE.Group();
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.55 }));
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.42, metalness: 0.06 }));
       box.castShadow = true; box.receiveShadow = true;
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, h + 0.006, 0.016), new THREE.MeshStandardMaterial({ color: ribCol, roughness: 0.3, metalness: 0.55 }));
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.016, h + 0.006, d + 0.008), new THREE.MeshStandardMaterial({ color: ribCol, roughness: 0.3, metalness: 0.55 }));
+      const rMat = new THREE.MeshStandardMaterial({ color: ribCol, roughness: 0.22, metalness: 0.68 });
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, h + 0.006, 0.016), rMat);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.016, h + 0.006, d + 0.008), rMat);
       gg.add(box, r1, r2);
       gg.position.set(gx, h * 0.5, gz);
       gg.rotation.y = ry;
       seasonalGroup.add(gg);
     };
-    addGift(-0.19, 0.14, 0.11, 0.085, 0.11, '#c84b36', '#ffd26a', 0.32);
-    addGift( 0.17, 0.16, 0.095, 0.075, 0.095, '#195a69', '#f5e6c8', -0.42);
+    addGift(-0.20, 0.14, 0.11, 0.085, 0.11, '#c83c2c', '#ffd26a', 0.32);
+    addGift( 0.18, 0.16, 0.095, 0.075, 0.095, '#195a69', '#f5e6c8', -0.42);
 
+    // Expose click callback to cycle RGB light programs!
+    seasonalGroup.userData.onSeasonClick = () => {
+      xmasModeManual = true;
+      xmasMode = (xmasMode + 1) % xmasModes.length;
+      seasonalToastMsg = `Árbol RGB · Modo: ${xmasModes[xmasMode]}`;
+    };
+
+    const tmpCol = new THREE.Color();
+    const chEnergy = new Float32Array(5);
+    const chCounts = new Float32Array(5);
     updateSeasonal = (t, nightVal) => {
-      starGroup.rotation.y = t * 0.9 + seasonalImpulse * 4.5;
-      starMat.emissiveIntensity = 1.3 + nightVal * 1.4 + Math.sin(t * 3.5) * 0.3 + seasonalImpulse * 1.5;
-      treeGlow.intensity = 0.42 + nightVal * 1.25 + Math.sin(t * 4.1) * 0.12 + seasonalImpulse * 0.9;
+      const activeMode = xmasModeManual ? xmasMode : Math.floor((t / 8.5) % xmasModes.length);
+      chEnergy.fill(0); chCounts.fill(0);
+
+      // Track brightest bulb color per light zone for Mode 1 (Onda espiral RGB)
+      const zoneBestLum = [-1, -1, -1];
+      const zoneBestCol = [rgbLights[0].baseCol, rgbLights[1].baseCol, rgbLights[2].baseCol];
+      const zoneEnergy  = [0, 0, 0];
+
+      const nightBoost = 1.0 + nightVal * 1.15;
       for (let i = 0; i < bulbs.length; i++) {
         const bl = bulbs[i];
-        const cascade = seasonalImpulse > 0 ? Math.max(0, 1 - Math.abs((1 - seasonalImpulse) - bl.u) * 4) * 2.4 : 0;
-        const tw = 0.55 + 0.45 * Math.sin(t * 3.4 + bl.phase);
-        bl.mat.emissiveIntensity = (0.75 + nightVal * 1.35) * tw + cascade;
-        bl.mesh.scale.setScalar(0.92 + tw * 0.18 + cascade * 0.16);
+        let lum = 0.5;
+        bl.liveCol.copy(bl.baseCol);
+
+        if (activeMode === 0) {
+          // Mode 0: True 3-phase RGB Christmas alternation (Red/Gold -> Green -> Blue/Violet wave!)
+          const phaseOffset = bl.ch === 0 || bl.ch === 3 ? 0 : (bl.ch === 1 ? 2.1 : 4.2);
+          const wave = Math.sin(t * 1.45 + phaseOffset);
+          const micro = 0.90 + 0.10 * Math.sin(t * 5.0 + bl.phase);
+          lum = THREE.MathUtils.clamp((0.46 + 0.54 * wave) * micro, 0.05, 1.0);
+        } else if (activeMode === 1) {
+          // Mode 1: Saturated pure RGB Color Chase Spiral climbing up the tree!
+          const hue = (bl.u * 0.95 - t * 0.25 + 10) % 1;
+          bl.liveCol.setHSL(hue, 1.0, 0.48);
+          const crest = 0.55 + 0.45 * Math.sin(bl.u * Math.PI * 3.2 - t * 3.8);
+          lum = THREE.MathUtils.clamp(crest, 0.14, 1.0);
+        } else {
+          // Mode 2: Crisp Multicolor Festive Twinkle across all 5 distinct RGB colors
+          const tw = 0.5 + 0.5 * Math.sin(t * 3.6 + bl.phase);
+          const sparkle = Math.pow(Math.max(0, Math.sin(t * 2.2 + i * 1.9)), 4) * 0.4;
+          lum = THREE.MathUtils.clamp(0.14 + tw * 0.72 + sparkle, 0.06, 1.0);
+        }
+
+        const cascade = seasonalImpulse > 0 ? Math.max(0, 1 - Math.abs((1 - seasonalImpulse) - bl.u) * 3.6) : 0;
+        const finalLum = Math.min(1.25, lum + cascade * 0.85);
+
+        // Crisp jewel-like glass RGB bulb + subtle non-clipping halo bloom
+        bl.mat.color.copy(bl.liveCol).multiplyScalar(0.28 + finalLum * 0.72);
+        bl.mat.emissive.copy(bl.liveCol);
+        bl.mat.emissiveIntensity = (0.25 + finalLum * 1.75) * nightBoost;
+
+        bl.haloMat.color.copy(bl.liveCol);
+        bl.haloMat.opacity = Math.min(0.62, finalLum * (0.24 + nightVal * 0.34));
+        const hSc = (0.042 + finalLum * 0.046) * (1 + nightVal * 0.16);
+        bl.halo.scale.set(hSc, hSc, 1);
+
+        chEnergy[bl.ch] += finalLum;
+        chCounts[bl.ch] += 1;
+
+        // Assign bulb to its nearest spatial light zone for spiral mode
+        const zIdx = bl.u > 0.62 ? 2 : (bl.pos.x < 0 ? 0 : 1);
+        zoneEnergy[zIdx] += finalLum;
+        if (finalLum > zoneBestLum[zIdx]) {
+          zoneBestLum[zIdx] = finalLum;
+          zoneBestCol[zIdx] = bl.liveCol;
+        }
       }
+
+      // Drive the 3 PointLights with PURE saturated RGB colors strictly faithful to the lit bulbs!
+      if (activeMode === 1) {
+        // In Spiral mode, each zone casts the EXACT pure hue currently passing through that tier!
+        for (let k = 0; k < 3; k++) {
+          rgbLights[k].light.color.lerp(zoneBestCol[k], 0.25);
+          const e = Math.min(1.2, zoneEnergy[k] / 9.5);
+          rgbLights[k].light.intensity = (0.48 + nightVal * 1.45) * (0.35 + e * 0.85) + seasonalImpulse * 0.45;
+        }
+      } else {
+        // In Classic RGB & Twinkle modes, Light 0 = Red/Magenta, Light 1 = Green/Gold, Light 2 = Royal Blue!
+        const eRed = chEnergy[0] / Math.max(1, chCounts[0]);
+        const eMag = chEnergy[4] / Math.max(1, chCounts[4]);
+        const eGrn = chEnergy[1] / Math.max(1, chCounts[1]);
+        const eGld = chEnergy[3] / Math.max(1, chCounts[3]);
+        const eBlu = chEnergy[2] / Math.max(1, chCounts[2]);
+
+        tmpCol.set('#ff1832').lerp(rgbPalette[4], Math.min(0.45, eMag / Math.max(0.2, eRed + eMag)));
+        rgbLights[0].light.color.lerp(tmpCol, 0.28);
+        rgbLights[0].light.intensity = (0.42 + nightVal * 1.45) * Math.max(0.12, (eRed * 0.72 + eMag * 0.28)) + seasonalImpulse * 0.4;
+
+        tmpCol.set('#14f058').lerp(rgbPalette[3], Math.min(0.5, eGld / Math.max(0.2, eGrn + eGld)));
+        rgbLights[1].light.color.lerp(tmpCol, 0.28);
+        rgbLights[1].light.intensity = (0.42 + nightVal * 1.38) * Math.max(0.12, (eGrn * 0.7 + eGld * 0.3)) + seasonalImpulse * 0.4;
+
+        rgbLights[2].light.color.lerp(rgbPalette[2], 0.28);
+        rgbLights[2].light.intensity = (0.46 + nightVal * 1.65) * Math.max(0.14, eBlu) + seasonalImpulse * 0.4;
+      }
+
+      // Synchronize the 3 colored oiled-walnut desk reflections 1:1 with the real cast RGB lights (zero white clipping!)
+      deskReflR.color.copy(rgbLights[0].light.color);
+      deskReflR.opacity = (0.09 + nightVal * 0.22) * Math.min(1.1, rgbLights[0].light.intensity * 0.65);
+      deskReflG.color.copy(rgbLights[1].light.color);
+      deskReflG.opacity = (0.09 + nightVal * 0.20) * Math.min(1.1, rgbLights[1].light.intensity * 0.65);
+      deskReflB.color.copy(rgbLights[2].light.color);
+      deskReflB.opacity = (0.08 + nightVal * 0.20) * Math.min(1.1, rgbLights[2].light.intensity * 0.60);
+
+      // Star topper glow
+      starGroup.rotation.y = t * 0.85 + seasonalImpulse * 4.5;
+      starMat.emissiveIntensity = 1.45 + nightVal * 1.45 + Math.sin(t * 3.5) * 0.28 + seasonalImpulse * 1.4;
+      starHaloMat.opacity = 0.32 + nightVal * 0.36 + Math.sin(t * 3.5) * 0.08;
     };
   } else if (season === 'primavera') {
     seasonalHoverLabel = 'Ramas en flor · Primavera';
@@ -3127,6 +3328,7 @@ function endDrag(e) {
       showToast('¿Buscas el pez hecho de letras? <a href="404.html">Ir al salón 404 →</a>', 4500);
     } else if (hit.type === 'seasonal') {
       seasonalImpulse = 1;
+      if (seasonalGroup.userData.onSeasonClick) seasonalGroup.userData.onSeasonClick();
       playClick('festive');
       showToast(seasonalToastMsg, 3600);
     }

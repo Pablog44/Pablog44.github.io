@@ -3,7 +3,10 @@ import { ZSTDDecoder } from './zstddec.module.js';
 const decoder = new ZSTDDecoder();
 
 async function fetchFile(path) {
-    const response = await fetch(new URL(path, import.meta.url));
+    const url=new URL(path,import.meta.url);
+    const version=new URL(import.meta.url).searchParams.get('v');
+    if(version)url.searchParams.set('v',version);
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`No se pudo descargar ${path} (HTTP ${response.status})`);
     return response;
 }

@@ -20,8 +20,14 @@ La carpeta es autónoma y solo contiene archivos estáticos. No requiere instala
 
 ## Peso de la versión web
 
-La carpeta ocupa aproximadamente 36 MB. La descarga al comenzar la visita es de 23 MB y cada grabado se descarga al abrir su ficha.
+La carpeta ocupa aproximadamente 37 MB. La descarga al comenzar la visita es de 24 MB y cada grabado se descarga al abrir su ficha.
 
-Los 4.056.469 triángulos, las posiciones, las normales, los colores y los índices de la geometría se recuperan sin pérdidas mediante Zstandard y transformaciones reversibles. Se ha comprobado el resultado en el navegador mediante SHA-256. Los 43 grabados del catálogo conservan sus JPEG originales. La iluminación, las sombras, las miniaturas y los controles WebXR tienen los mismos datos que la versión local.
+Los 4.312.124 triángulos, las posiciones, las normales, los colores y los índices de la geometría se recuperan sin pérdidas mediante Zstandard y transformaciones reversibles. Se ha comprobado el resultado en el navegador mediante SHA-256. Los 43 grabados del catálogo conservan sus JPEG originales. La iluminación, las sombras, las miniaturas y los controles WebXR tienen los mismos datos que la versión local.
 
 Los archivos de licencia del motor Three.js y del decodificador Zstandard se incluyen en esta carpeta.
+
+## Revisión del ajuar y de las superficies
+
+Niké sostiene una corona de victoria de hojas doradas ajustada a su mano. Las cornisas del friso se encuentran mediante un inglete y se ha separado el artesonado de la moldura. Las intersecciones de las esculturas de barras se han reconstruido como superficies continuas. Se han revisado las 164 obras con una prueba de solapes coplanares.
+
+El tesoro contiene arcas de cedro paneladas, con bisagras, asas, clavos y motivos de bronce. Los vasos tienen cavidad, labios y pies modelados, asas curvas y decoración geométrica. Son interpretaciones del ajuar clásico, inspiradas entre otras referencias en la [Cratera ática de volutas del Metropolitan Museum, hacia 430 a. C.](https://www.metmuseum.org/art/collection/search/251486).
