@@ -19,6 +19,32 @@ La carpeta es autónoma y solo contiene archivos estáticos. No requiere instala
 - **M** o el pulsador de colores para cambiar el material de la copia.
 - **Entrar en VR** desde un navegador compatible con WebXR por HTTPS. Con los mandos, usa el agarre lateral para coger la miniatura y el gatillo para cambiar su material mientras la sostienes.
 
+## Gafas conectadas al ordenador
+
+Con las Meta Quest conectadas por Link, el ordenador dibuja la visita y las gafas solo la muestran.
+
+1. Conecta las gafas con Link, por cable o por wifi.
+2. En la app Meta Horizon Link del ordenador, activa Meta como runtime de OpenXR.
+3. Abre la página en Chrome o Edge **del ordenador** y pulsa **Entrar en VR**.
+
+El botón **Gráficos** guarda el nivel y la resolución para las siguientes visitas.
+
+| Nivel | Sombras del sol | Piedra | Estanque en las gafas | Resolución en las gafas |
+|---|---|---|---|---|
+| Medio | 4096 × 4096 | lisa | reflejo fijo | 100 % |
+| Alto | 8192 × 4096 | con relieve | reflejo fijo, más nítido | 120 % |
+| Ultra | 8192 × 4096 | con relieve | reflejo real de cada ojo | 140 % |
+
+El 100 % es la resolución elegida en la app Meta Horizon Link, en **Dispositivos → Preferencias de gráficos**. Chrome en Windows no permite pedir más desde una página, así que la visita se dibuja en un lienzo mayor y se reduce al tamaño del visor. Si la gráfica no llega, la resolución baja sola y vuelve a subir después. Esa opción se puede quitar en el panel.
+
+Al salir de VR, el panel **Gráficos** muestra las imágenes por segundo y la resolución de la última visita.
+
+En el navegador de las propias gafas y en el móvil los gráficos son los de siempre y el botón **Gráficos** no aparece.
+
+## Carga por tramos
+
+La pantalla de carga se mantiene hasta que todo está listo para dibujar. Los materiales se compilan en paralelo, la geometría sube a la gráfica en bloques de unos 7 MB y las sombras y el reflejo del estanque se calculan de uno en uno. Entre tramo y tramo la página cede el turno, para que Link siga recibiendo imágenes. Si la gráfica se reinicia, la visita se vuelve a preparar sola.
+
 ## Peso de la versión web
 
 La carpeta ocupa aproximadamente 40,7 MB. La descarga al comenzar la visita es de unos 27,5 MB y cada grabado se descarga al abrir su ficha.
