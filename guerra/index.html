@@ -7138,7 +7138,82 @@ const SK_FPGUN = {
    así nunca se mezcla un modelo viejo con una textura nueva al cambiar un arma */
 function assetFetch(f, signal) { return fetch(f, signal ? { cache: 'no-cache', signal } : { cache: 'no-cache' }); }
 function assetVer(r) { const v = r.headers.get('last-modified') || r.headers.get('etag') || ''; return v.replace(/[^0-9A-Za-z]+/g, ''); }
-async function assetFetchBuf(f, onProg, stallMs) {
+/* ---------- modelos empaquetados (EBZ1) ----------
+   Los .json de los modelos van comprimidos sin pérdida con pbr/empaquetar.py (los mismos datos, bit a bit, en la cuarta parte de sitio);
+   también se aceptan los glTF de texto de siempre. Algunos solo guardan lo que les falta respecto a otro (su base), que se baja a la vez. */
+const EBZ_BASE = { 'legionario.json': 'legionario_m.json', 't26_republicano.json': 't26.json', 't26_republicano_m.json': 't26_m.json' };
+/* descompresor para navegadores sin DecompressionStream('deflate-raw') */
+function ebzInflateJS(src, size) {
+  const out = new Uint8Array(size); let ip = 0, op = 0, bb = 0, bn = 0;
+  const bits = n => { while (bn < n) { bb |= src[ip++] << bn; bn += 8; } const v = bb & ((1 << n) - 1); bb >>>= n; bn -= n; return v; };
+  const tree = L => { const c = new Uint16Array(16), of = new Uint16Array(16), s = new Uint16Array(L.length); for (const l of L) c[l]++; c[0] = 0; for (let i = 1; i < 16; i++) of[i] = of[i - 1] + c[i - 1]; L.forEach((l, i) => { if (l) s[of[l]++] = i; }); return { c, s }; };
+  const sym = t => { let code = 0, first = 0, ix = 0; for (let l = 1; l < 16; l++) { code |= bits(1); const n = t.c[l]; if (code - n < first) return t.s[ix + code - first]; ix += n; first = (first + n) << 1; code <<= 1; } throw new Error('paquete dañado'); };
+  const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  for (let last = 0; !last;) {
+    last = bits(1); const type = bits(2); let lt, dt;
+    if (type === 0) { bb = bn = 0; const n = src[ip] | src[ip + 1] << 8; ip += 4; out.set(src.subarray(ip, ip + n), op); ip += n; op += n; continue; }
+    if (type === 1) { lt = tree(Array.from({ length: 288 }, (_, i) => i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)); dt = tree(new Array(30).fill(5)); }
+    else {
+      const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, cl = new Array(19).fill(0), L = [];
+      for (let i = 0; i < nc; i++) cl[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3);
+      const ct = tree(cl);
+      while (L.length < nl + nd) { const s = sym(ct); if (s < 16) L.push(s); else { const v = s === 16 ? L[L.length - 1] : 0; let n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (n--) L.push(v); } }
+      lt = tree(L.slice(0, nl)); dt = tree(L.slice(nl));
+    }
+    for (;;) {
+      const s = sym(lt); if (s < 256) { out[op++] = s; continue; } if (s === 256) break;
+      let n = LB[s - 257] + bits(LX[s - 257]); const d = sym(dt), k = DB[d] + bits(d < 4 ? 0 : (d >> 1) - 1); while (n--) { out[op] = out[op - k]; op++; }
+    }
+  }
+  return out;
+}
+async function ebzInflate(src, size) {
+  let ds = null; try { ds = new DecompressionStream('deflate-raw'); } catch (e) {}
+  if (!ds) return ebzInflateJS(src, size);
+  const rd = new Blob([src]).stream().pipeThrough(ds).getReader(), out = new Uint8Array(size); let o = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, o); o += value.length; }
+  if (o !== size) throw new Error('paquete incompleto');
+  return out;
+}
+/* paquete → { j, bin }, lo mismo que saca glbParse de un glTF de texto; baseP: promesa con el modelo del que toma datos, si es de esos */
+async function ebzUnpack(buf, baseP) {
+  const raw = await ebzInflate(new Uint8Array(buf, 8), new DataView(buf).getUint32(4, true)), n = new DataView(raw.buffer).getUint32(0, true);
+  const j = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))), z = j.ebz, bin = new ArrayBuffer(j.buffers[0].byteLength); delete j.ebz;
+  let ip = 4 + n, op = 0;
+  if (z.base) { if (!baseP) throw new Error('falta la base ' + z.base); const b = glbParse((await baseP).buf).bin; new Uint8Array(bin).set(new Uint8Array(b)); op = b.byteLength; }
+  for (const [s, w, c, len] of z.g) {
+    const src = raw.subarray(ip, ip + len), dst = new Uint8Array(bin, op, len), m = len / s;
+    if (!c) dst.set(src);
+    else {
+      for (let k = 0; k < s; k++) for (let i = 0, p = k * m, q = k; i < m; i++, q += s) dst[q] = src[p++];
+      if (c > 1) {
+        const T = w === 4 ? new Uint32Array(bin, op, len / 4) : w === 2 ? new Uint16Array(bin, op, len / 2) : dst, e = s / w;
+        if (c === 3) for (let i = 0; i < T.length; i++) { const v = T[i]; T[i] = (v >>> 1) ^ -(v & 1); }
+        for (let i = e; i < T.length; i++) T[i] += T[i - e];
+      }
+    }
+    ip += len; op += len;
+  }
+  return { j, bin };
+}
+/* baja un modelo (y su base a la vez) y lo desempaqueta; si dos piden el mismo a la vez, se baja una sola vez */
+const _assetNow = new Map();
+function assetFetchBuf(f, onProg, stallMs) {
+  const old = _assetNow.get(f); if (old) return old;
+  const base = EBZ_BASE[f], pr = [[0, 0], [0, base ? 0 : -1]];
+  const step = k => (ld, tot) => { pr[k] = [ld, tot]; if (onProg) onProg(pr[0][0] + pr[1][0], pr[0][1] > 0 && pr[1][1] ? pr[0][1] + Math.max(0, pr[1][1]) : 0); };
+  const p = (async () => {
+    const baseP = base ? assetFetchBuf(base, step(1), stallMs) : null; if (baseP) baseP.catch(() => {});
+    const r = await assetDownload(f, step(0), stallMs);
+    if (r.buf.byteLength > 8 && new DataView(r.buf).getUint32(0, true) === 0x315A4245) r.buf = await ebzUnpack(r.buf, baseP);
+    return r;
+  })();
+  _assetNow.set(f, p);
+  p.then(() => setTimeout(() => _assetNow.delete(f), 15000), () => _assetNow.delete(f));
+  return p;
+}
+async function assetDownload(f, onProg, stallMs) {
   const ms = stallMs || 25000;
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let timedOut = false, timer = null;
@@ -7177,6 +7252,7 @@ async function assetFetchBuf(f, onProg, stallMs) {
   }
 }
 function glbParse(buf) {
+  if (buf.j) return buf;       // ya desempaquetado
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546C67) {       // glTF en texto con el búfer en base64
     const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))), uri = j.buffers && j.buffers[0] && j.buffers[0].uri || '';
@@ -7271,6 +7347,41 @@ async function skPart(g, pr, cache, slot) {
   return { buf: b, tex, col: [enc(f[0]), enc(f[1]), enc(f[2])], u32: idx instanceof Uint32Array, a: mat && mat.alphaMode === 'BLEND' ? f[3] : 1, met: pbr.metallicFactor || 0, rgh: pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : (pbr.metallicFactor > 0 ? 0.35 : 1) };
 }
 
+/* normales de la cara y el cuello, rehechas: las del modelo vienen a saltos (guardadas en 8 bits y con costuras) y dejaban vetas y parches
+   claros en la piel. Se sueldan los vértices que coinciden, se promedian por área y se suavizan un poco con sus vecinos */
+function skFaceNormals(b, F) {
+  const v = b.src, ix = b.isrc; if (!v) return;
+  const y0 = F.eY - 0.17, y1 = F.eY + 0.045, id = new Int32Array(v.length / 16).fill(-1), key = new Map(), P = [];
+  for (let k = 0, o = 0; o < v.length; k++, o += 16) {
+    const x = v[o], y = v[o + 1], z = v[o + 2]; if (y < y0 || y > y1 || Math.abs(x) > 0.16 || z < F.zMin - 0.24) continue;
+    const q = Math.round(x * 2e4) + ',' + Math.round(y * 2e4) + ',' + Math.round(z * 2e4); let i = key.get(q); if (i === undefined) { i = P.length / 3; key.set(q, i); P.push(x, y, z); } id[k] = i;
+  }
+  const n = P.length / 3; if (!n) return;
+  let N = new Float32Array(n * 3); const E = [];
+  for (let t = 0; t < ix.length; t += 3) {
+    const a = id[ix[t]], c = id[ix[t + 1]], d = id[ix[t + 2]]; if (a < 0 || c < 0 || d < 0 || a === c || c === d || a === d) continue;
+    const ux = P[c * 3] - P[a * 3], uy = P[c * 3 + 1] - P[a * 3 + 1], uz = P[c * 3 + 2] - P[a * 3 + 2], wx = P[d * 3] - P[a * 3], wy = P[d * 3 + 1] - P[a * 3 + 1], wz = P[d * 3 + 2] - P[a * 3 + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    for (const i of [a, c, d]) { N[i * 3] += nx; N[i * 3 + 1] += ny; N[i * 3 + 2] += nz; }
+    E.push(a, c, c, d, d, a);
+  }
+  const nrm = A => { for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(A[i], A[i + 1], A[i + 2]) || 1; A[i] /= l; A[i + 1] /= l; A[i + 2] /= l; } };
+  nrm(N);
+  for (let it = 0; it < 4; it++) {
+    const M = N.slice();
+    for (let e = 0; e < E.length; e += 2) { const a = E[e] * 3, c = E[e + 1] * 3; if (N[a] * N[c] + N[a + 1] * N[c + 1] + N[a + 2] * N[c + 2] < 0.2) continue; for (let k = 0; k < 3; k++) { M[a + k] += N[c + k] * 0.5; M[c + k] += N[a + k] * 0.5; } }
+    nrm(M); N = M;
+  }
+  for (let k = 0, o = 0; o < v.length; k++, o += 16) {
+    const i = id[k] * 3; if (i < 0) continue;
+    if (N[i] * v[o + 3] + N[i + 1] * v[o + 4] + N[i + 2] * v[o + 5] < 0.1) continue;       // láminas de dos caras: se queda la suya
+    const w = Math.min(1, Math.max(0, Math.min((v[o + 1] - y0) / 0.02, (y1 - v[o + 1]) / 0.012)));
+    let x = v[o + 3] * (1 - w) + N[i] * w, y = v[o + 4] * (1 - w) + N[i + 1] * w, z = v[o + 5] * (1 - w) + N[i + 2] * w; const l = Math.hypot(x, y, z) || 1;
+    v[o + 3] = x / l; v[o + 4] = y / l; v[o + 5] = z / l;
+  }
+  if (b.vbo) { gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); }
+}
+
 /* prepara un personaje: esqueleto, cuerpo (LOD0 original, LOD1 y LOD2) y animaciones muestreadas a 30 por segundo */
 async function skBuild(g, tag, maxU) {
   const J = g.j, nodes = J.nodes, skin = J.skins[0], jn = skin.joints, NJ = jn.length, leg = tag === 2;
@@ -7335,6 +7446,8 @@ async function skBuild(g, tag, maxU) {
     C.lod[lv] = (C.lod[lv] || []).concat(parts);
   }
   if (!C.lod[0]) throw new Error('sin cuerpo');
+  { const seen = new Set(), go = (L, F) => { for (const l of L || []) for (const p of l || []) if (!seen.has(p)) { seen.add(p); skFaceNormals(p.buf, F); } };
+    if (leg) { go(C.lod, SK_FACE.leg); if (C.nac) go(C.nac.lod, SK_FACE.nac); if (C.rep) go(C.rep.lod, SK_FACE.rep); } else go(C.lod, tag === 0 ? SK_FACE.rep_s : SK_FACE.nat_s); }
   if (!C.lod[1]) C.lod[1] = C.lod[0];
   if (!C.lod[2]) C.lod[2] = C.lod[1];
   for (const k of ['nac', 'rep']) if (C[k]) { const n = C[k]; if (!n.lod[0] || !n.arms) C[k] = null; else { if (!n.lod[1]) n.lod[1] = n.lod[0]; if (!n.lod[2]) n.lod[2] = n.lod[1]; if (!SK.u32 && n.lod[0].some(p => p.u32)) n.lod[0] = n.lod[1]; } }
@@ -7847,7 +7960,7 @@ function skProgram() {
   SK.prog = compile(
     `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; attribute vec4 aJ; attribute vec4 aW;
      uniform mat4 uVP; uniform mat4 uM;
-     uniform vec4 uFv0; uniform vec4 uFv1; uniform vec4 uFv2;
+     uniform vec4 uFv0; uniform vec4 uFv1; uniform vec4 uFv2; uniform vec4 uFv3;
      ${bone}
      varying vec2 vUV; varying vec3 vNor; varying vec3 vW; varying vec3 vLoc;
      void main(){
@@ -7861,16 +7974,23 @@ function skProgram() {
          float dLAll = exp(max(-16.0, -((p.x - uFv0.y) * (p.x - uFv0.y) / 0.000484 + dby * dby * 0.85)));
          p.y += (-0.0034 * uFv2.x * (dRIn + dLIn) + 0.0034 * uFv2.y * (dRAll + dLAll)) * eyeG;
          p.x += (0.0014 * uFv2.x * (dRIn - dLIn)) * eyeG;
-         float dxm = p.x - uFv1.x, dym = p.y - uFv1.y, mw15 = uFv1.z * 1.5;
-         float belowLip = smoothstep(0.002, -0.008, dym) * exp(max(-16.0, -(dxm * dxm) / (mw15 * mw15))) * smoothstep(-0.068, -0.030, dym);
-         p.y -= 0.0072 * uFv2.z * belowLip;
-         p.z -= 0.0020 * uFv2.z * belowLip;
+         float dxm = p.x - uFv1.x, dym = p.y - uFv1.y;
          float aboveLip = smoothstep(-0.002, 0.005, dym) * smoothstep(0.018, 0.006, dym) * exp(max(-16.0, -(dxm * dxm) / (uFv1.z * uFv1.z)));
          p.y += (0.0015 * uFv2.z + 0.0012 * uFv2.w) * aboveLip;
          float cdx = abs(dxm) - uFv1.z * 0.85;
          float cornerW = exp(max(-16.0, -(cdx * cdx / 0.000196 + dym * dym / 0.000144)));
          p.x += (dxm >= 0.0 ? 1.0 : -1.0) * 0.0020 * uFv2.w * cornerW;
          p.y -= 0.0014 * uFv2.w * cornerW;
+         p.x += (dxm >= 0.0 ? 1.0 : -1.0) * 0.0032 * uFv3.x * cornerW;
+         float cheek = exp(max(-16.0, -(pow(abs(p.x - 0.5*(uFv0.x + uFv0.y)) - 0.038, 2.0) / 0.0003 + pow(p.y - uFv0.z + 0.022, 2.0) / 0.00012)));
+         p.y += 0.0022 * uFv3.y * cheek; p.z += 0.0010 * uFv3.y * cheek;
+       }
+       /* la mandíbula entera gira desde la articulación, delante de la oreja, y arrastra el labio de abajo y la barbilla */
+       if (uFv3.z > 0.001 && p.z > uFv0.w - 0.085 && p.y > uFv1.y - 0.105 && p.y < uFv1.y + 0.03) {
+         float jx = abs(p.x - uFv1.x), jy = p.y - uFv1.y;
+         float jw = smoothstep(0.0022 + 0.30 * max(0.0, jx - uFv1.z), -0.0060 + 0.30 * max(0.0, jx - uFv1.z), jy) * smoothstep(-0.100, -0.064, jy) * smoothstep(uFv0.w - 0.080, uFv0.w - 0.012, p.z) * smoothstep(0.076, 0.040, jx);
+         float ja = 0.098 * uFv3.z * jw, hy = p.y - (uFv1.y + 0.040), hz = p.z - (uFv0.w - 0.075);
+         p.y -= ja * hz; p.z += ja * hy;
        }
        vLoc = p.xyz - vec3(0.5 * (uFv0.x + uFv0.y), uFv0.z, uFv0.w);
        vec3 sp = vec3(0.0), sn = vec3(0.0);
@@ -7883,12 +8003,13 @@ function skProgram() {
      }`,
     PREC + `varying vec2 vUV; varying vec3 vNor; varying vec3 vW; varying vec3 vLoc;
      uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uCam; uniform vec3 uFogC; uniform vec2 uFog; uniform vec3 uTint; uniform float uA; uniform float uMet; uniform float uRgh;
-     uniform vec4 uFf0; uniform vec4 uFf1; uniform vec4 uFf2; uniform vec4 uFf3; uniform vec4 uFf4; uniform vec4 uFf5; uniform vec4 uFf6;
-     vec3 skEye(vec3 baseC, inout float lidN, vec2 lp, float ex, vec2 er, float side, float tilt, float blk, vec2 gaze, vec3 exSt, vec3 lidC, vec3 irisC, float fw){
+     uniform vec4 uFf0; uniform vec4 uFf1; uniform vec4 uFf2; uniform vec4 uFf3; uniform vec4 uFf4; uniform vec4 uFf6; uniform vec4 uEyeP; uniform vec3 uLid[8];
+     float skH(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.13); }
+     vec3 skEye(vec3 baseC, inout float lidN, vec2 lp, float ex, vec2 er, float side, float tilt, float blk, vec2 gaze, vec3 exSt, vec3 cT, vec3 cB, vec3 cI, vec3 cO, vec3 irisC, float fw){
        float u = (lp.x - ex) / er.x;
-       if (abs(u) > 1.05) return baseC;
-       float v = lp.y / er.y - tilt * (side * u);
-       if (v > 1.35 || v < -1.15) return baseC;
+       if (abs(u) > 1.45) return baseC;
+       float v = lp.y / er.y - tilt * u;
+       if (v > 2.2 || v < -1.9) return baseC;
        float uIn = -side * u;
        float openS = 1.0 + 0.14 * exSt.y - 0.12 * exSt.x - 0.10 * exSt.z;
        float arch = max(0.0, 1.0 - u * u);
@@ -7896,15 +8017,18 @@ function skProgram() {
        float aBot = arch * (1.10 - 0.10 * arch);
        float vTop = aTop * (1.02 + 0.10 * uIn) * openS;
        float vBot = -aBot * (0.86 - 0.08 * uIn);
-       float mSock = smoothstep(0.0, 0.20, vTop - v) * smoothstep(0.0, 0.20, v - vBot) * smoothstep(1.02, 0.80, abs(u)) * fw;
-       if (mSock <= 0.002) return baseC;
+       float mSock = smoothstep(0.0, 0.26, vTop - v) * smoothstep(0.0, 0.20, v - vBot) * smoothstep(1.02, 0.80, abs(u)) * fw;
        float b = clamp(blk, 0.0, 1.0);
-       float meet = vBot + 0.18 * (vTop - vBot);
+       /* zona de piel que tapa el ojo pintado de la textura al cerrarse: más ancha que el ojo y muy difuminada, para que no se vea recorte (también abierto: si no, asoma detrás otro ojo) */
+       float ev = (v - 0.12) / (v > 0.12 ? 2.0 : 1.75);
+       float mExt = smoothstep(1.0, 0.42, u * u / 2.0 + ev * ev) * mix(0.88, 1.0, smoothstep(0.02, 0.45, b)) * fw;
+       if (mSock <= 0.002 && mExt <= 0.002) return baseC;
+       float meet = -aBot * 0.60;
        float vUp = mix(vTop, meet, b);
-       float vLo = mix(vBot, meet, b);
+       float vLo = mix(vBot, meet, b * b);
        float iu = u - gaze.x * 0.28;
        float iv = (v - (0.09 + gaze.y * 0.20)) * (er.y / er.x);
-       float rIris = 0.44;
+       float rIris = 0.385;
        float r = length(vec2(iu, iv)) / rIris;
        float ang = atan(iv, iu + 0.00001);
        float corT = smoothstep(0.28, 0.96, abs(u));
@@ -7928,30 +8052,39 @@ function skProgram() {
        float catch1 = exp(max(-16.0, -dot(c1, c1) / 0.032)) * 0.68 * smoothstep(0.10, 0.32, vUp - v);
        float catch2 = exp(max(-16.0, -dot(c2, c2) / 0.09)) * 0.14 * smoothstep(0.06, 0.26, vUp - v);
        eyeC = clamp(eyeC + vec3(0.96, 0.97, 1.0) * (catch1 + catch2), 0.0, 1.0);
-       float mOpen = smoothstep(-0.04, 0.12, vUp - v) * smoothstep(-0.04, 0.12, v - vLo) * smoothstep(0.98, 0.82, abs(u));
-       float lidShade = 0.96 + 0.08 * cos(u * 1.4) - 0.10 * smoothstep(0.3, 1.0, v);
-       float dvC = v - (vUp + 0.40);
-       float crease = exp(max(-16.0, -(dvC * dvC) / 0.05)) * 0.11 * smoothstep(1.0, 0.55, abs(u));
-       vec3 skinL = lidC * (lidShade - crease);
+       float mOpen = smoothstep(-0.04, 0.12, vUp - v) * smoothstep(-0.04, 0.12, v - vLo) * smoothstep(0.98, 0.82, abs(u)) * smoothstep(1.0, 0.90, b);
+       /* piel del párpado: la mezcla de la que hay alrededor de este mismo ojo (arriba, abajo, lagrimal y rincón de fuera) */
+       vec3 skinL = mix(cB, cT, smoothstep(-1.5, 1.5, v));
+       skinL = mix(skinL, mix(cO, cI, step(0.0, uIn)), 0.75 * smoothstep(0.45, 1.35, abs(u)));
+       float arc = max(0.0, 1.0 - u * u * 0.80);
+       float lidT = clamp((v - vUp) / max(vTop + 0.25 - vUp, 0.10), 0.0, 1.0);
+       float onLid = smoothstep(-0.05, 0.10, v - vUp);
+       skinL *= 1.0 + 0.13 * b * arc * onLid * exp(-(lidT - 0.38) * (lidT - 0.38) * 9.0);       // el globo del ojo abomba el párpado
+       float dvC = v - (vTop + 0.30 + 0.10 * b), tap = smoothstep(1.10, 0.35, abs(u));
+       skinL *= 1.0 - (0.11 + 0.10 * b) * tap * exp(max(-16.0, -(dvC * dvC) / 0.11));       // pliegue
        float dvU = v - vUp, dvL = v - vLo;
-       float lashU = exp(max(-16.0, -(dvU * dvU) / 0.020)) * 0.48 * smoothstep(1.0, 0.68, abs(u));
-       float lashL = exp(max(-16.0, -(dvL * dvL) / 0.022)) * 0.20 * smoothstep(0.98, 0.68, abs(u));
+       skinL *= 1.0 - 0.20 * b * arc * smoothstep(0.02, -0.06, dvU) * smoothstep(-0.75, -0.05, dvU);       // sombra suave bajo las pestañas
+       float lashTap = smoothstep(1.06, 0.62, abs(u)) * (1.0 - 0.45 * smoothstep(0.1, 0.9, uIn));
+       float lashU = exp(max(-16.0, -(dvU * dvU) / (dvU < 0.0 ? mix(0.020, 0.030, b) : 0.012))) * mix(0.50, 0.66, b) * lashTap;
+       float lashL = exp(max(-16.0, -(dvL * dvL) / 0.022)) * 0.18 * smoothstep(0.98, 0.68, abs(u)) * (1.0 - b);
+       eyeC *= 1.0 - 0.50 * smoothstep(0.35, 0.90, b);       // entornado, las pestañas y el párpado le hacen sombra
        vec3 comp = mix(skinL, eyeC, mOpen);
-       comp = mix(comp, vec3(0.11, 0.08, 0.07), lashU);
-       comp = mix(comp, vec3(0.19, 0.14, 0.12), lashL);
-       lidN += mSock * (1.0 - mOpen) * (-0.18 * (v - vUp));
-       return mix(baseC, comp, mSock);
+       comp = mix(comp, skinL * 0.20, lashU);
+       comp = mix(comp, skinL * 0.32, lashL);
+       lidN += mExt * (1.0 - mOpen) * onLid * b * 0.16 * (lidT - 0.40) * arc;
+       return mix(baseC, comp, max(mSock, mExt * (1.0 - mOpen)));
      }
      void main(){
        vec3 c = texture2D(uTex, vUV).rgb*uTint;
        vec3 n = normalize(vNor);
        if (!gl_FrontFacing) n = -n;       // caras de dos lados (cabina, chapas finas de los vehículos)
+       float skinK = 0.0;
        if (uFf2.w > 0.001 && vLoc.z > 0.0 && vLoc.y > uFf2.y - 0.035 && vLoc.y < uFf0.z + 0.025) {
          float fw = uFf2.w * smoothstep(0.0, 0.008, vLoc.z);
          float lidN = 0.0;
          vec3 exSt = vec3(uFf4.x, uFf4.y, uFf4.w);
-         c = skEye(c, lidN, vLoc.xy, uFf0.x, uFf1.xy, -1.0, uFf1.z, uFf3.y, uFf3.zw, exSt, uFf5.rgb, uFf6.rgb, fw);
-         c = skEye(c, lidN, vLoc.xy, uFf0.y, uFf1.xy,  1.0, uFf1.z, uFf3.x, uFf3.zw, exSt, uFf5.rgb, uFf6.rgb, fw);
+         c = skEye(c, lidN, vLoc.xy - vec2(0.0, uEyeP.x), uFf0.x, uFf1.xy, -1.0, uEyeP.z, uFf3.y, uFf3.zw, exSt, uLid[0], uLid[1], uLid[2], uLid[3], uFf6.rgb, fw);
+         c = skEye(c, lidN, vLoc.xy - vec2(0.0, uEyeP.y), uFf0.y, uFf1.xy,  1.0, uEyeP.w, uFf3.x, uFf3.zw, exSt, uLid[4], uLid[5], uLid[6], uLid[7], uFf6.rgb, fw);
          if (abs(lidN) > 0.001) { n.y += lidN; n = normalize(n); }
          if (uFf4.x > 0.02 && vLoc.y > uFf0.z - 0.022 && abs(vLoc.x) < 0.024) {
            float gx = vLoc.x / 0.014, gy = (vLoc.y - (uFf0.z - 0.002)) / 0.011;
@@ -7959,36 +8092,53 @@ function skProgram() {
            float frL = (exp(max(-16.0, -g1 * g1 / 0.07)) + exp(max(-16.0, -g2 * g2 / 0.07))) * exp(max(-16.0, -gy * gy));
            c *= 1.0 - 0.16 * uFf4.x * frL * fw;
          }
-         if (uFf4.z > 0.02 && vLoc.y < uFf2.y + 0.014 && vLoc.y > uFf2.y - 0.020) {
-           float mo = uFf4.z, mu = (vLoc.x - uFf2.x) / (uFf2.z * 0.78);
+         if (uFf4.z > 0.02 && vLoc.y < uFf2.y + 0.014 && vLoc.y > uFf2.y - 0.026) {
+           float mo = uFf4.z, mu = (vLoc.x - uFf2.x) / (uFf2.z * (0.80 + 0.13 * uFf0.w));
            if (abs(mu) < 1.08) {
              float archM = max(0.0, 1.0 - mu * mu);
              float aM = archM * (1.28 - 0.28 * archM);
              float lipC = 0.0009 * cos(mu * 4.398) * archM;
              float mv = vLoc.y - (uFf2.y + lipC);
-             float mTop = aM * 0.0016 * mo;
-             float mBot = -aM * 0.0076 * mo;
-             float mCore = smoothstep(0.0, 0.0022, mTop - mv) * smoothstep(0.0, 0.0022, mv - mBot) * smoothstep(1.0, 0.80, abs(mu)) * fw;
-             float mRim = smoothstep(-0.0018, 0.0010, mTop - mv) * smoothstep(-0.0018, 0.0010, mv - mBot) * smoothstep(1.06, 0.82, abs(mu)) * fw;
-             c = mix(c, vec3(0.40, 0.22, 0.20), 0.45 * mRim * smoothstep(0.05, 0.35, mo));
+             float mTop = aM * 0.0018 * mo;
+             float mBot = -aM * 0.0112 * mo;
+             float mCore = smoothstep(0.0, 0.0018, mTop - mv) * smoothstep(0.0, 0.0018, mv - mBot) * smoothstep(1.0, 0.86, abs(mu)) * fw;
+             float mRim = smoothstep(-0.0020, 0.0010, mTop - mv) * smoothstep(-0.0024, 0.0010, mv - mBot) * smoothstep(1.06, 0.84, abs(mu)) * fw;
+             c = mix(c, vec3(0.44, 0.23, 0.20), 0.34 * mRim * smoothstep(1.0, 0.70, abs(mu)) * smoothstep(0.05, 0.35, mo));
              if (mCore > 0.002) {
-               float depV = (mv - mBot) / max(mTop - mBot, 0.0001);
-               vec3 cav = vec3(0.10, 0.048, 0.046) * (0.62 + 0.38 * (1.0 - archM));
-               if (mo > 0.42) {
-                 float tVis = smoothstep(0.42, 0.82, mo);
-                 float tM = smoothstep(0.54, 0.74, depV) * smoothstep(0.96, 0.78, depV) * smoothstep(0.72, 0.30, abs(mu)) * tVis;
-                 vec3 tCol = vec3(0.52, 0.46, 0.40) * (0.88 + 0.12 * cos(mu * 9.0));
-                 cav = mix(cav, tCol, tM * 0.58);
-               }
+               float yT = mTop - mv, yB = mv - mBot;       // metros desde el labio de arriba y desde el de abajo
+               vec3 cav = vec3(0.115, 0.045, 0.042) * (0.45 + 0.55 * smoothstep(0.010, 0.0, yT));
+               float tongue = smoothstep(0.0062, 0.0020, yB + 0.0022 * mu * mu) * smoothstep(0.92, 0.45, abs(mu)) * smoothstep(0.30, 0.65, mo);
+               cav = mix(cav, vec3(0.46, 0.20, 0.19) * (0.80 + 0.20 * smoothstep(0.06, 0.20, abs(mu))), tongue * 0.75);
+               float gapT = 0.90 + 0.10 * smoothstep(0.02, 0.16, abs(fract(mu * 4.0) - 0.5) * 2.0 - 0.02);
+               float teeth = smoothstep(0.0046 - 0.0012 * mu * mu, 0.0036 - 0.0012 * mu * mu, yT) * smoothstep(0.90, 0.60, abs(mu)) * smoothstep(0.16, 0.42, mo);
+               cav = mix(cav, vec3(0.70, 0.64, 0.55) * gapT * (1.0 - 0.45 * mu * mu) * (0.62 + 0.38 * smoothstep(0.0, 0.0024, yT)), teeth * 0.86);
                c = mix(c, cav, mCore);
              }
            }
          }
+         /* piel: solo la cara, el cuello y las orejas (por su sitio y su tono) */
+         float hue = smoothstep(0.045, 0.13, c.r - c.b) * smoothstep(0.20, 0.36, c.r) * smoothstep(2.3, 1.8, c.r / max(c.g, 0.01));
+         skinK = uFf2.w * hue;
+       } else if (uFf2.w > 0.001 && vLoc.z > -0.16 && vLoc.y > -0.17 && vLoc.y < 0.05) {
+         skinK = uFf2.w * smoothstep(0.045, 0.13, c.r - c.b) * smoothstep(0.20, 0.36, c.r) * smoothstep(2.3, 1.8, c.r / max(c.g, 0.01)) * smoothstep(-0.17, -0.14, vLoc.y) * smoothstep(0.05, 0.03, vLoc.y);
        }
        vec3 toCam = uCam - vW; float camD = length(toCam);
        float nd = dot(n,uSun), d = max(nd,0.0), wrap = nd*0.5+0.5;
        vec3 baseCol = c;
        c *= vec3(1.0,0.95,0.84)*(d*0.46 + wrap*wrap*0.2) + mix(vec3(0.36,0.33,0.29), vec3(0.47,0.50,0.55), 0.5+0.5*n.y);
+       if (skinK > 0.004) {       // piel: la luz se cuela por debajo (borde de la sombra más cálido y suave), algo de brillo graso y poros de cerca
+         vec3 v = toCam / max(camD, 0.0001), h = normalize(uSun + v);
+         float near = smoothstep(3.2, 1.0, camD);
+         float por = 0.0;
+         if (near > 0.01) { vec2 q = vLoc.xy * 1150.0 + vLoc.z * vec2(610.0, 430.0), qi = floor(q), qf = q - qi; qf = qf * qf * (3.0 - 2.0 * qf);
+           por = 2.0 * mix(mix(skH(qi), skH(qi + vec2(1.0, 0.0)), qf.x), mix(skH(qi + vec2(0.0, 1.0)), skH(qi + 1.0), qf.x), qf.y) - 1.0; }
+         float wr = clamp((nd + 0.42) / 1.42, 0.0, 1.0), band = clamp(1.0 - abs(nd - 0.06) * 2.6, 0.0, 1.0);
+         vec3 amb = mix(vec3(0.40,0.35,0.31), vec3(0.47,0.49,0.53), 0.5 + 0.5 * n.y);
+         vec3 sk = baseCol * (1.0 + 0.030 * por * near) * (vec3(1.0,0.95,0.85) * (wr * wr * 0.80) + amb * 1.10 + vec3(0.085,0.020,0.008) * band);
+         float nh = max(dot(n, h) + 0.012 * por * near, 0.0), nv = max(dot(n, v), 0.0), n2 = nh * nh, n8 = n2 * n2 * n2 * n2, n24 = n8 * n8 * n8, om = 1.0 - nv;
+         sk += vec3(1.0,0.96,0.90) * ((0.085 * n24 + 0.030 * n8) * smoothstep(-0.05, 0.25, nd) + 0.055 * om * om * om);
+         c = mix(c, sk, skinK);
+       }
        if (uMet > 0.0 || uRgh < 0.76) {       // respuesta PBR: acero pavonado, acero pulido, latón y madera aceitada (sin pow, con fresnel y rugosidad)
          vec3 v = toCam / max(camD, 0.0001), h = normalize(uSun + v);
          float nv = max(dot(n, v), 0.0), nh = max(dot(n, h), 0.0);
@@ -8011,7 +8161,7 @@ function skProgram() {
        float f = clamp((camD-uFog.x)/(uFog.y-uFog.x),0.0,1.0);
        gl_FragColor = vec4(mix(c,uFogC,f*(2.0-f)*0.92),uA);
      }`, ['aPos', 'aNor', 'aUV', 'aJ', 'aW']);
-  for (const n of ['uVP', 'uM', 'uB', 'uBT', 'uBW', 'uTex', 'uSun', 'uCam', 'uFogC', 'uFog', 'uTint', 'uA', 'uMet', 'uRgh', 'uFv0', 'uFv1', 'uFv2', 'uFf0', 'uFf1', 'uFf2', 'uFf3', 'uFf4', 'uFf5', 'uFf6']) SK.U[n] = gl.getUniformLocation(SK.prog, n);
+  for (const n of ['uVP', 'uM', 'uB', 'uBT', 'uBW', 'uTex', 'uSun', 'uCam', 'uFogC', 'uFog', 'uTint', 'uA', 'uMet', 'uRgh', 'uFv0', 'uFv1', 'uFv2', 'uFv3', 'uFf0', 'uFf1', 'uFf2', 'uFf3', 'uFf4', 'uFf6', 'uEyeP', 'uLid']) SK.U[n] = gl.getUniformLocation(SK.prog, n);
   if (tex) { const cur = gl.getParameter(gl.CURRENT_PROGRAM); gl.useProgram(SK.prog); gl.uniform1i(SK.U.uBT, 7); gl.uniform1f(SK.U.uBW, 1 / SK.tb.W); gl.useProgram(cur); }
 }
 /* sube los huesos del siguiente dibujo: a los uniformes o, en los móviles, a una textura de una fila. Cada dibujo del fotograma usa la
@@ -8193,6 +8343,60 @@ function skGlobals(C, st) {
 }
 const skEase = (cur, to, k) => cur + (to - cur) * k;
 
+/* ---------- compás de la marcha ----------
+   De cada clip de andar o correr se miden, con los propios pies, cuántos ciclos (dos pasos) trae, lo que avanza en cada uno y en qué punto
+   empieza. Con eso todos van al mismo compás al mezclarse y el pie apoyado se queda quieto en el suelo en vez de patinar */
+function skGait(C) {
+  if (C.gait) return C.gait;
+  const G = C.gait = { ph: {}, walk: 1.43, run: 2.72 }, n = 48, st = { lr: new Float32Array(C.NJ * 4), lt: new Float32Array(C.NJ * 3), gq: new Float32Array(C.NJ * 4), gp: new Float32Array(C.NJ * 3), adjQ: null };
+  const lf = C.J.LeftFoot, rf = C.J.RightFoot; if (lf < 0 || rf < 0) return G;
+  const meas = clip => {
+    const s = [], L = [], R = [], yl = [], yr = [];
+    for (let i = 0; i <= n; i++) {
+      skBlend(C, st, clip, Math.min(i / n, 0.9999) * clip.dur, 1, null); skGlobals(C, st);
+      const a = M4.tp(C.base, [st.gp[lf * 3], st.gp[lf * 3 + 1], st.gp[lf * 3 + 2]]), b = M4.tp(C.base, [st.gp[rf * 3], st.gp[rf * 3 + 1], st.gp[rf * 3 + 2]]);
+      L.push(a[2]); R.push(b[2]); yl.push(a[1]); yr.push(b[1]); if (i < n) s.push(a[2] - b[2]);
+    }
+    let e = 0, h = 0; for (let i = 0; i < n; i++) { e += s[i] * s[i]; h += s[i] * s[(i + n / 2) % n]; }
+    const cy = h > 0.7 * e ? 2 : 1, v = [];
+    for (let i = 0; i < n; i++) { const d = yl[i] + yl[i + 1] < yr[i] + yr[i + 1] ? L[i] - L[i + 1] : R[i] - R[i + 1]; v.push(d * n / cy * C.scale); }
+    v.sort((a, b) => a - b);
+    const one = Float32Array.from({ length: n }, (_, i) => { const t = i / cy, k = Math.floor(t), f = t - k; return s[k] * (1 - f) + s[(k + 1) % n] * f; });
+    return { cy, one, v };
+  };
+  let ref = null;
+  const names = Object.keys(C.clips).filter(k => /(Walking|Running|Andando|Andar|Correr|andar|correr|andando)$/.test(k)).sort((a, b) => /(Walking|^andar)$/.test(b) - /(Walking|^andar)$/.test(a));
+  for (const k of names) {
+    const m = meas(C.clips[k]); if (!ref) ref = m.one;
+    let best = -1e9, off = 0; for (let o = 0; o < n; o++) { let c = 0; for (let i = 0; i < n; i++) c += ref[i] * m.one[(i + o) % n]; if (c > best) { best = c; off = o; } }
+    G.ph[k] = { cy: m.cy, off: off / n };
+    if (/(Walking|^andar)$/.test(k)) G.walk = clamp(m.v[n >> 1], 1, 2); else if (/(Running|^correr)$/.test(k)) G.run = clamp(m.v[Math.floor(n * 0.75)], 2, 3.6);
+  }
+  return G;
+}
+const skGaitT = (C, clip, cyc) => { const g = C.gait && C.gait.ph[clip.name]; return g ? (cyc + g.off) / g.cy * clip.dur : cyc * clip.dur; };
+/* lo que se mueve un cuerpo vivo por encima de los clips: respira (más hondo si viene de correr), carga el peso de un lado a otro, se inclina
+   al arrancar, frenar y girar, y acusa los impactos */
+function skAlive(s, C, st, dt, now) {
+  const J = C.J, up = 1 - (s.proneT || 0), run = st.run * st.mv, sd = (s.id || 0) * 1.7;
+  if (st.exh === undefined) { st.exh = 0; st.br = sd; st.acc = 0; st.yr = 0; st.pyaw = s.yaw; st.pvF = st.vF; }
+  st.exh = skEase(st.exh, run, Math.min(1, dt * (run > st.exh ? 0.35 : 0.10)));
+  st.br += dt * lerp(1.45, 3.9, st.exh);
+  if (dt > 0.001) {
+    const k = Math.min(1, dt * 7), dy = Math.atan2(Math.sin(s.yaw - st.pyaw), Math.cos(s.yaw - st.pyaw));
+    st.acc = skEase(st.acc, clamp((st.vF - st.pvF) / dt, -9, 9), k); st.yr = skEase(st.yr, clamp(dy / dt, -5, 5), k); st.pyaw = s.yaw; st.pvF = st.vF;
+  }
+  const b = Math.sin(st.br), ins = b > 0 ? b : b * 0.6, amp = lerp(0.011, 0.034, st.exh) * (1 - 0.6 * st.aim) * (1 - 0.65 * st.mv) * up;
+  skAdd(st, J.Spine1, -amp * ins); skAdd(st, J.Spine2, -amp * 0.8 * ins); skAdd(st, J.Neck, amp * 1.3 * ins);
+  const q = (1 - st.mv) * (1 - 0.75 * st.aim) * up * (1 - 0.6 * (s.crouchT || 0)), sw = Math.sin(now * 0.46 + sd) + 0.4 * Math.sin(now * 0.83 + sd * 2.3);
+  if (q > 0.01) { skRot(st, J.Spine, 0, 0, 1, 0.020 * sw * q); skRot(st, J.Spine1, 0, 1, 0, 0.026 * Math.sin(now * 0.37 + sd * 3.1) * q); skRot(st, J.Head, 0, 0, 1, -0.017 * sw * q); }
+  const ln = clamp(st.acc * 0.016, -0.11, 0.13) * up + 0.075 * run * (1 - 0.5 * st.aim), rl = clamp(-st.yr * Math.hypot(st.vF, st.vR) * 0.011, -0.13, 0.13) * up;
+  if (Math.abs(ln) > 0.002) { skAdd(st, J.Spine, ln); skAdd(st, J.Neck, -ln * 0.55); }
+  if (Math.abs(rl) > 0.002) { skRot(st, J.Spine, 0, 0, 1, rl); skRot(st, J.Head, 0, 0, 1, -rl * 0.6); }
+  const h = (now - (s.hurtAt || -99)) / 0.42;
+  if (h >= 0 && h < 1) { const k = Math.sin(Math.PI * Math.sqrt(h)) * (1 - h) * up, sg = ((s.hurtAt * 1000) | 0) & 1 ? 1 : -1; skAdd(st, J.Spine1, 0.30 * k); skRot(st, J.Spine2, 0, 1, 0, 0.34 * k * sg); skRot(st, J.Spine1, 0, 0, 1, 0.14 * k * sg); skAdd(st, J.Head, 0.22 * k); }
+}
+
 /* estado de animación de un soldado y su pose: devuelve el estado con st.bones (las filas de cada hueso, ya en el mundo) */
 function skPose(s, C) {
   let st = s.sk;
@@ -8207,7 +8411,7 @@ function skPose(s, C) {
   const alive = s.alive, kind = s.wpn.kind, pistol = kind === 'pistol', spd = alive ? s.speed : 0;
   const kk = Math.min(1, dt * 8);
   st.mv = skEase(st.mv, alive && spd > 0.35 ? 1 : 0, kk);
-  st.run = skEase(st.run, clamp((spd - 2.9) / 1.2, 0, 1), kk);
+  st.run = skEase(st.run, clamp((spd - 2.2 - 0.7 * st.aim) / (1.9 - 0.7 * st.aim), 0, 1), kk);
   st.aim = skEase(st.aim, alive && (s.enemy || s.isPlayer || s.aa) ? 1 : 0, Math.min(1, dt * 5));       // (el de la antiaérea, con las manos en las empuñaduras)
   /* dirección real de marcha en el marco del soldado (adelante/atrás y paso lateral izq./der., para bots, jugador y dúo) */
   { const dx = s.x - st.px, dz = s.z - st.pz, dStep = Math.hypot(dx, dz), dtV = clamp(rawDt, 0.004, 0.25);
@@ -8229,7 +8433,8 @@ function skPose(s, C) {
     }
     st.strL = skEase(st.strL, tL, kv); st.strR = skEase(st.strR, tR, kv); st.back = skEase(st.back, tB, kv);
     const strTot = clamp(st.strL + st.strR, 0, 1), strRate = lerp(1, clamp(2.35 - spd * 0.20, 1.55, 2.25), strTot);
-    if (alive) st.walkCyc += (spd * dt * 1.9 / (2 * Math.PI)) * strRate * (st.back > 0.5 ? -1 : 1);
+    const G = skGait(C), stride = lerp(G.walk, G.run, st.run) * (1 - 0.18 * (s.crouchT || 0));       // lo que se avanza en cada ciclo de dos pasos
+    if (alive) st.walkCyc += spd * dt * lerp(1 / stride, 0.3024 * strRate, strTot) * (st.back > 0.5 ? -1 : 1);
   }
   st.t += dt;
   st.adjOn.fill(0);
@@ -8242,17 +8447,17 @@ function skPose(s, C) {
     /* legionario: cada arma trae sus clips de cuerpo entero (quieto, apuntando, andando apuntando, andando y corriendo) */
     const Wk = cl[pre + 'Walking'], AW = cl[pre + 'Apuntar_Andando'], Rn = cl[pre + 'Running'];
     if (mv < 0.999) { skBlend(C, st, cl[pre + 'Sujetar'], st.t, 1, null); skBlend(C, st, aimC, aimC.dur * SK_LEG_HOLD, aim, null); }
-    skBlend(C, st, Wk, cyc * Wk.dur, mv, null);
-    skBlend(C, st, AW, cyc * AW.dur, mv * aim, null);
-    skBlend(C, st, Rn, cyc * Rn.dur, mv * st.run, null);
+    skBlend(C, st, Wk, skGaitT(C, Wk, cyc), mv, null);
+    skBlend(C, st, AW, skGaitT(C, AW, cyc), mv * aim, null);
+    skBlend(C, st, Rn, skGaitT(C, Rn, cyc), mv * st.run, null);
     if (hips >= 0 && spine >= 0 && st.run > 0.01) { const hq = _hq; for (let c = 0; c < 4; c++) hq[c] = st.lr[hips * 4 + c]; skBlend(C, st, aimC, aimC.dur * SK_LEG_HOLD, aim * mv * st.run, C.upper, hq); }
   } else if (breda) {
     const H = cl.Breda30__Sujetar, W = cl.Breda30__Andar, WA = cl.Breda30__Apuntar_Andando, R = cl.Breda30__Correr;
     skBlend(C, st, H, st.t, 1, null);
     skBlend(C, st, aimC, hold(aimC), aim, null);
-    skBlend(C, st, W, cyc * W.dur, mv, null);
-    skBlend(C, st, WA, cyc * WA.dur, mv * aim, null);
-    skBlend(C, st, R, cyc * R.dur, mv * st.run * (1 - aim), null);
+    skBlend(C, st, W, skGaitT(C, W, cyc), mv, null);
+    skBlend(C, st, WA, skGaitT(C, WA, cyc), mv * aim, null);
+    skBlend(C, st, R, skGaitT(C, R, cyc), mv * st.run * (1 - aim), null);
     if (alive) {
       const [name, time] = skBredaState(s, false);
       if (name === 'Recargar' || name === 'Disparar') {
@@ -8264,13 +8469,13 @@ function skPose(s, C) {
   } else {
   /* cuerpo entero: de pie (en reposo o apuntando) → andar → correr */
   if (mv < 0.999) { skBlend(C, st, cl.pistola_reposo, st.t, 1, null); skBlend(C, st, aimC, hold(aimC), aim, null); }
-  if (pistol) { skBlend(C, st, cl.andar, cyc * cl.andar.dur, mv, null); skBlend(C, st, cl.pistola_apuntar_andando, cyc * cl.pistola_apuntar_andando.dur, mv * aim, null); }
-  else skBlend(C, st, cl.rifle_andar, cyc * cl.rifle_andar.dur, mv, null);
-  skBlend(C, st, cl.correr, cyc * cl.correr.dur, mv * st.run, null);
+  if (pistol) { skBlend(C, st, cl.andar, skGaitT(C, cl.andar, cyc), mv, null); skBlend(C, st, cl.pistola_apuntar_andando, skGaitT(C, cl.pistola_apuntar_andando, cyc), mv * aim, null); }
+  else skBlend(C, st, cl.rifle_andar, skGaitT(C, cl.rifle_andar, cyc), mv, null);
+  skBlend(C, st, cl.correr, skGaitT(C, cl.correr, cyc), mv * st.run, null);
   /* tren superior: el arma en las manos (con la columna corregida para que el tronco no siga a las caderas de las piernas) */
   if (hips >= 0 && spine >= 0) {
     const hq = _hq; for (let c = 0; c < 4; c++) hq[c] = st.lr[hips * 4 + c];
-    if (!pistol) { skBlend(C, st, cl.rifle_andar, cyc * cl.rifle_andar.dur, 1 - aim * (1 - mv), C.upper, hq); skBlend(C, st, aimC, hold(aimC), aim * mv, C.upper, hq); }
+    if (!pistol) { skBlend(C, st, cl.rifle_andar, skGaitT(C, cl.rifle_andar, cyc), 1 - aim * (1 - mv), C.upper, hq); skBlend(C, st, aimC, hold(aimC), aim * mv, C.upper, hq); }
     else skBlend(C, st, aimC, hold(aimC), aim * mv * st.run, C.upper, hq);
   }
   }
@@ -8296,6 +8501,7 @@ function skPose(s, C) {
     }
     if (st.back > 0.01) skAdd(st, spine, 0.075 * st.back * mv);       // marcha atrás: tronco algo inclinado al frente para no perder equilibrio
   }
+  if (alive) skAlive(s, C, st, dt, now);
   /* encarar el arma: quieto gira el cuerpo entero; andando o corriendo, retuerce el tronco y las piernas siguen hacia donde va */
   const aimClip = aimC, wd = C.wdir[aimClip.name];
   const wa = alive && wd ? wd.yaw * st.aim : 0, tw = wa * st.mv;
@@ -8324,8 +8530,9 @@ function skPose(s, C) {
     skRot(st, spine, pax, 0, paz, ap * 0.3); skRot(st, C.J.Spine1, pax, 0, paz, ap * 0.35); skRot(st, C.J.Spine2, pax, 0, paz, ap * 0.35);
     if (pt > 0) { skAdd(st, C.J.Neck, -0.6 * pt); skAdd(st, C.J.Head, -0.5 * pt); skRot(st, C.J.LeftArm, pax, 0, paz, -1.2 * pt); skRot(st, C.J.RightArm, pax, 0, paz, -1.2 * pt); }
     else if (st.face && C.J.Head >= 0) {       // sutil micro-giro vivo de la cabeza acompañando la mirada (y leve sobresalto al recibir un impacto)
-      if (Math.abs(st.face.hy) > 0.002) skRot(st, C.J.Head, 0, 1, 0, st.face.hy);
-      if (Math.abs(st.face.hp) > 0.002) skAdd(st, C.J.Head, st.face.hp);
+      const hy = st.face.hy, hp = st.face.hp;
+      if (Math.abs(hy) > 0.002) { skRot(st, C.J.Neck, 0, 1, 0, hy * 0.4); skRot(st, C.J.Head, 0, 1, 0, hy * 0.6); skRot(st, C.J.Head, 0, 0, 1, -hy * 0.10); }
+      if (Math.abs(hp) > 0.002) { skAdd(st, C.J.Neck, hp * 0.4); skAdd(st, C.J.Head, hp * 0.6); }
     }
   }
   if (C.leg && alive) { const lk = skLegKey(s); skLegApplyWoff(C, st, lk); if (lk === 'breda') skBredaBipod(C, st, pt); }
@@ -8542,19 +8749,20 @@ function skInView(vp, x, y, z, r) {
 /* estado de dibujo del programa de los soldados */
 let _skBuf = null, _skTex = null, _skMul = null, _skMet = -1, _skRgh = -1, _skFaceOn = false;       // _skMul: tinte de todo lo que se dibuje (vehículos destruidos)
 /* Landmarks faciales en coordenadas aPos medidos al submilímetro en Blender 5.2 sobre las cinco mallas de soldado (leg, nac, rep en
-   legionario.json y nat_s, rep_s en soldado_nacional/republicano.json), más el tono exacto de piel del párpado superior de cada textura */
+   legionario.json y nat_s, rep_s en soldado_nacional/republicano.json), más el tono de piel alrededor de cada ojo en su textura (sk: arriba, abajo, lagrimal y rincón de fuera, ojo derecho e izquierdo) */
+/* cada ojo está medido por separado sobre el ojo pintado de su textura: eye = [altura ojo der., altura ojo izq., inclinación der., inclinación izq.] */
 const SK_FACE = {
-  leg:   { eRx: -0.0333, eLx: 0.0322, eY: 1.7144, zMin: 0.042, rx: 0.0154, ry: 0.0061, tilt: 0.05, bY: 1.7301, mX: -0.0033, mY: 1.6401, mW: 0.0245, lid: [0.675, 0.585, 0.520], iris: [0.24, 0.17, 0.12] },
-  nac:   { eRx: -0.0409, eLx: 0.0276, eY: 1.7172, zMin: 0.058, rx: 0.0160, ry: 0.0059, tilt: 0.04, bY: 1.7317, mX: -0.0079, mY: 1.6402, mW: 0.0300, lid: [0.630, 0.545, 0.495], iris: [0.25, 0.19, 0.14] },
-  rep:   { eRx: -0.0341, eLx: 0.0309, eY: 1.7386, zMin: 0.102, rx: 0.0150, ry: 0.0057, tilt: 0.04, bY: 1.7546, mX:  0.0029, mY: 1.6696, mW: 0.0260, lid: [0.655, 0.555, 0.495], iris: [0.23, 0.20, 0.17] },
-  nat_s: { eRx: -0.0268, eLx: 0.0292, eY: 1.4184, zMin: 0.052, rx: 0.0132, ry: 0.0049, tilt: 0.04, bY: 1.4299, mX:  0.0002, mY: 1.3549, mW: 0.0245, lid: [0.630, 0.545, 0.495], iris: [0.25, 0.19, 0.14] },
-  rep_s: { eRx: -0.0334, eLx: 0.0236, eY: 1.5479, zMin: 0.045, rx: 0.0135, ry: 0.0052, tilt: 0.04, bY: 1.5619, mX: -0.0009, mY: 1.4859, mW: 0.0235, lid: [0.655, 0.555, 0.495], iris: [0.23, 0.20, 0.17] }
+  leg:   { eRx: -0.0320, eLx: 0.0344, eY: 1.7144, zMin: 0.042, rx: 0.0141, ry: 0.0060, eye: [-0.0008, -0.0004, 0.2350, -0.1645], bY: 1.7301, mX: -0.0033, mY: 1.6401, mW: 0.0245, iris: [0.24, 0.17, 0.12], sk: new Float32Array([0.529, 0.384, 0.282, 0.576, 0.443, 0.361, 0.376, 0.275, 0.204, 0.624, 0.49, 0.388, 0.549, 0.396, 0.286, 0.639, 0.486, 0.396, 0.42, 0.306, 0.224, 0.608, 0.475, 0.373]) },
+  nac:   { eRx: -0.0419, eLx: 0.0294, eY: 1.7172, zMin: 0.058, rx: 0.0155, ry: 0.0058, eye: [0.0000, 0.0002, 0.0000, 0.0000], bY: 1.7317, mX: -0.0079, mY: 1.6402, mW: 0.0300, iris: [0.25, 0.19, 0.14], sk: new Float32Array([0.376, 0.275, 0.227, 0.718, 0.584, 0.518, 0.471, 0.302, 0.231, 0.486, 0.361, 0.286, 0.439, 0.325, 0.275, 0.671, 0.502, 0.435, 0.522, 0.369, 0.29, 0.588, 0.416, 0.329]) },
+  rep:   { eRx: -0.0307, eLx: 0.0354, eY: 1.7386, zMin: 0.102, rx: 0.0143, ry: 0.0058, eye: [0.0006, 0.0010, 0.0000, 0.0000], bY: 1.7546, mX:  0.0029, mY: 1.6696, mW: 0.0260, iris: [0.23, 0.20, 0.17], sk: new Float32Array([0.431, 0.294, 0.231, 0.761, 0.525, 0.416, 0.443, 0.267, 0.192, 0.608, 0.42, 0.314, 0.449, 0.322, 0.255, 0.729, 0.514, 0.416, 0.412, 0.247, 0.173, 0.62, 0.404, 0.286]) },
+  nat_s: { eRx: -0.0277, eLx: 0.0309, eY: 1.4184, zMin: 0.052, rx: 0.0127, ry: 0.0048, eye: [-0.0013, -0.0011, 0.0000, 0.0000], bY: 1.4299, mX:  0.0002, mY: 1.3549, mW: 0.0245, iris: [0.25, 0.19, 0.14], sk: new Float32Array([0.376, 0.278, 0.227, 0.722, 0.584, 0.518, 0.471, 0.302, 0.231, 0.502, 0.38, 0.298, 0.439, 0.322, 0.271, 0.671, 0.502, 0.435, 0.525, 0.369, 0.292, 0.635, 0.459, 0.369]) },
+  rep_s: { eRx: -0.0310, eLx: 0.0286, eY: 1.5479, zMin: 0.045, rx: 0.0129, ry: 0.0052, eye: [-0.0001, 0.0001, 0.0000, 0.0000], bY: 1.5619, mX: -0.0009, mY: 1.4859, mW: 0.0235, iris: [0.23, 0.20, 0.17], sk: new Float32Array([0.435, 0.298, 0.231, 0.765, 0.525, 0.42, 0.447, 0.267, 0.192, 0.608, 0.42, 0.314, 0.459, 0.329, 0.259, 0.741, 0.525, 0.42, 0.412, 0.251, 0.173, 0.639, 0.42, 0.302]) }
 };
 const SK_IRIS_VAR = [[1.00, 0.98, 0.95], [1.14, 1.08, 0.92], [0.88, 0.84, 0.80], [0.95, 1.06, 1.08], [1.12, 0.96, 0.84]];       // matices naturales (castaño oscuro, avellana, pardo, pardo-gris, ámbar)
 function skFaceOff() {
   if (!_skFaceOn) return;
   _skFaceOn = false;
-  gl.uniform4f(SK.U.uFv2, 0, 0, 0, 0);
+  gl.uniform4f(SK.U.uFv2, 0, 0, 0, 0); gl.uniform4f(SK.U.uFv3, 0, 0, 0, 0);
   gl.uniform4f(SK.U.uFf2, 0, 0, 0.025, 0);
 }
 function skFaceProfile(s, C, bd) {
@@ -8572,7 +8780,7 @@ function skFaceUpdate(s, C, st, ex, ey, ez) {
     f = st.face = {
       last: now, nextBlink: now + 0.8 + sd * 3.4, blinkT: -1, dbl: false,
       nextGaze: now + 0.4 + ((sd * 3.7) % 1) * 1.6, tgtGx: 0, tgtGy: 0, gx: 0, gy: 0,
-      bL: 0, bR: 0, fur: 0, raise: 0, mOpen: 0, grim: 0, hy: 0, hp: 0,
+      bL: 0, bR: 0, ex: 0, ey: 0, wide: 0, tWide: 0, nextVis: 0, squint: 0, nextTic: now + 3 + sd * 6, tic: 0, ticT: -99, fur: 0, raise: 0, mOpen: 0, grim: 0, hy: 0, hp: 0,
       hadEnemy: false, spotAt: -99, iv: SK_IRIS_VAR[(s.id || 0) % SK_IRIS_VAR.length]
     };
   }
@@ -8589,14 +8797,14 @@ function skFaceUpdate(s, C, st, ex, ey, ez) {
   } else {
     if (f.blinkT >= 0) {
       f.blinkT += dt;
-      const d = 0.21;
+      const d = 0.235;
       if (f.blinkT >= d) {
         f.blinkT = -1;
         f.nextBlink = f.dbl ? now + 0.22 + Math.random() * 0.12 : now + 2.3 + Math.random() * 3.2;
         f.dbl = !f.dbl && Math.random() < 0.16;
       } else {
         const u = f.blinkT;
-        blinkBase = u < 0.065 ? u / 0.065 : u < 0.095 ? 1 : clamp(1 - (u - 0.095) / 0.115, 0, 1);
+        { const c = clamp(u / 0.070, 0, 1), o = clamp((u - 0.100) / 0.135, 0, 1); blinkBase = c * c * (3 - 2 * c) * (1 - o * o * (3 - 2 * o)); }       // cierra deprisa, se queda un instante y abre más despacio
       }
     } else if (now >= f.nextBlink) {
       f.blinkT = 0;
@@ -8605,13 +8813,16 @@ function skFaceUpdate(s, C, st, ex, ey, ez) {
   }
   const rifleAim = alive && st.aim > 0.35 && s.wpn && s.wpn.kind !== 'pistol' && !s.aa;
   const wince = alive && sinceHurt >= 0 && sinceHurt < 0.85 ? (1 - sinceHurt / 0.85) : 0;
-  const tBL = !alive ? 1 : clamp(Math.max(blinkBase, (rifleAim ? 0.62 * st.aim : 0.12 * st.aim), wince * 0.82), 0, 1);
-  const tBR = !alive ? 1 : clamp(Math.max(blinkBase, (rifleAim ? 0.18 * st.aim : 0.12 * st.aim), wince * 0.78), 0, 1);
-  const kb = !alive ? Math.min(1, dt * 4.5) : Math.min(1, dt * 28);
+  /* el párpado de arriba acompaña a la mirada (baja al mirar abajo) y los dos se entornan un poco con el esfuerzo */
+  const lidG = clamp(-f.ey * 0.26, -0.05, 0.22) + 0.07 * st.run;
+  const tBL = !alive ? 1 : clamp(Math.max(blinkBase, (rifleAim ? 0.62 * st.aim : 0.12 * st.aim), wince * 0.82, lidG), 0, 1);
+  const tBR = !alive ? 1 : clamp(Math.max(blinkBase, (rifleAim ? 0.18 * st.aim : 0.12 * st.aim), wince * 0.78, lidG), 0, 1);
+  const kb = !alive ? Math.min(1, dt * 4.5) : f.blinkT >= 0 ? 1 : Math.min(1, dt * 28);       // (el parpadeo ya trae su curva: sin suavizar, llega a cerrarse del todo)
   f.bL = skEase(f.bL, tBL, kb); f.bR = skEase(f.bR, tBR, kb);
   /* 2) Mirada y sacadas oculares (hacia el enemigo, el jugador cercano o el flanco al caminar de lado) */
   if (alive) {
     if (now >= f.nextGaze) {
+      const oGx = f.tgtGx;
       f.nextGaze = now + (hasE ? 0.45 + Math.random() * 0.85 : 0.85 + Math.random() * 1.9);
       const hx = s.x, hy = s.y + (s.prone ? 0.35 : s.crouch ? 1.15 : 1.62), hz = s.z;
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), lx = -Math.cos(s.yaw), lz = Math.sin(s.yaw);       // +X del modelo = izquierda del soldado
@@ -8634,16 +8845,20 @@ function skFaceUpdate(s, C, st, ex, ey, ez) {
         const strBias = (st.strL - st.strR) * 0.45;       // al caminar de lado, echa vistazos hacia el lado al que avanza
         f.tgtGx = clamp(strBias + (Math.random() - 0.5) * 1.35, -0.82, 0.82);
         f.tgtGy = clamp((Math.random() - 0.45) * 0.50, -0.45, 0.45);
+        if (Math.abs(f.tgtGx) > 0.45) f.nextGaze += 0.7;       // si gira la cabeza, se queda mirando un rato
       }
+      if (Math.abs(f.tgtGx - oGx) > 0.75 && f.blinkT < 0 && Math.random() < 0.6) f.blinkT = 0;       // en los cambios grandes de mirada se parpadea
     }
     const ks = Math.min(1, dt * 22);       // sacada rápida y humana (~50 ms)
-    f.gx = skEase(f.gx, f.tgtGx, ks); f.gy = skEase(f.gy, f.tgtGy, ks);
+    /* primero van los ojos y luego la cabeza; según llega la cabeza, los ojos vuelven al centro */
+    f.ex = skEase(f.ex, clamp(f.tgtGx - f.hy / 0.42, -0.9, 0.9), ks); f.ey = skEase(f.ey, clamp(f.tgtGy + f.hp / 0.5, -0.7, 0.7), ks);
+    f.gx = f.ex + 0.014 * Math.sin(now * 23 + f.last * 3.1); f.gy = f.ey + 0.010 * Math.sin(now * 31.7);       // temblor finísimo del ojo vivo
     /* cabeza sigue suavemente un ~22% de la mirada (nunca cuando apunta fijo con fusil o está tumbado) */
     const hFollow = (1 - st.aim * 0.72) * (1 - (s.proneT || 0));
-    const kh = Math.min(1, dt * 5.5);
+    const kh = Math.min(1, dt * 4.6);
     const flinchP = wince > 0 ? -0.14 * wince : 0;
-    f.hy = skEase(f.hy, f.gx * 0.11 * hFollow, kh);
-    f.hp = skEase(f.hp, -f.gy * 0.06 * hFollow + flinchP, kh);
+    f.hy = skEase(f.hy, (Math.abs(f.tgtGx) > 0.22 ? f.tgtGx - Math.sign(f.tgtGx) * 0.12 : f.tgtGx * 0.45) * 0.36 * hFollow, kh);
+    f.hp = skEase(f.hp, -f.tgtGy * 0.16 * hFollow + flinchP, kh);
   } else {
     f.gx = skEase(f.gx, 0, Math.min(1, dt * 4)); f.gy = skEase(f.gy, 0, Math.min(1, dt * 4));
     f.hy = skEase(f.hy, 0, Math.min(1, dt * 4)); f.hp = skEase(f.hp, 0, Math.min(1, dt * 4));
@@ -8664,8 +8879,15 @@ function skFaceUpdate(s, C, st, ex, ey, ez) {
   const tOpen = !alive ? 0.04 : clamp(Math.max(talkAmp, wince * 0.52, breath), 0, 1);
   const tGrim = !alive ? 0 : clamp(Math.max(wince * 0.95, shotT * 0.45, talking && s.talk.cat === 'hurt' ? 0.7 : 0), 0, 1);
   const tFur = !alive ? 0 : clamp(Math.max(st.aim * 0.62, hasE ? 0.38 : 0.08, shotT * 0.85, wince * 0.95, talking ? 0.50 : 0), 0, 1);
-  const tRaise = !alive ? 0 : clamp(Math.max(sinceSpot >= 0 && sinceSpot < 0.7 ? (1 - sinceSpot / 0.7) * 0.55 : 0, talking && (s.talk.cat === 'nade_warn' || s.talk.cat === 'spot') ? 0.48 : 0, talkAmp * 0.22), 0, 1);
+  const tRaise = !alive ? 0 : clamp(Math.max(f.tic === 2 && now - f.ticT < 0.7 ? 0.5 : 0, Math.max(0, f.ey) * 0.5, sinceSpot >= 0 && sinceSpot < 0.7 ? (1 - sinceSpot / 0.7) * 0.55 : 0, talking && (s.talk.cat === 'nade_warn' || s.talk.cat === 'spot') ? 0.48 : 0, talkAmp * 0.22), 0, 1);
   const km = Math.min(1, dt * 18), ke = Math.min(1, dt * 8);
+  /* forma de la boca al hablar: cada sílaba la estira (e, i) o la redondea (o, u); y gestos sueltos cuando está tranquilo */
+  if (talking && now >= f.nextVis) { f.nextVis = now + 0.09 + Math.random() * 0.10; f.tWide = Math.random() * 2.1 - 1.0; }
+  if (!talking) f.tWide = tGrim * 0.8;
+  if (alive && now >= f.nextTic) { f.nextTic = now + 4 + Math.random() * 8; f.tic = (Math.random() * 3) | 0; f.ticT = now; }
+  const tu = (now - f.ticT) / 0.9, tk = tu >= 0 && tu < 1 && !talking ? Math.sin(tu * Math.PI) : 0;
+  f.wide = skEase(f.wide, f.tWide * (talking ? Math.min(1, talkAmp * 1.6) : 1) - (f.tic === 0 ? tk * 0.7 : 0), Math.min(1, dt * 16));
+  f.squint = skEase(f.squint, !alive ? 0 : clamp(Math.max(blinkBase * 0.55, rifleAim ? 0.8 * st.aim : 0, wince, f.tic === 1 ? tk * 0.7 : 0), 0, 1), Math.min(1, dt * 20));
   f.mOpen = skEase(f.mOpen, tOpen, km);
   f.grim = skEase(f.grim, tGrim, ke);
   f.fur = skEase(f.fur, tFur, ke);
@@ -8681,12 +8903,13 @@ function skFaceBind(s, C, st, bd, d2, ex, ey, ez) {
   gl.uniform4f(SK.U.uFv0, P0.eRx, P0.eLx, P0.eY, P0.zMin);
   gl.uniform4f(SK.U.uFv1, P0.mX, P0.mY, P0.mW, P0.bY);
   gl.uniform4f(SK.U.uFv2, f.fur * fw, f.raise * fw, f.mOpen * fw, f.grim * fw);
-  gl.uniform4f(SK.U.uFf0, P0.eRx - midX, P0.eLx - midX, P0.bY - P0.eY, 0);
-  gl.uniform4f(SK.U.uFf1, P0.rx, P0.ry, P0.tilt, 0);
+  gl.uniform4f(SK.U.uFv3, f.wide * fw, f.squint * fw, f.mOpen * fw, 0);
+  gl.uniform4f(SK.U.uFf0, P0.eRx - midX, P0.eLx - midX, P0.bY - P0.eY, f.wide);
+  gl.uniform4f(SK.U.uFf1, P0.rx, P0.ry, 0, 0); gl.uniform4f(SK.U.uEyeP, P0.eye[0], P0.eye[1], P0.eye[2], P0.eye[3]);
   gl.uniform4f(SK.U.uFf2, P0.mX - midX, P0.mY - P0.eY, P0.mW, fw);
   gl.uniform4f(SK.U.uFf3, f.bL, f.bR, f.gx, f.gy);
   gl.uniform4f(SK.U.uFf4, f.fur, f.raise, f.mOpen, f.grim);
-  gl.uniform4f(SK.U.uFf5, P0.lid[0], P0.lid[1], P0.lid[2], 0);
+  gl.uniform3fv(SK.U.uLid, P0.sk);
   gl.uniform4f(SK.U.uFf6, P0.iris[0] * f.iv[0], P0.iris[1] * f.iv[1], P0.iris[2] * f.iv[2], 0);
 }
 function skBegin(vp, ex, ey, ez, fogNear, fogFar) {
