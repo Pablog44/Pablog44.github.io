@@ -141,28 +141,43 @@ button:focus-visible { outline:2px solid var(--oro);outline-offset:2px; }
   #muestra:not([hidden]) { padding:7px;gap:7px; }
 }
 
+#volar{display:inline-flex;align-items:center;gap:7px;justify-content:center;white-space:nowrap}
+#volar svg{width:21px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55}
+#volar[aria-pressed=true]{color:#fff3ce;background:#674721}
+#altimetro{position:absolute;top:calc(3vh + 60px);right:2.6vw;pointer-events:none;background:rgba(25,21,16,.91);color:#f5dc9e;font:600 12px/1.2 'Segoe UI',sans-serif;letter-spacing:.11em;border-bottom:1px solid #bb9457;padding:9px 16px;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#help,#ficha,#menu{z-index:5;overflow:auto;max-height:68vh}
+#layer:not(.vuelo) .altura{display:none}
+@media(min-width:851px) and (max-width:1070px){nav button{padding-inline:10px}#info .extra,#vr span{display:none}}
+@media(max-width:850px){header{flex-wrap:wrap}#altimetro{top:auto;bottom:calc(3vh + 91px)}nav button{padding-inline:10px}#help,#ficha{top:calc(3vh + 117px);max-height:calc(93vh - 130px)}}
+@media(max-width:540px){#volar svg{display:none}nav button{padding-inline:9px}#volar{min-width:57px}#altimetro{right:4vw;padding:8px;font-size:10px}}
+@media(pointer:coarse){.touch{bottom:calc(3vh + 84px);z-index:2;gap:5px}.touch button{width:44px;font:18px Georgia;min-height:44px;padding:3px;user-select:none;touch-action:none}.touch .sprint{font:600 12px 'Segoe UI',sans-serif;width:56px}.touch button:active{background:#936731}#muestra:not([hidden]){bottom:calc(3vh + 140px)}}
+@media(pointer:coarse) and (max-width:420px){#altimetro{bottom:calc(3vh + 135px)}}
+@media(max-width:365px){nav button{padding-inline:6px}#volar{min-width:auto}}
+
 </style></head>
 <body>
 <canvas id="world"></canvas>
 <div id="layer">
 <header><div class="marca"><h1>Jamnitzer</h1><small>Partenón de Atenas · Los cinco elementos</small></div>
-<nav><button id="clear" title="Ocultar controles · H" aria-label="Ocultar controles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button><button id="luz" title="Cambiar la luz · N" aria-pressed="false">Noche</button><button id="catalogo">Catálogo</button><button id="learn" title="Ficha de la parada · I">Sala</button><button id="info" aria-label="Controles">?<span class="extra">Controles</span></button><button id="vr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16q2 0 2 3v8q0 3-3 3h-3l-4-4-4 4H5q-3 0-3-3V8q0-3 2-3Z"/><circle cx="7" cy="12" r="2"/><circle cx="17" cy="12" r="2"/></svg><span>Entrar en VR</span></button></nav>
+<nav><button id="clear" title="Ocultar controles · H" aria-label="Ocultar controles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button><button id="luz" title="Cambiar la luz · N" aria-pressed="false">Noche</button><button id="catalogo">Catálogo</button><button id="volar" aria-pressed="false" title="Volar · V o doble espacio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19C5 9 10 5 21 3l-3 5-6 2 4-.1-3 4-5 1-2 4M2 21l8-10"/></svg><span>Volar</span></button><button id="learn" title="Ficha de la parada · I">Sala</button><button id="info" aria-label="Controles">?<span class="extra">Controles</span></button><button id="vr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16q2 0 2 3v8q0 3-3 3h-3l-4-4-4 4H5q-3 0-3-3V8q0-3 2-3Z"/><circle cx="7" cy="12" r="2"/><circle cx="17" cy="12" r="2"/></svg><span>Entrar en VR</span></button></nav>
 </header>
 <div id="ficha" hidden><span class="over">Notas de visita</span><h2 id="tema"></h2><p id="dato"></p><p id="supuesto"></p><button id="cerrar">Volver a la visita</button></div><div id="help" hidden><h2>Cómo visitar el templo</h2>
-<p>Mantén pulsada <strong>Z</strong> para ver de cerca los detalles del frontón o de las esculturas.</p><p><strong>W A S D</strong> para caminar y <strong>Mayús</strong> para ir más rápido. Arrastra la vista con el ratón o usa las flechas.</p>
+<p>Mantén pulsada <strong>Z</strong> para ver de cerca los detalles del frontón o de las esculturas.</p><p><strong>W A S D</strong> para caminar y <strong>Mayús</strong> para correr. Arrastra la vista con el ratón o usa las flechas.</p>
+<p>Pulsa <strong>Volar</strong>, <strong>V</strong> o dos veces <strong>Espacio</strong>. Sube con <strong>Espacio</strong> o <strong>E</strong> y baja con <strong>Q</strong>. Mantén <strong>Mayús</strong> para acelerar. Para ver la cubierta, despega fuera del templo. Vuelve a pulsar <strong>V</strong> para aterrizar en suelo libre.</p>
+<p>En VR, pulsa la palanca derecha para volar o aterrizar. Inclínala hacia delante o atrás para subir o bajar. Mantén pulsada la izquierda para acelerar.</p>
 <p>Haz doble clic para mirar libremente. <strong>Esc</strong> libera el cursor. <strong>H</strong> oculta o muestra los controles y <strong>F</strong> activa la pantalla completa.</p>
 <p>Usa las teclas <strong>1 a 9</strong> para saltar a otra parada. En la planta, el este está a la derecha. La sala del tesoro se abre al oeste.</p>
 <p><strong>VR</strong> · Palanca izquierda para caminar, derecha para girar 30°. Apunta a una miniatura y mantén pulsado el agarre lateral para cogerla. Gira la muñeca para examinarla. Pulsa el gatillo para cambiar su material y suelta el agarre para devolverla. Con el puntero libre, usa los gatillos para cambiar de parada.</p>
 <p>Acércate a la columna pequeña y pulsa <strong>M</strong> o el botón de colores. Solo cambia el material de esa miniatura.</p>
 <p><strong>N</strong> alterna entre día y noche. Puedes elegir la luz antes de entrar en VR.</p><p><strong>C</strong> abre el catálogo. También puedes pulsar una escultura y verla de cerca. En el catálogo, arrastra para girar y usa la rueda para acercarla.</p><p>Exposición imaginaria. Las tallas interpretan los grabados de Jost Amman según Wenzel Jamnitzer, Núremberg, 1568.</p></div>
-<div class="touch"><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button></div>
+<div id="altimetro" hidden></div><div class="touch"><button data-key="KeyW">↑</button><button data-key="KeyS" aria-label="Retroceder">↓</button><button data-key="ShiftLeft" class="sprint">Correr</button><button class="altura" data-key="KeyE" aria-label="Subir">+</button><button class="altura" data-key="KeyQ" aria-label="Bajar">−</button></div>
 <div id="menu" hidden></div><div id="toast" hidden role="status"></div>
 <div id="muestra" hidden><div><span class="over" id="muestraTitulo"></span><span id="muestraMat" aria-live="polite"></span></div><button id="cambiar">Cambiar material · M</button></div>
 <footer><div id="card">
 <button id="prev" title="Anterior" aria-label="Anterior"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="m15 5-7 7 7 7"/></svg></button>
 <button id="jump" title="Ver paradas"><span id="counter" class="over">RECORRIDO</span><span id="station"></span></button>
 <button id="next" title="Siguiente" aria-label="Siguiente"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="m9 5 7 7-7 7"/></svg></button>
-</div><div id="hint">W A S D &nbsp; · &nbsp; Camina &nbsp; &nbsp; M &nbsp; · &nbsp; Material de la miniatura</div>
+</div><div id="hint">W A S D · Caminar &nbsp; Mayús · Correr &nbsp; V · Volar</div>
 <canvas id="plan" width="416" height="244" aria-label="Planta del templo y posición"></canvas></footer>
 </div>
 <div id="load">
@@ -185,5 +200,5 @@ button:focus-visible { outline:2px solid var(--oro);outline-offset:2px; }
 <p id="descripcion"></p><div id="lamina" title="Ampliar o reducir el grabado"><img id="facsimil" alt="Grabado de la obra de Jamnitzer"></div>
 <p id="procedencia"></p><div id="pie"><button id="ant" aria-label="Obra anterior">←</button><button id="localizar">Ir a la obra</button><button id="verMini">Miniatura</button><button id="sig" aria-label="Obra siguiente">→</button></div>
 </aside></section>
-<script type="module" src="./visita.min.js?v=20261221-3"></script>
+<script type="module" src="./visita.min.js?v=20261221-7"></script>
 </body></html>
