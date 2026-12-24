@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Puentes en obra</title>
+<meta name="description" content="Recorrido en 3D por la historia de los puentes: cómo se construían antes de Roma, en Roma, en la Edad Media y hoy, paso a paso y paseando por la obra.">
+<meta property="og:title" content="Puentes en obra">
+<meta property="og:description" content="Recorrido en 3D por la historia de los puentes: cómo se construían antes de Roma, en Roma, en la Edad Media y hoy, paso a paso y paseando por la obra.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2320282b'/%3E%3Cpath d='M3 11h26v15h-5a8 8 0 0 0-16 0H3z' fill='%23e0b98a'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1e1f);--ink:light-dark(#15191a,#f1f2ef);--sua:light-dark(#566064,#a9b1b2);--lin:light-dark(#dfe3e3,#343a3c);--cam:light-dark(#eef1f0,#282d2f);--ac:light-dark(#b32d17,#ff7a5c);--on:light-dark(#fff,#1b1210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0;overflow:hidden}
+body{background:#8fa6b3;color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,a,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+#velo{position:fixed;inset:0;background:#20282b;color:#f3f4f1;display:grid;place-content:center;padding:24px;gap:18px;transition:opacity .6s;z-index:30}
+#velo.fuera{opacity:0;pointer-events:none}#velo h1{font-size:clamp(38px,8vw,72px);font-weight:700;max-width:11ch}
+#velo p{margin:0;max-width:46ch;color:#cfd6d6;font-size:17px}#velo .b{height:6px;background:#3a4548;border-radius:3px;overflow:hidden;width:min(420px,80vw)}#velo .b i{display:block;height:100%;width:2%;background:#ff7a5c;transition:width .25s}
+#velo small{font-size:14px;color:#aab4b5}
+</style>
+<canvas id="c" tabindex="0" aria-label="Escena 3D del puente en construcción. Arrastra para girar la vista. El botón Pasear permite recorrerla a pie."></canvas>
+<div id="velo"><h1 id="vT">Puentes en obra</h1><p id="vP">Del tronco sobre el arroyo al puente atirantado. Verás cada obra crecer paso a paso, con las herramientas y las máquinas de su tiempo.</p><div class="b"><i id="vB"></i></div><small id="vS">Preparando piedra, madera y agua…</small></div>
+
+<style>
+#ep{position:fixed;top:12px;left:12px;right:12px;width:fit-content;margin-inline:auto;display:flex;background:var(--bg);border-radius:10px;overflow-x:auto;box-shadow:0 2px 14px #0003;z-index:6;scrollbar-width:none}
+#ep button{padding:8px 18px 9px;text-align:left;min-height:48px;flex:none;position:relative}#ep button b{display:block;font:600 19px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#ep button span{font-size:13px;color:var(--sua)}
+#ep button[aria-current=true]{background:var(--ac);color:var(--on)}#ep button[aria-current=true] span{color:inherit}#ep button:not([aria-current=true]):hover{background:var(--cam)}
+@media(max-width:640px){#ep{top:8px}#ep button{padding:7px 12px;min-height:44px}#ep button span{display:none}#ep button b{font-size:17px;line-height:30px}}
+</style>
+<nav id="ep" aria-label="Épocas"></nav>
+
+<style>
+#car{position:fixed;left:14px;top:84px;bottom:118px;width:clamp(290px,43vw,372px);display:flex;flex-direction:column;pointer-events:none;z-index:5}
+#car .hoja{pointer-events:auto;background:var(--bg);border-radius:12px;box-shadow:0 2px 18px #0004;padding:18px 20px 16px;overflow-y:auto;max-height:100%;scrollbar-width:thin}
+#car h2{font-size:32px;margin:2px 0 10px}#car .n{font-size:14px;color:var(--sua)}#car p{margin:0 0 10px}#car h3{font-size:18px;margin:14px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{background:var(--cam);border-radius:7px;padding:6px 11px;font-size:15px;min-height:36px;text-align:left}.chips button:hover{background:var(--lin)}.chips button.on{background:var(--ac);color:var(--on)}
+.volver{display:inline-flex;align-items:center;gap:6px;color:var(--ac);font-weight:600;min-height:40px}#fz{border-left:0;background:var(--cam);border-radius:8px;padding:11px 13px;margin:12px 0 4px;font-size:15px}#fz .l{display:flex;gap:16px;margin-top:8px;font-weight:600;font-size:14px}#fz i{display:inline-block;width:22px;height:9px;border-radius:5px;margin-right:6px;vertical-align:1px}
+#ple{display:none}
+@media(max-width:640px){#car{top:auto;bottom:104px;left:8px;width:calc(100vw - 16px);max-height:38vh}#car .hoja{padding:8px 16px 12px;font-size:15px}#car h2{font-size:25px;margin-bottom:6px;padding-right:44px}#ple{display:grid;place-items:center;position:absolute;right:6px;top:4px;width:44px;height:44px;pointer-events:auto}#car.min .hoja>*:not(.n):not(h2){display:none}#car.min h2{margin:0}}
+@media(max-height:560px) and (min-width:641px){#car{top:70px;bottom:92px}#car h2{font-size:25px}}
+</style>
+<section id="car" aria-live="polite"><button id="ple" aria-label="Encoger o ampliar la explicación"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 8l6 6 6-6"/></svg></button><div class="hoja" id="hoja"></div></section>
+
+<style>
+#bar{position:fixed;left:14px;right:14px;bottom:14px;background:var(--bg);border-radius:12px;box-shadow:0 2px 18px #0004;padding:8px 12px 10px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;z-index:6}
+#bar .m{display:flex;gap:4px;align-items:center}#bar .m button{flex:none;width:44px;height:44px;border-radius:9px;display:grid;place-items:center}#bar .m button:hover,#ut button:hover{background:var(--cam)}#play{background:var(--ac)!important;color:var(--on)}
+#sig{width:auto!important;padding:0 14px;font-weight:600;grid-auto-flow:column;gap:8px}#sig.pide{background:var(--ac);color:var(--on)}
+#lin{position:relative;height:44px;display:flex;gap:3px;align-items:center}#lin .s{height:12px;background:var(--lin);border-radius:3px;overflow:hidden;position:relative;transition:height .15s}#lin .s i{position:absolute;inset:0;background:var(--ac);transform-origin:0 0;transform:scaleX(0)}#lin .s.on{height:20px}
+#lin input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#lin:focus-within{outline:3px solid var(--ac);outline-offset:2px;border-radius:6px}
+#ut{display:flex;gap:4px;align-items:center}#ut button{min-height:44px;padding:0 12px;border-radius:9px;font-weight:500}#ut button[aria-pressed=true]{background:var(--ac);color:var(--on)}#bPa{display:flex;align-items:center;gap:7px;font-weight:600!important;box-shadow:inset 0 0 0 2px var(--ac)}#bPa svg{flex:none}
+#mas{position:absolute;right:0;bottom:calc(100% + 8px);background:var(--bg);border-radius:12px;box-shadow:0 2px 18px #0004;padding:14px 16px;display:none;gap:10px;width:min(300px,calc(100vw - 28px))}#mas.ver{display:grid}#mas label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px}#mas select{background:var(--cam);border:0;border-radius:7px;padding:8px 10px;font-size:16px}#mas input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac)}#mas button{text-align:left;font-weight:600;color:var(--ac);min-height:40px;padding:0}
+@media(max-width:1120px){#bar{grid-template-columns:1fr auto;left:8px;right:8px;bottom:8px;padding:4px 8px 6px}#lin{grid-column:1/-1;grid-row:1;height:30px}#ut button{padding:0 9px;font-size:15px}}
+.mov{display:none}
+@media(max-width:640px){#bHe,#bEs,#bMe{display:none}#mas .mov{display:block}}@media(max-width:480px){#sigT{display:none}#sig{width:44px!important;padding:0!important}.andando #bPaT{font-size:14px;line-height:1.05;max-width:58px;text-align:left}}
+</style>
+<section id="bar" aria-label="Controles de la obra">
+ <div class="m"><button id="ant" aria-label="Paso anterior" title="Paso anterior"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h2.6v14H4zM17 3v14L7.5 10z"/></svg></button><button id="play" aria-label="Reproducir"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path id="pPlay" d="M5 2.5v15L17.5 10z"/></svg></button><button id="sig"><span id="sigT">Siguiente</span><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M13.4 3H16v14h-2.6zM3 3v14l9.5-7z"/></svg></button></div>
+ <div id="lin"><input id="tiempo" type="range" min="0" max="100" step="0.05" value="0" aria-label="Avance de la obra"></div>
+ <div id="ut"><button id="bPa" aria-pressed="false"><svg width="16" height="18" viewBox="0 0 16 20" fill="currentColor" aria-hidden="true"><circle cx="9" cy="2.4" r="2.3"/><path d="M6.4 5.6h3.8l1.6 3.2 2.6 1-.7 1.8-3.4-1.3-.8-1.4-.6 3 2.6 2.6.7 5h-2.2l-.7-4-3-2.9-.9 3.1-2.7 4-1.7-1.2 2.4-3.7 1.4-6.1-1.1.8-.4 2.6H1.4l.6-3.8z"/></svg><span id="bPaT">Pasear</span></button><button id="bMe" aria-pressed="false">Medidas</button><button id="bFz" aria-pressed="false">Fuerzas</button><button id="bHe" aria-pressed="false">Herramientas</button><button id="bEs">A escala</button><button id="bMas" aria-expanded="false" aria-label="Más opciones"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="16" cy="10" r="2"/></svg></button></div>
+ <div id="mas"><label>Velocidad <select id="vel"><option value=".5">Lenta</option><option value="1" selected>Normal</option><option value="2">Rápida</option></select></label><label>Calidad de imagen <select id="cal"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="ultra">Ultra</option></select></label><label>Pasar solo al paso siguiente <input id="auto" type="checkbox"></label><label>Etiquetas en la escena <input id="eti" type="checkbox" checked></label><label>Sonido <input id="son" type="checkbox"></label><button class="mov" id="mMe">Ver medidas</button><button class="mov" id="mHe">Herramientas de la época</button><button class="mov" id="mEs">Comparar puentes a escala</button><button id="vista">Volver a la vista del paso</button><button id="pant">Pantalla completa</button><button id="bFu">Fuentes y advertencias</button></div>
+</section>
+
+<style>
+#pts{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}#pts button{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:7px;white-space:nowrap;color:#fff;font-weight:600;font-size:15px;min-height:32px;padding-right:6px;text-shadow:0 0 4px #000c,0 1px 2px #000;will-change:transform;margin:-16px 0 0 -9px}
+#pts button::before{content:"";width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--ac);box-shadow:0 0 0 2px #0005;flex:none}#pts button.sin span{display:none}#pts button.sin:hover span,#pts button.sin:focus-visible span{display:inline}#pts button:hover::before{transform:scale(1.2)}
+</style>
+<div id="pts"></div>
+<style>
+#cot{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}#cot span{position:absolute;left:0;top:0;background:#fff;color:#15191a;font:600 17px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;padding:3px 9px;border-radius:5px;white-space:nowrap;box-shadow:0 1px 5px #0006}
+#ayu{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:var(--bg);border-radius:10px;padding:10px 16px;box-shadow:0 2px 14px #0004;z-index:4;font-size:15px;transition:opacity .5s;display:none;max-width:calc(100vw - 24px)}.andando #ayu{display:block}#ayu.fuera{opacity:0;pointer-events:none}#ayu b{font-weight:600}
+#avi{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);background:var(--ac);color:var(--on);border-radius:10px;min-height:46px;padding:8px 16px;font-weight:600;z-index:6;box-shadow:0 2px 14px #0005;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px)}#avi[hidden]{display:none}#avi kbd{font:600 14px/1 "Barlow",sans-serif;border:2px solid currentColor;border-radius:5px;padding:4px 7px}
+#pad{display:none}.andando #pad{display:block}#joy{position:fixed;left:18px;bottom:calc(var(--jb,128px));width:124px;height:124px;border-radius:50%;background:#fff3;border:2px solid #fffa;touch-action:none;z-index:5;display:none;place-items:center}#joy i{width:52px;height:52px;border-radius:50%;background:#fffd;box-shadow:0 1px 6px #0006}#pBo{position:fixed;right:18px;bottom:128px;display:flex;flex-direction:column;gap:10px;z-index:5}#pBo button{width:64px;height:64px;border-radius:50%;background:var(--bg);font-weight:600;font-size:14px;box-shadow:0 2px 10px #0005;touch-action:none;user-select:none;-webkit-user-select:none}#pBo button[aria-pressed=true]{background:var(--ac);color:var(--on)}
+.tac{display:none}@media(pointer:coarse){.tac{display:inline}.tec{display:none}#joy{display:grid}#avi kbd{display:none}}@media(pointer:fine){#pSa{display:none}#pBo button{width:auto;height:auto;border-radius:9px;padding:9px 14px}}
+@media(max-width:640px){#ayu{top:66px;font-size:14px}.andando #car{bottom:auto;top:62px}.andando #car.min{max-width:calc(100vw - 16px)}.andando #ayu{top:148px}#avi{bottom:266px}}
+</style>
+<div id="cot"></div>
+<div id="ayu" class="fuera"><span class="tec"><b>W A S D</b> o flechas para andar, ratón para mirar. <b>Mayús</b> corre, <b>espacio</b> salta y trepa, <b>F</b> vuela, <b>Esc</b> sale.</span><span class="tac">Anda con la palanca y arrastra la pantalla para mirar. Empuja la palanca a fondo para correr.</span></div>
+<button id="avi" hidden><kbd>E</kbd><span id="aviT"></span></button>
+<div id="pad"><div id="joy" aria-label="Palanca para andar"><i></i></div><div id="pBo"><button id="pVu" aria-pressed="false">Volar</button><button id="pSa">Saltar</button></div></div>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;background:var(--bg);color:var(--ink);width:min(1060px,calc(100vw - 20px));max-height:calc(100dvh - 20px);box-shadow:0 10px 60px #0008}dialog::backdrop{background:#0d1213b8}
+dialog header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 8px;gap:12px}dialog h2{font-size:32px}dialog header button{width:44px;height:44px;display:grid;place-items:center;border-radius:9px}dialog header button:hover{background:var(--cam)}
+#esC{display:block;width:100%;height:min(46vh,400px);background:linear-gradient(#a9cbe0,#e4eef0)}#esL{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px;padding:14px 20px 4px}#esL button{background:var(--cam);border-radius:8px;padding:8px 12px;text-align:left;line-height:1.25;font-size:14px}#esL button b{display:block;font:600 22px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#esL button[aria-pressed=true]{background:var(--ac);color:var(--on)}
+.pie{padding:8px 20px 20px;margin:0;color:var(--sua);font-size:15px}#dF .cu{padding:0 20px 20px;max-width:70ch}#dF a{color:var(--ac)}#dF li{margin:5px 0}
+</style>
+<dialog id="dE" aria-labelledby="tE"><header><h2 id="tE">La luz de un puente, a la misma escala</h2><button data-x aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button></header><canvas id="esC"></canvas><div id="esL"></div><p class="pie">La luz es la distancia que se salva sin apoyos intermedios. Pulsa cada puente para ajustar el encuadre a su tamaño: los anteriores siguen dibujados.</p></dialog>
+<dialog id="dF" aria-labelledby="tF"><header><h2 id="tF">Fuentes y advertencias</h2><button data-x aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button></header><div class="cu"><p>Los cuatro puentes de la escena son reconstrucciones inventadas a partir de técnicas documentadas. No copian un puente real. El tiempo va muy acelerado: una obra así duraba meses, años o décadas.</p><p>Las máquinas antiguas se conocen por textos, relieves y miniaturas, así que los detalles son aproximados. La grúa romana sigue la descripción de Vitruvio y el relieve de los Haterii.</p><h3>Para saber más</h3><ul id="fuL"></ul><h3>Materiales de la página</h3><p>Figuras humanas de MakeHuman (CC0). Texturas de roca y suelo de ambientCG (CC0). Árboles generados con ez-tree (MIT). Motor gráfico three.js (MIT). El resto de texturas y todos los modelos están hechos para esta página.</p></div></dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
