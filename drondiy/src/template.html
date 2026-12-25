@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#070b14" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="description" content="Diseñador CAD 3D interactivo, exportador .STL 1:1 mm, vídeo de montaje paso a paso y calculadora real de coste y peso mínimo para construir tu dron cámara DIY impreso en 3D." />
+<meta property="og:title" content="Dron Cámara DIY Impreso 3D · CAD + STL + Vídeo Montaje" />
+<meta property="og:description" content="Calcula el coste mínimo real (~23 € Wi-Fi / ~78 € Brushless FPV), inspecciona el dron en 3D, mira el vídeo de montaje sin colisiones y descarga los .STL listos para imprimir." />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f97316'/%3E%3Cstop offset='1' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23070b14'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='url(%23g)' stroke-width='3.5'/%3E%3Ccircle cx='48' cy='16' r='9' fill='none' stroke='url(%23g)' stroke-width='3.5'/%3E%3Ccircle cx='16' cy='48' r='9' fill='none' stroke='url(%23g)' stroke-width='3.5'/%3E%3Ccircle cx='48' cy='48' r='9' fill='none' stroke='url(%23g)' stroke-width='3.5'/%3E%3Cpath d='M22 22 L42 42 M42 22 L22 42' stroke='%23f97316' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='25' y='24' width='14' height='16' rx='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
+<title>Dron Cámara DIY Impreso 3D · Diseñador CAD + Vídeo de Montaje + Calculadora</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(11, 16, 28, 0.90);
+    --panel-solid: #0d1322;
+    --card: rgba(255, 255, 255, 0.042);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e8eef8;
+    --muted: #93a4be;
+    --accent: #f97316;
+    --cyan: #38bdf8;
+    --green: #22c55e;
+    --warn: #f59e0b;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.50);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  body.light {
+    --bg: #e9eef5;
+    --panel: rgba(255, 255, 255, 0.92);
+    --panel-solid: #ffffff;
+    --card: rgba(15, 23, 42, 0.045);
+    --border: rgba(15, 23, 42, 0.14);
+    --text: #0f172a;
+    --muted: #475569;
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 12.5px; line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  #stage { position: fixed; inset: 0; z-index: 1; touch-action: none; }
+  #stage canvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; user-select: none; }
+
+  /* Callouts SVG 3D */
+  #callouts { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+  #callout-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tag3d {
+    position: absolute; transform: translate(-50%, -50%);
+    background: rgba(9, 14, 26, 0.92); color: #f1f5f9;
+    border: 1px solid rgba(56, 189, 248, 0.48);
+    padding: 4px 8px; border-radius: 7px; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+  }
+  .tag3d.tag-printed { border-color: rgba(249, 115, 22, 0.68); }
+  .tag3d b { display: block; font-size: 10.5px; font-weight: 700; color: #38bdf8; }
+  .tag3d.tag-printed b { color: #fb923c; }
+  .tag3d span { font-size: 9.8px; color: #cbd5e1; }
+
+  /* Barra superior responsiva */
+  .topbar {
+    position: fixed;
+    top: calc(10px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    z-index: 25;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 10px; border-radius: 13px;
+    background: var(--panel); border: 1px solid var(--border);
+    box-shadow: var(--shadow); backdrop-filter: blur(14px);
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .topbar::-webkit-scrollbar { display: none; }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; flex-shrink: 1; }
+  .logo {
+    width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+    display: grid; place-items: center; font-weight: 800; font-size: 12px; color: #fff;
+    background: linear-gradient(135deg, #f97316, #ea580c 55%, #0ea5e9);
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+  }
+  .brand h1 { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .brand p { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+
+  .bar-group { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+
+  button {
+    font-family: inherit; font-size: 11px; font-weight: 600;
+    color: var(--text); background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 8px; cursor: pointer; transition: 0.15s ease;
+    white-space: nowrap; touch-action: manipulation;
+  }
+  button:hover { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.12); }
+  button:active { transform: scale(0.97); }
+  button.active {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(234, 88, 12, 0.16));
+    border-color: rgba(249, 115, 22, 0.78); color: #fb923c;
+  }
+  body.light button.active { color: #c2410c; background: rgba(249, 115, 22, 0.14); }
+  button.btn-cyan.active {
+    background: rgba(56, 189, 248, 0.20); border-color: rgba(56, 189, 248, 0.75); color: var(--cyan);
+  }
+  button.btn-video-cta {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.28), rgba(14, 165, 233, 0.22));
+    border-color: rgba(249, 115, 22, 0.65); color: #fff; font-weight: 700;
+  }
+  body.light button.btn-video-cta { color: #9a3412; }
+  button.btn-video-cta.active {
+    background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; border-color: #fb923c;
+  }
+
+  /* Fondo oscuro al abrir bottom-sheet en móvil/tablet */
+  #sheet-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 29;
+    background: rgba(3, 6, 14, 0.54); backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+  }
+
+  /* Cabecera de hoja inferior (solo visible en móvil/tablet) */
+  .sheet-header { display: none; }
+
+  /* Paneles laterales flotantes (Escritorio) */
+  .drawer {
+    position: fixed; top: calc(58px + var(--safe-top)); bottom: calc(10px + var(--safe-bot)); z-index: 15;
+    display: flex; flex-direction: column; gap: 9px;
+    padding: 11px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    box-shadow: var(--shadow); backdrop-filter: blur(14px);
+    overflow-y: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+  .drawer-left { left: calc(10px + var(--safe-left)); width: 292px; }
+  .drawer-right { right: calc(10px + var(--safe-right)); width: 322px; }
+  body.panels-hidden .drawer-left { transform: translateX(-330px); opacity: 0; pointer-events: none; }
+  body.panels-hidden .drawer-right { transform: translateX(360px); opacity: 0; pointer-events: none; }
+
+  .sec-title {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.75px;
+    color: var(--muted); display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .clearance-pill {
+    font-size: 10px; font-weight: 600; padding: 6px 8px; border-radius: 8px;
+    background: rgba(34, 197, 94, 0.11); border: 1px solid rgba(34, 197, 94, 0.34);
+    color: #4ade80; line-height: 1.35;
+  }
+  body.light .clearance-pill { color: #15803d; background: rgba(34, 197, 94, 0.12); }
+
+  .slider-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .slider-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 11px; }
+  .slider-row b { color: var(--accent); font-family: monospace; font-size: 11.5px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; min-height: 22px; }
+
+  .swatches { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .swatch {
+    width: 26px; height: 26px; border-radius: 7px; padding: 0;
+    border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+  }
+  .swatch.active { border-color: #fff; transform: scale(1.1); box-shadow: 0 0 0 2px var(--accent); }
+  body.light .swatch.active { border-color: #0f172a; }
+  .fil-label { font-size: 10.2px; color: var(--muted); margin-top: 5px; }
+
+  .parts-group { display: flex; flex-direction: column; gap: 4px; }
+  .part-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px; border-radius: 8px; cursor: pointer;
+    background: var(--card); border: 1px solid transparent; transition: 0.14s;
+  }
+  .part-row:hover { border-color: var(--border); }
+  .part-row.selected { border-color: rgba(249, 115, 22, 0.72); background: rgba(249, 115, 22, 0.10); }
+  .part-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-3d { background: #f97316; box-shadow: 0 0 8px rgba(249, 115, 22, 0.65); }
+  .dot-el { background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.55); }
+  .part-name { font-size: 11.3px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .part-meta { font-size: 9.8px; color: var(--muted); }
+  .mini-stl {
+    padding: 3px 7px; font-size: 9.8px; border-radius: 6px; font-weight: 700; flex-shrink: 0;
+    color: #fb923c; border-color: rgba(249, 115, 22, 0.45); background: rgba(249, 115, 22, 0.12);
+  }
+  .mini-stl:hover { background: #f97316; color: #fff; }
+
+  .inspector {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px;
+  }
+  .empty-inspector { font-size: 10.8px; color: var(--muted); line-height: 1.45; }
+  .insp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .pill { font-size: 9.3px; font-weight: 800; padding: 2px 7px; border-radius: 99px; letter-spacing: 0.4px; }
+  .pill-3d { background: rgba(249, 115, 22, 0.18); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.45); }
+  .pill-el { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.42); }
+  .insp-w { font-family: monospace; font-weight: 700; font-size: 11.3px; color: var(--text); }
+  .inspector h4 { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .insp-desc { font-size: 10.7px; color: var(--muted); margin-bottom: 7px; }
+  .insp-specs { display: flex; flex-direction: column; gap: 3px; font-size: 10.3px; margin-bottom: 8px; }
+  .insp-specs span { color: var(--muted); }
+  .insp-specs b { color: var(--text); font-weight: 600; }
+  .insp-actions { display: flex; gap: 6px; }
+  .btn-pri {
+    flex: 1; background: linear-gradient(135deg, #f97316, #ea580c);
+    border-color: #f97316; color: #fff; font-weight: 700; padding: 7px 10px;
+  }
+  .btn-pri:hover { filter: brightness(1.08); }
+  .btn-sec { flex: 1; padding: 7px 10px; }
+
+  .export-all-btn {
+    width: 100%; padding: 9.5px 10px; font-size: 11.3px; font-weight: 700;
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    border: none; color: #fff; border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(249, 115, 22, 0.32);
+  }
+  .export-all-btn:hover { filter: brightness(1.08); }
+
+  /* Panel Derecho: Calculadora */
+  .hero-price {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(56, 189, 248, 0.10));
+    border: 1px solid rgba(249, 115, 22, 0.35);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .hero-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .hero-label { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; color: var(--muted); }
+  .hero-val { font-size: 25px; font-weight: 800; letter-spacing: -0.5px; color: #fb923c; }
+  body.light .hero-val { color: #c2410c; }
+  .hero-sub { font-size: 10.2px; color: var(--muted); margin-top: 2px; }
+
+  .cost-split { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+  .split-box { background: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 5px 8px; }
+  body.light .split-box { background: rgba(255, 255, 255, 0.72); }
+  .split-box .s-lbl { font-size: 9.2px; color: var(--muted); text-transform: uppercase; }
+  .split-box .s-val { font-size: 13px; font-weight: 700; color: var(--text); }
+  .split-box .s-sub { font-size: 9.6px; color: var(--muted); }
+
+  .source-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .kpi {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 9px; padding: 6px 4px; text-align: center;
+  }
+  .kpi-lbl { font-size: 8.8px; color: var(--muted); text-transform: uppercase; }
+  .kpi-val { font-size: 12px; font-weight: 800; margin-top: 2px; font-family: monospace; }
+  .kpi-val.great { color: #22c55e; }
+  .kpi-val.good { color: #38bdf8; }
+  .kpi-val.warn { color: #f59e0b; }
+
+  .twr-badge {
+    font-size: 10.2px; font-weight: 600; text-align: center;
+    padding: 5px 8px; border-radius: 8px;
+    background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.25); color: var(--cyan);
+  }
+  .twr-badge.great { background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.32); color: #4ade80; }
+  .twr-badge.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); color: #fbbf24; }
+  body.light .twr-badge.great { color: #15803d; }
+  body.light .twr-badge.good { color: #0369a1; }
+
+  .toggles { display: flex; flex-direction: column; gap: 4px; }
+  .toggle-row {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 6px 8px; border-radius: 8px; cursor: pointer;
+    background: var(--card); border: 1px solid var(--border);
+  }
+  .toggle-row input { margin-top: 2px; accent-color: var(--accent); cursor: pointer; width: 15px; height: 15px; flex-shrink: 0; }
+  .t-title { font-size: 10.8px; font-weight: 600; }
+  .t-desc { font-size: 9.6px; color: var(--muted); }
+
+  .bom-list { display: flex; flex-direction: column; gap: 3px; }
+  .bom-row {
+    display: grid; grid-template-columns: 22px 1fr 44px 48px; align-items: center; gap: 5px;
+    padding: 5px 6px; border-radius: 6px; font-size: 10.4px;
+    background: var(--card); border: 1px solid transparent;
+  }
+  .bom-row.clickable { cursor: pointer; }
+  .bom-row.clickable:hover { border-color: var(--border); }
+  .bom-row.selected { border-color: rgba(249, 115, 22, 0.65); background: rgba(249, 115, 22, 0.10); }
+  .bom-tag { font-size: 8.8px; font-weight: 800; text-align: center; padding: 1px 0; border-radius: 4px; }
+  .bom-tag.t3d { background: rgba(249, 115, 22, 0.22); color: #fb923c; }
+  .bom-tag.tel { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+  .bom-tag.tex { background: rgba(148, 163, 184, 0.18); color: var(--muted); }
+  .bom-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bom-w { text-align: right; color: var(--muted); font-family: monospace; font-size: 9.8px; }
+  .bom-p { text-align: right; font-weight: 700; font-family: monospace; font-size: 10.3px; }
+
+  .link-note {
+    font-size: 10px; color: var(--muted); padding: 6px 8px;
+    background: var(--card); border-left: 2.5px solid var(--cyan); border-radius: 6px;
+  }
+
+  /* Dock inferior normal (Escritorio) */
+  .bottom-dock {
+    position: fixed; bottom: calc(12px + var(--safe-bot)); left: 50%; transform: translateX(-50%); z-index: 16;
+    display: flex; align-items: center; gap: 5px;
+    padding: 5px 9px; border-radius: 99px;
+    background: var(--panel); border: 1px solid var(--border);
+    box-shadow: var(--shadow); backdrop-filter: blur(12px);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .bottom-dock span { font-size: 10.2px; color: var(--muted); padding: 0 5px; white-space: nowrap; }
+  body.video-mode .bottom-dock { opacity: 0; pointer-events: none; transform: translate(-50%, 30px); }
+
+  /* Barra inferior móvil/tablet (oculta en escritorio) */
+  #mobile-nav { display: none; }
+
+  /* ===================================================================== */
+  /* REPRODUCTOR DE VÍDEO EXPLICATIVO DE MONTAJE 3D                        */
+  /* ===================================================================== */
+  #video-overlay {
+    position: fixed; left: 50%; bottom: calc(12px + var(--safe-bot)); transform: translate(-50%, 140%);
+    width: min(860px, calc(100vw - 20px)); z-index: 28;
+    background: rgba(9, 14, 26, 0.94); color: #f1f5f9;
+    border: 1px solid rgba(249, 115, 22, 0.55); border-radius: 16px;
+    padding: 13px 16px 12px; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(16px);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    opacity: 0; pointer-events: none;
+  }
+  #video-overlay.open { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  .vid-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+  .vid-badge {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 99px; background: rgba(249, 115, 22, 0.22);
+    color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.45);
+  }
+  #vid-step-title { font-size: 13.5px; font-weight: 700; color: #ffffff; flex: 1; min-width: 160px; }
+  #vid-phase {
+    font-size: 11px; font-weight: 700; color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32);
+    padding: 3px 9px; border-radius: 7px; margin-bottom: 6px; display: inline-block;
+  }
+  #vid-time { font-family: monospace; font-size: 12px; color: #38bdf8; font-weight: 700; }
+  #vid-caption { font-size: 12.2px; color: #e2e8f0; margin-bottom: 6px; line-height: 1.45; }
+  #vid-tip {
+    font-size: 11px; color: #fde68a; background: rgba(245, 158, 11, 0.11);
+    border-left: 2.5px solid #f59e0b; padding: 5px 9px; border-radius: 6px; margin-bottom: 9px;
+  }
+  .vid-scrub-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  #vid-scrub { flex: 1; min-width: 140px; accent-color: #f97316; height: 6px; }
+  .vid-chapters { display: flex; gap: 4px; flex-wrap: wrap; }
+  .vid-chap {
+    width: 26px; height: 24px; padding: 0; font-size: 10.5px; border-radius: 6px;
+    background: rgba(255,255,255,0.06); color: #94a3b8; border-color: rgba(148,163,184,0.2);
+  }
+  .vid-chap.done { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56,189,248,0.4); }
+  .vid-chap.active { background: #f97316; color: #fff; border-color: #fb923c; font-weight: 800; }
+
+  .vid-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .vid-grp { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  #video-overlay button { color: #e2e8f0; background: rgba(255,255,255,0.06); border-color: rgba(148,163,184,0.24); }
+  #video-overlay button:hover { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.6); }
+  #vid-play { background: linear-gradient(135deg, #f97316, #ea580c) !important; color: #fff !important; border-color: #fb923c !important; padding: 6px 14px; }
+  #vid-record.recording { background: #dc2626 !important; border-color: #f87171 !important; color: #fff !important; animation: pulseRec 1.1s infinite; }
+  @keyframes pulseRec { 0%,100% { opacity: 1; } 50% { opacity: 0.65; } }
+
+  /* Modal Esquema Eléctrico */
+  #wiring-modal {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    background: rgba(3, 6, 14, 0.74); backdrop-filter: blur(8px);
+    opacity: 0; pointer-events: none; transition: 0.2s ease; padding: 14px;
+  }
+  #wiring-modal.open { opacity: 1; pointer-events: auto; }
+  .wiring-card {
+    width: min(920px, 100%); max-height: 90dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: #0d1424; color: #f1f5f9; border: 1px solid rgba(56, 189, 248, 0.42);
+    border-radius: 16px; padding: 16px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    position: relative;
+  }
+  #wiring-close { position: absolute; top: 12px; right: 12px; color: #e2e8f0; background: rgba(255,255,255,0.10); min-height: 34px; padding: 5px 11px; }
+  .wire-head h3 { font-size: 15px; margin-bottom: 4px; padding-right: 76px; }
+  .wire-head p { font-size: 11.8px; color: #94a3b8; margin-bottom: 10px; }
+  .wire-svg { width: 100%; min-width: 520px; height: auto; display: block; border-radius: 10px; border: 1px solid rgba(148,163,184,0.18); }
+  #wiring-body { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .wire-tips {
+    margin-top: 10px; padding: 8px 11px; border-radius: 8px;
+    background: rgba(56, 189, 248, 0.10); border-left: 3px solid #38bdf8;
+    font-size: 11.3px; color: #cbd5e1;
+  }
+
+  #toast {
+    position: fixed; bottom: calc(64px + var(--safe-bot)); left: 50%; transform: translateX(-50%) translateY(12px);
+    max-width: calc(100vw - 24px); text-align: center;
+    z-index: 45; opacity: 0; pointer-events: none; transition: 0.22s ease;
+    background: #0f172a; color: #f8fafc; border: 1px solid rgba(249, 115, 22, 0.65);
+    padding: 8px 14px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===================================================================== */
+  /* RESPONSIVE: PORTÁTILES COMPACTOS (1025–1280px)                        */
+  /* ===================================================================== */
+  @media (max-width: 1280px) and (min-width: 1025px) {
+    .brand p { display: none; }
+    .drawer-left { width: 254px; }
+    .drawer-right { width: 278px; }
+    .bottom-dock span { display: none; }
+  }
+
+  /* ===================================================================== */
+  /* RESPONSIVE: TABLETS Y MÓVILES (≤ 1024px) — BOTTOM SHEETS TÁCTILES     */
+  /* ===================================================================== */
+  @media (max-width: 1024px) {
+    .topbar {
+      top: calc(8px + var(--safe-top));
+      left: calc(8px + var(--safe-left));
+      right: calc(8px + var(--safe-right));
+      padding: 6px 8px; gap: 6px;
+      flex-direction: column; align-items: stretch;
+      overflow: visible;
+    }
+    .brand { justify-content: space-between; width: 100%; }
+    .brand h1 { font-size: 12px; }
+    .brand p { display: none; }
+    .bar-group {
+      width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      padding-bottom: 1px; gap: 5px;
+    }
+    .bar-group::-webkit-scrollbar { display: none; }
+    .bar-group button { min-height: 32px; padding: 5px 9px; font-size: 11px; }
+    #btn-panels { display: none; }
+
+    /* Ocultar dock de escritorio; entra la barra inferior táctil */
+    .bottom-dock { display: none; }
+
+    #sheet-backdrop { display: block; }
+    body.sheet-parts #sheet-backdrop,
+    body.sheet-calc #sheet-backdrop { opacity: 1; pointer-events: auto; }
+
+    /* Convertir paneles laterales en hojas inferiores (Bottom Sheets) */
+    .drawer {
+      top: auto; left: 0; right: 0; bottom: 0;
+      width: 100% !important; max-height: 78dvh;
+      border-radius: 18px 18px 0 0;
+      padding: 8px 14px calc(16px + var(--safe-bot));
+      z-index: 32;
+      transform: translateY(105%) !important; opacity: 0 !important; pointer-events: none !important;
+      border-bottom: none; border-left: none; border-right: none;
+    }
+    body.sheet-parts .drawer-left,
+    body.sheet-calc .drawer-right {
+      transform: translateY(0) !important; opacity: 1 !important; pointer-events: auto !important;
+    }
+
+    .sheet-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      position: sticky; top: -8px; z-index: 4;
+      background: var(--panel-solid);
+      margin: -8px -14px 4px; padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sheet-handle {
+      position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+      width: 36px; height: 4px; border-radius: 99px; background: rgba(148, 163, 184, 0.42);
+    }
+    .sheet-header strong { font-size: 13px; padding-top: 4px; }
+    .sheet-close { min-width: 36px; min-height: 34px; padding: 4px 10px; font-size: 12px; }
+
+    /* Barra inferior táctil de 4 acciones */
+    #mobile-nav {
+      position: fixed;
+      left: calc(10px + var(--safe-left));
+      right: calc(10px + var(--safe-right));
+      bottom: calc(10px + var(--safe-bot));
+      z-index: 24;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      padding: 6px; border-radius: 16px;
+      background: var(--panel); border: 1px solid var(--border);
+      box-shadow: var(--shadow); backdrop-filter: blur(14px);
+      transition: transform 0.22s ease, opacity 0.2s ease;
+    }
+    body.video-mode #mobile-nav { transform: translateY(120%); opacity: 0; pointer-events: none; }
+    #mobile-nav button {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 46px; padding: 5px 4px; border-radius: 11px;
+      font-size: 10.5px; font-weight: 700; line-height: 1.15;
+    }
+    #mobile-nav button .m-ico { font-size: 15px; line-height: 1; }
+
+    /* Ajustes de toque cómodo dentro de hojas */
+    .part-row { padding: 8px 10px; }
+    .mini-stl { padding: 5px 9px; font-size: 10.5px; }
+    .bom-row { padding: 7px 8px; font-size: 11px; }
+    .toggle-row { padding: 8px 10px; }
+    .swatch { width: 30px; height: 30px; }
+
+    /* Reproductor de vídeo compacto en móvil */
+    #video-overlay {
+      width: calc(100vw - 16px);
+      bottom: calc(8px + var(--safe-bot));
+      max-height: 46dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 10px 12px;
+    }
+    .vid-badge { display: none; }
+    #vid-step-title { font-size: 12.2px; }
+    #vid-phase { font-size: 10.5px; padding: 2px 7px; margin-bottom: 4px; }
+    #vid-caption { font-size: 11.4px; margin-bottom: 5px; }
+    #vid-tip { font-size: 10.4px; padding: 4px 8px; margin-bottom: 6px; }
+    #video-overlay button { min-height: 34px; padding: 5px 9px; font-size: 11px; }
+    .vid-chap { min-height: 26px !important; width: 26px; padding: 0 !important; }
+
+    #toast { bottom: calc(74px + var(--safe-bot)); }
+  }
+
+  /* MÓVILES MUY ESTRECHOS O HORIZONTAL BAJO (≤ 520px altura) */
+  @media (max-width: 520px) {
+    .brand h1 { font-size: 11.2px; }
+    .logo { width: 24px; height: 24px; font-size: 11px; }
+    .hero-val { font-size: 22px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .wiring-card { padding: 12px; }
+    #vid-tip { display: none; }
+  }
+
+  @media (max-height: 500px) and (max-width: 1024px) {
+    .topbar { flex-direction: row; align-items: center; }
+    .brand { width: auto; }
+    .brand h1 { display: none; }
+    .drawer { max-height: 82dvh; }
+    #video-overlay { max-height: 54dvh; }
+  }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="callouts">
+    <svg id="callout-svg"></svg>
+    <div id="callout-tags"></div>
+  </div>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="brand">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+        <div class="logo">3D</div>
+        <div style="min-width:0">
+          <h1>Dron Cámara DIY · CAD + Montaje</h1>
+          <p id="model-subtitle">Cargando especificaciones...</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <button id="tab-nanocam" class="active">NanoCam (~23 €)</button>
+      <button id="tab-microfpv">Brushless (~78 €)</button>
+      <div class="sep"></div>
+      <button id="btn-video" class="btn-video-cta" title="Vídeo interactivo paso a paso (Tecla V)">🎬 Vídeo Montaje</button>
+      <button id="btn-wiring" title="Esquema de conexiones y soldadura">⚡ Esquema</button>
+      <div class="sep"></div>
+      <button data-view="assembled" class="active">Montado</button>
+      <button data-view="exploded" title="Tecla E">Despiece</button>
+      <button data-view="printed">Solo 3D</button>
+      <button data-view="xray">Rayos-X</button>
+      <div class="sep"></div>
+      <button id="btn-fly" class="btn-cyan" title="Tecla Espacio">▶ Volar</button>
+      <button id="btn-callouts" class="btn-cyan">Etiquetas</button>
+      <button id="btn-theme" title="Cambiar tema claro/oscuro">☀</button>
+      <button id="btn-panels">Ocultar HUD</button>
+    </div>
+  </header>
+
+  <div id="sheet-backdrop" aria-hidden="true"></div>
+
+  <!-- PANEL IZQUIERDO: DISEÑO DE PIEZAS 3D & STL -->
+  <aside class="drawer drawer-left" aria-label="Piezas 3D y exportación STL">
+    <div class="sheet-header">
+      <div class="sheet-handle"></div>
+      <strong>🧩 Piezas 3D, Taladros y .STL</strong>
+      <button class="sheet-close" data-close-sheet>✕</button>
+    </div>
+
+    <div id="clearance-pill" class="clearance-pill">✓ 0 colisiones verificadas</div>
+
+    <div class="slider-box">
+      <div class="slider-row">
+        <span>Vista Explosionada</span>
+        <b id="explode-val">0%</b>
+      </div>
+      <input id="explode-slider" type="range" min="0" max="100" value="0" />
+    </div>
+
+    <div class="slider-box">
+      <div class="sec-title"><span>Filamento Impresión 3D</span></div>
+      <div id="filament-swatches" class="swatches"></div>
+      <div id="filament-label" class="fil-label"></div>
+    </div>
+
+    <div class="sec-title">
+      <span>Piezas Imprimibles 3D (✅)</span>
+      <span>1:1 mm (.STL)</span>
+    </div>
+    <div id="parts-printed" class="parts-group"></div>
+
+    <div class="sec-title">
+      <span>Electrónica y Propulsión (⚡)</span>
+      <span>Compradas</span>
+    </div>
+    <div id="parts-elec" class="parts-group"></div>
+
+    <div class="sec-title"><span>Inspector de Pieza</span></div>
+    <div id="inspector-card" class="inspector"></div>
+
+    <button id="btn-export-all" class="export-all-btn">⬇ Exportar Placa Impresión Completa (.STL)</button>
+  </aside>
+
+  <!-- PANEL DERECHO: CALCULADORA DE COSTE MÍNIMO Y FÍSICA -->
+  <aside class="drawer drawer-right" aria-label="Calculadora de coste y peso real">
+    <div class="sheet-header">
+      <div class="sheet-handle"></div>
+      <strong>💶 Coste Mínimo y Física Real</strong>
+      <button class="sheet-close" data-close-sheet>✕</button>
+    </div>
+
+    <div class="hero-price">
+      <div class="hero-top">
+        <span class="hero-label">Coste Total Mínimo</span>
+        <span id="hero-cost" class="hero-val">23.40 €</span>
+      </div>
+      <div id="hero-cost-sub" class="hero-sub"></div>
+      <div class="cost-split">
+        <div class="split-box">
+          <div class="s-lbl">Impresión 3D</div>
+          <div id="cost-3d" class="s-val">0.40 €</div>
+          <div id="cost-3d-sub" class="s-sub">18.4 g</div>
+        </div>
+        <div class="split-box">
+          <div class="s-lbl">Comercial</div>
+          <div id="cost-elec" class="s-val">20.00 €</div>
+          <div id="cost-elec-sub" class="s-sub">53.7 g</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="source-switch">
+      <button id="src-ali" class="active">AliExpress (Mínimo)</button>
+      <button id="src-local">Amazon / ES (Rápido)</button>
+    </div>
+
+    <div class="sec-title"><span>Física de Vuelo Real</span></div>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Peso AUW</div><div id="kpi-weight" class="kpi-val">72.1 g</div></div>
+      <div class="kpi"><div class="kpi-lbl">Empuje</div><div id="kpi-thrust" class="kpi-val">132 g</div></div>
+      <div class="kpi"><div class="kpi-lbl">Ratio E/P</div><div id="kpi-twr" class="kpi-val good">1.83:1</div></div>
+      <div class="kpi"><div class="kpi-lbl">Vuelo</div><div id="kpi-flight" class="kpi-val">4.3m</div></div>
+    </div>
+    <div id="twr-badge" class="twr-badge"></div>
+
+    <div class="sec-title"><span>Personalizar Presupuesto</span></div>
+    <div id="calc-toggles" class="toggles"></div>
+
+    <div class="sec-title"><span>Desglose BOM (Click para enfocar)</span></div>
+    <div id="bom-list" class="bom-list"></div>
+
+    <div id="link-note" class="link-note"></div>
+  </aside>
+
+  <!-- CONTROLES RÁPIDOS DE CÁMARA (ESCRITORIO) -->
+  <div class="bottom-dock">
+    <button id="cam-iso">3D Iso</button>
+    <button id="cam-top">Planta</button>
+    <button id="cam-front">Cámara</button>
+    <button id="cam-bot">Inferior</button>
+    <span>Arrastrar: rotar · Rueda: zoom · V: Vídeo · E: Despiece · Espacio: Volar</span>
+  </div>
+
+  <!-- BARRA TÁCTIL INFERIOR (MÓVIL Y TABLET) -->
+  <nav id="mobile-nav" aria-label="Navegación móvil">
+    <button id="mob-parts"><span class="m-ico">🧩</span><span>Piezas / STL</span></button>
+    <button id="mob-calc"><span class="m-ico">💶</span><span id="mob-price">Coste</span></button>
+    <button id="mob-video" class="btn-video-cta"><span class="m-ico">🎬</span><span>Montaje</span></button>
+    <button id="mob-reset"><span class="m-ico">🎯</span><span>Centrar 3D</span></button>
+  </nav>
+
+  <!-- REPRODUCTOR DE VÍDEO EXPLICATIVO DE MONTAJE 3D -->
+  <section id="video-overlay" aria-label="Vídeo explicativo de montaje">
+    <div class="vid-head">
+      <span class="vid-badge">🎬 VÍDEO MONTAJE 3D</span>
+      <div id="vid-step-title">Paso 1</div>
+      <div id="vid-time">00:00 / 00:57</div>
+    </div>
+    <div id="vid-phase">Fase activa</div>
+    <p id="vid-caption"></p>
+    <div id="vid-tip"></div>
+    <div class="vid-scrub-row">
+      <input id="vid-scrub" type="range" min="0" max="1000" value="0" />
+      <div id="vid-chapters" class="vid-chapters"></div>
+    </div>
+    <div class="vid-controls">
+      <div class="vid-grp">
+        <button id="vid-play">⏸ Pausa</button>
+        <button id="vid-prev" title="Paso anterior">⏮</button>
+        <button id="vid-next" title="Paso siguiente">⏭</button>
+        <button id="vid-restart" title="Reiniciar vídeo">↻</button>
+        <button id="vid-speed" title="Velocidad de reproducción">1×</button>
+      </div>
+      <div class="vid-grp">
+        <button id="vid-voice" title="Activar/desactivar narración de voz en español">🔇 Voz</button>
+        <button id="vid-record" title="Grabar y descargar vídeo con subtítulos">⏺ Grabar</button>
+        <button id="vid-close">✕ Cerrar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL ESQUEMA ELÉCTRICO -->
+  <div id="wiring-modal">
+    <div class="wiring-card">
+      <button id="wiring-close">✕ Cerrar</button>
+      <div id="wiring-body"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- BUNDLE_SCRIPT -->
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050811" />
+  <meta name="description" content="Visor 3D interactivo 100% Three.js procedural de 4 lámparas poliédricas RGB programables con ESP32-C3, desmontaje en 5 fases sin pegamento y planos CAD acotados." />
+  <meta property="og:title" content="Polyhedra RGB — 4 Lámparas Poliédricas 3D · Desmontaje & Planos" />
+  <meta property="og:description" content="Arquímedes, Wenzel Jamnitzer (1568), Gran Rombicosidodecaedro y Compuesto de 5 Octaedros — 141 bombillitas RGB en 100% Three.js procedural." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f5b942'/%3E%3Cstop offset='1' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2307152a'/%3E%3Cpolygon points='32,6 54,22 46,54 18,54 10,22' fill='url(%23g)' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+  <title>Polyhedra RGB — 4 Lámparas Poliédricas 3D · Desmontaje &amp; Planos</title>
+  <script type="module" crossorigin src="./assets/index-DCd2mbix.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B0hj3tIw.css">
+</head>
+<body>
+  <!-- Ultra-Fast Procedural Startup Splash -->
+  <div id="loader" class="loader" aria-live="polite">
+    <div class="spinner"></div>
+    <p id="loader-text">Generando geometría exacta 3D...</p>
+  </div>
+
+  <div id="canvas-wrap"></div>
+
+  <!-- 3D Projected Callout Overlay (Visible during Disassembly / Inspection) -->
+  <div id="callouts-layer" class="callouts-layer">
+    <svg id="callouts-svg" class="callouts-svg"></svg>
+    <div id="callouts-tags"></div>
+  </div>
+
+  <!-- Top Header Bar (Single-Row on Desktop, Clean 2-Row Scrollable Strip on Mobile/Tablet) -->
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand">
+        <div class="brand-icon">✦</div>
+        <div class="brand-text">
+          <h1>POLYHEDRA RGB <span class="tag">THREE.JS · 0 GLB</span></h1>
+          <p id="model-subtitle">Generando geometría exacta...</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-disasm" class="icon-btn disasm-btn" title="Animar desmontaje completo paso a paso">▶ Desmontar</button>
+        <button id="btn-roomlight" class="icon-btn night-active" title="Apagar o encender la luz de la habitación">🌙 Sala: OFF</button>
+        <button id="btn-hud" class="icon-btn desktop-only" title="Ocultar / mostrar paneles (tecla H)">◧ HUD</button>
+        <button id="btn-autorot" class="icon-btn active" title="Auto-rotación">⟳</button>
+        <button id="btn-reset" class="icon-btn" title="Centrar cámara">⌖</button>
+        <button id="btn-print-info" class="icon-btn gold" title="Abrir planos mecánicos, bayoneta y esquema eléctrico">📐 Planos</button>
+      </div>
+    </div>
+
+    <div class="model-tabs" role="tablist" aria-label="Seleccionar lámpara poliédrica">
+      <button class="tab-btn" data-view="hero1">Arquímedes (31)</button>
+      <button class="tab-btn" data-view="hero2">Jamnitzer (19)</button>
+      <button class="tab-btn" data-view="hero3">Rombicosi. (61)</button>
+      <button class="tab-btn active" data-view="hero4">5× Octaedros (30)</button>
+      <button class="tab-btn gallery-tab" data-view="all4">✦ Las 4</button>
+    </div>
+  </header>
+
+  <!-- Left HUD (Desktop Sidebar / Mobile Bottom Drawer: ESP32-C3 + RGB Modes) -->
+  <aside id="hud-left" class="hud hud-left">
+    <div class="drawer-handle">
+      <span>⚙ ESP32-C3 &amp; PROGRAMAS RGB</span>
+      <button class="drawer-close" data-close-drawer aria-label="Cerrar panel">✕</button>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>⚙ ORDENADORCITO ESP32-C3</span>
+        <span id="gpio-pulse" class="pulse-badge">GPIO4 · 60 FPS</span>
+      </div>
+
+      <div class="power-row">
+        <button id="btn-power" class="pwr-btn on">● ENCENDIDO</button>
+        <button id="btn-usb" class="usb-btn">🔋 PILA 16340</button>
+      </div>
+
+      <div class="telemetry-grid">
+        <div class="tele-card">
+          <div class="tele-lbl">Pila 3.7V (850 mAh)</div>
+          <div class="tele-val"><span id="bat-volts">4.08</span> V · <span id="bat-pct">88</span>%</div>
+          <div class="bat-bar"><div id="bat-fill" style="width:88%"></div></div>
+        </div>
+        <div class="tele-card">
+          <div class="tele-lbl">Consumo / Autonomía</div>
+          <div class="tele-val"><span id="cur-ma">280</span> mA · <span id="run-hrs">2.7</span> h</div>
+          <div class="tele-sub" id="pwr-source-note">Límite batería: 450 mA</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>💡 PROGRAMAS RGB (1 LED / CARA)</span>
+        <span id="led-count-badge" class="pill">30 LEDs</span>
+      </div>
+      <div id="mode-grid" class="mode-grid"></div>
+
+      <div class="slider-block">
+        <div class="slider-row"><span>Brillo Bombillitas</span><strong id="val-bright">84%</strong></div>
+        <input id="sl-bright" type="range" min="10" max="100" value="84" />
+      </div>
+      <div class="slider-block">
+        <div class="slider-row"><span>Velocidad Animación</span><strong id="val-speed">55%</strong></div>
+        <input id="sl-speed" type="range" min="10" max="100" value="55" />
+      </div>
+    </section>
+  </aside>
+
+  <!-- Right HUD (Desktop Sidebar / Mobile Bottom Drawer: Disassembly + Optics + Face Painter) -->
+  <aside id="hud-right" class="hud hud-right">
+    <div class="drawer-handle">
+      <span>🔧 DESMONTAJE, ÓPTICA Y BOMBILLITAS</span>
+      <button class="drawer-close" data-close-drawer aria-label="Cerrar panel">✕</button>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>🔧 DESMONTAJE &amp; ÓPTICA</span>
+        <button id="btn-callouts" class="mini-pill active" title="Mostrar etiquetas técnicas 3D">Etiquetas 3D</button>
+      </div>
+
+      <div class="disasm-row">
+        <button id="btn-disasm-panel" class="disasm-play">▶ Desmontar</button>
+        <button id="btn-reasm-panel" class="mini-btn">↺ Montar</button>
+        <button id="btn-bp-inline" class="mini-btn gold-txt">📐 Planos</button>
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-row"><span>Fase de Desmontaje</span><strong id="val-explode">0%</strong></div>
+        <input id="sl-explode" type="range" min="0" max="100" value="0" />
+        <div class="stage-pills" id="stage-pills">
+          <button class="st-pill" data-p="22" title="1. Desacoplar Core Pod por abajo">1·Base</button>
+          <button class="st-pill" data-p="45" title="2. Abrir las 2 mitades sin pegamento">2·Mitades</button>
+          <button class="st-pill" data-p="66" title="3. Sacar araña LED por arriba">3·Araña</button>
+          <button class="st-pill" data-p="86" title="4. Sacar cristales y ESP32/pila">4·Cristales</button>
+          <button class="st-pill" data-p="100" title="5. Vista explosiva + flujo GPIO4">5·Flujo</button>
+        </div>
+      </div>
+
+      <div class="sub-lbl" style="margin-top:9px">Tipo de Plástico de las Caras</div>
+      <div class="plastic-grid">
+        <button class="opt-btn active" data-plastic="stained">Vitral Colores<small>PETG tintado</small></button>
+        <button class="opt-btn" data-plastic="clear">Cristal RGB<small>PETG incoloro</small></button>
+        <button class="opt-btn" data-plastic="opal">Difusor Opal<small>PLA blanco</small></button>
+        <button class="opt-btn" data-plastic="xray">Solo Circuito<small>Sin paneles</small></button>
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-row"><span>Transparencia Plástico</span><strong id="val-trans">32%</strong></div>
+        <input id="sl-trans" type="range" min="0" max="96" value="32" />
+      </div>
+
+      <div class="sub-lbl" style="margin-top:9px">Acabado del Armazón</div>
+      <div class="finish-row">
+        <button class="fin-dot active" data-finish="gold" style="background:linear-gradient(135deg,#f5cb69,#9e6d1c)" title="Oro Renacentista"></button>
+        <button class="fin-dot" data-finish="obsidian" style="background:linear-gradient(135deg,#334155,#0f172a)" title="Obsidiana Satinada"></button>
+        <button class="fin-dot" data-finish="bronze" style="background:linear-gradient(135deg,#b4733c,#4d2a11)" title="Bronce Antiguo"></button>
+        <button class="fin-dot" data-finish="titanium" style="background:linear-gradient(135deg,#e2e8f0,#64748b)" title="Titanio Plata"></button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>🎯 BOMBILLITA POR CARA</span>
+        <span id="sel-badge" class="pill gold">Clic en una cara</span>
+      </div>
+
+      <div id="face-info" class="face-info">
+        Toca o haz <strong>clic sobre cualquier cara</strong> para inspeccionar y pintar su bombillita LED individualmente.
+      </div>
+
+      <div class="painter-controls">
+        <input id="face-color" type="color" value="#ff8c1a" title="Color de esta bombillita" />
+        <button id="btn-face-toggle" class="mini-btn">Encender/Apagar</button>
+        <button id="btn-paint-all" class="mini-btn">Aplicar a Todas</button>
+      </div>
+
+      <div id="swatches" class="swatches"></div>
+
+      <button id="btn-export-cpp" class="cpp-btn">📋 Copiar Array C++ FastLED (ESP32-C3)</button>
+      <div id="copy-toast" class="copy-toast"></div>
+    </section>
+  </aside>
+
+  <!-- Live Disassembly Step Narration Banner -->
+  <div id="stage-banner" class="stage-banner hidden">
+    <span id="stage-num" class="stage-num">FASE 1 / 5</span>
+    <span id="stage-text">Desbloqueo de bayoneta (-30°) y extracción del cartucho Core Pod por abajo</span>
+  </div>
+
+  <!-- Mobile / Tablet Thumb-Friendly Bottom Dock (Hidden on Desktop > 1024px) -->
+  <nav id="mobile-dock" class="mobile-dock" aria-label="Controles móviles">
+    <button class="dock-btn" data-drawer="left">
+      <span class="dock-ico">⚙</span><span>RGB / ESP32</span>
+    </button>
+    <button class="dock-btn" data-drawer="right">
+      <span class="dock-ico">🔧</span><span>Desmontaje</span>
+    </button>
+    <button id="btn-disasm-mobile" class="dock-btn dock-accent">
+      <span id="mob-disasm-ico" class="dock-ico">▶</span><span id="mob-disasm-lbl">Desmontar</span>
+    </button>
+    <button id="btn-bp-mobile" class="dock-btn dock-gold">
+      <span class="dock-ico">📐</span><span>Planos</span>
+    </button>
+  </nav>
+
+  <!-- Desktop Footer Hint Bar -->
+  <footer class="hint-bar">
+    <span>🖱 Arrastrar: Orbitar 360°</span>
+    <span>•</span>
+    <span>▶ Desmontar: Ver cada pieza y el flujo GPIO4</span>
+    <span>•</span>
+    <span>📐 Planos: Cotas mm y esquema eléctrico</span>
+    <span>•</span>
+    <span id="stats-pill">100% Procedural Three.js</span>
+  </footer>
+
+  <!-- Interactive CAD Blueprints & Technical Plans Modal -->
+  <div id="print-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Planos técnicos">
+    <div class="modal-card modal-bp">
+      <div class="modal-head">
+        <h2>📐 Planos Técnicos, Encaje 2 Mitades y Esquema Eléctrico</h2>
+        <button id="btn-close-modal" class="close-btn" aria-label="Cerrar planos">✕</button>
+      </div>
+      <div id="bp-tabs" class="bp-tabs"></div>
+      <div id="bp-content" class="modal-body"></div>
+    </div>
+  </div>
+
+</body>
+</html>

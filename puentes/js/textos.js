@@ -43,7 +43,7 @@ export const EPOCAS = [
       ['Voladizos en equilibrio', 'El tablero crece desde cada pilono hacia los dos lados, dovela a dovela, como una balanza. Llega una pieza en gabarra, la grúa de avance la iza, se une al resto y se tensan sus tirantes.', 'No hay cimbra ni apoyos en el río, y el tráfico de barcos sigue. Cada tirante se ajusta con gatos hidráulicos a la fuerza calculada.'],
       ['La dovela de cierre', 'Falta la pieza del centro. Las dos mitades tienen que encontrarse con milímetros de precisión, vigiladas con estaciones totales y GPS.', 'Se elige una hora de temperatura estable: el sol calienta una cara del tablero y lo dobla. Es el mismo instante que la clave romana, pero esta pieza cierra una viga, no un arco.'],
       ['Asfalto y prueba de carga', 'La extendedora reparte asfalto a unos 150 grados y dos apisonadoras lo compactan antes de que se enfríe. Después llegan barreras, farolas y pintura. Antes de abrir se llena de camiones cargados y se mide cuánto baja el tablero.', 'Tiene que bajar lo que decía el cálculo y volver a su sitio al vaciarlo. Los romanos no podían comprobarlo así: su seguridad estaba en hacerlo mucho más robusto de lo necesario.'],
-      ['Del metro a los dos kilómetros', 'El puente de la escena tiene 140 metros de luz, casi el doble que el récord medieval. Y es pequeño: el 1915 Çanakkale, en Turquía, abierto en 2022, salva 2.023 metros de una vez.', 'Pulsa «A escala» para ver todos juntos.'],
+      ['Del metro a los dos kilómetros', 'El puente de la escena tiene 140 metros de luz, casi el doble que el récord medieval. Y es pequeño: el 1915 Çanakkale, en Turquía, abierto en 2022, salva 2.023 metros de una vez.', 'Aquí puedes verlos todos juntos, a la misma escala.'],
     ] },
 ];
 export const ESCALA = [

@@ -1,6 +1,7 @@
 // Utilidades comunes: azar, ruido, geometría de piedra y madera, materiales y lotes.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.min.js';
 export { THREE };
+if (!Array.prototype.findLastIndex) Object.defineProperty(Array.prototype, 'findLastIndex', { value(f) { for (let i = this.length - 1; i >= 0; i--) if (f(this[i], i, this)) return i; return -1; } }); // iPhone con iOS 15.0 a 15.3
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '.6'); // muestras fijas: el borde de las sombras no tiembla al moverse
 { // sombra de nubes que pasa sobre todo y niebla teñida por el sol y más densa abajo, para todos los materiales
   const C = THREE.ShaderChunk; C.lights_pars_begin = `uniform vec4 uNub;uniform vec3 uSolW,uSolF;
