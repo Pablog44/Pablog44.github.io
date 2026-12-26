@@ -2,46 +2,268 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bomber3D SplitScreen</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Bomber3D · Edición Arcade 1-4 Jugadores</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div id="game-container">
-        <!-- Three.js creará el canvas aquí -->
+    <!-- Live 3D WebGL Arena Canvas -->
+    <div id="game-container"></div>
+
+    <!-- Split-Screen Dividers (shown only in Split-Screen 2P-4P) -->
+    <div id="split-dividers">
+        <div class="split-v"></div>
+        <div class="split-h"></div>
+        <div class="split-tactical-tag">Vista Táctica</div>
     </div>
 
-    <div id="ui-container">
-        <div id="player1-info" class="player-info left">
-            <h3>Jugador 1</h3>
-            <div>Bombas: <span id="p1-bombs">1</span>/<span id="p1-bomb-capacity">1</span></div>
-            <div>Rango: <span id="p1-range">1</span></div>
-            <div>Velocidad: <span id="p1-speed">1</span>x</div>
+    <!-- Floating Pickup & KO Notifications + Center Event Banner -->
+    <div id="event-banner"></div>
+    <div id="toast-stack"></div>
+
+    <!-- ============================================================
+         SCREEN 1: TITLE / MAIN MENU
+         ============================================================ -->
+    <section id="screen-title" class="screen overlay-screen">
+        <div class="top-utility-bar">
+            <a href="../" class="icon-pill" title="Volver al inicio">← Inicio</a>
+            <div class="util-right">
+                <button class="icon-pill" data-audio="sfx" title="Efectos de sonido">🔊</button>
+                <button class="icon-pill" data-audio="bgm" title="Música arcade">🎵</button>
+            </div>
         </div>
-        <div id="player2-info" class="player-info right">
-             <h3>Jugador 2</h3>
-             <div>Bombas: <span id="p2-bombs">1</span>/<span id="p2-bomb-capacity">1</span></div>
-             <div>Rango: <span id="p2-range">1</span></div>
-             <div>Velocidad: <span id="p2-speed">1</span>x</div>
+
+        <div class="title-card glass-panel">
+            <div class="title-eyebrow">EDICIÓN ARCADE 3D · 5 PANTALLAS · 1 A 4 JUGADORES</div>
+            <h1 class="game-logo">
+                <span class="logo-bomber">BOMBER</span><span class="logo-3d">3D</span>
+            </h1>
+            <p class="title-tagline">
+                Explota bloques, recoge mejoras, patea bombas y vence a tus amigos o a la IA en 5 mundos temáticos.
+            </p>
+
+            <div class="gamepad-pill">🎮 Sin mandos · 1-2J teclado (conecta mandos para 3-4J)</div>
+
+            <div class="title-actions-main">
+                <button id="btn-mode-arcade" class="btn-primary btn-hero">
+                    <span class="btn-icon">🏆</span>
+                    <span class="btn-copy">
+                        <strong>Modo Arcade</strong>
+                        <small>5 pantallas seguidas (1-4J vs IA)</small>
+                    </span>
+                </button>
+                <button id="btn-mode-battle" class="btn-secondary btn-hero">
+                    <span class="btn-icon">⚔️</span>
+                    <span class="btn-copy">
+                        <strong>Modo Batalla</strong>
+                        <small>Personaliza jugadores, IA y arena</small>
+                    </span>
+                </button>
+            </div>
+
+            <div class="title-actions-quick">
+                <button id="btn-quick-1p" class="btn-chip">⚡ Rápida 1J vs 3 IA</button>
+                <button id="btn-quick-2p" class="btn-chip">👥 Duelo 2J (Teclado)</button>
+                <button id="btn-help" class="btn-chip">📖 Controles y Mejoras</button>
+            </div>
         </div>
-         <div id="message-overlay">
-            <h1 id="message-text">Bomber3D</h1>
-            <button id="start-button">Iniciar Juego</button>
-             <p>(P1: WASD + Espacio | P2: Flechas + Enter)</p>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 2: MATCH LOBBY / SETUP
+         ============================================================ -->
+    <section id="screen-setup" class="screen overlay-screen hidden">
+        <div class="setup-panel glass-panel">
+            <header class="setup-header">
+                <div>
+                    <h2 id="setup-mode-title">⚔️ Modo Batalla</h2>
+                    <p id="setup-mode-sub">Elige jugadores (1-4J), IA, escenario y rondas</p>
+                </div>
+                <div class="gamepad-pill compact">🎮 Sin mandos</div>
+            </header>
+
+            <!-- Quick Player Presets -->
+            <div class="setup-section">
+                <div class="section-row">
+                    <span class="section-label">Jugadores y Personajes</span>
+                    <div class="preset-bar">
+                        <button class="mini-chip" data-preset="1v3">1J vs 3 IA</button>
+                        <button class="mini-chip" data-preset="2v2">2J vs 2 IA</button>
+                        <button class="mini-chip" data-preset="2v0">2J Duelo</button>
+                        <button class="mini-chip" data-preset="3v1">3J + 1 IA</button>
+                        <button class="mini-chip" data-preset="4p">4J Local</button>
+                    </div>
+                </div>
+                <div id="slots-grid" class="slots-grid"></div>
+            </div>
+
+            <!-- 5 Arenas ("Pantallas") Selector -->
+            <div id="setup-arena-section" class="setup-section">
+                <div class="section-row">
+                    <span class="section-label">Escenario / Pantalla 3D</span>
+                    <span class="section-hint">Haz clic para previsualizar en vivo</span>
+                </div>
+                <div id="arena-grid" class="arena-grid"></div>
+            </div>
+
+            <!-- Options: AI Difficulty, Camera Mode, Rounds -->
+            <div class="setup-options-row">
+                <div class="opt-group">
+                    <span class="opt-label">Inteligencia IA</span>
+                    <div class="seg-control">
+                        <button class="seg-btn" data-diff="easy">Fácil</button>
+                        <button class="seg-btn active" data-diff="normal">Normal</button>
+                        <button class="seg-btn" data-diff="hard">Difícil</button>
+                        <button class="seg-btn" data-diff="expert">Experto</button>
+                    </div>
+                </div>
+
+                <div class="opt-group">
+                    <span class="opt-label">Cámara (Tecla C)</span>
+                    <div class="seg-control">
+                        <button class="seg-btn active" data-cam="arena">Arena 3D</button>
+                        <button class="seg-btn" data-cam="split">Dividida</button>
+                    </div>
+                </div>
+
+                <div id="setup-rounds-wrap" class="opt-group">
+                    <span class="opt-label">Victorias</span>
+                    <div class="seg-control">
+                        <button class="seg-btn" data-rounds="1">1</button>
+                        <button class="seg-btn active" data-rounds="2">2</button>
+                        <button class="seg-btn" data-rounds="3">3</button>
+                        <button class="seg-btn" data-rounds="5">5</button>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="setup-footer">
+                <button id="btn-setup-back" class="btn-ghost">← Volver</button>
+                <button id="btn-setup-play" class="btn-primary btn-launch">🔥 ¡A JUGAR!</button>
+            </footer>
+        </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 3: IN-GAME HUD
+         ============================================================ -->
+    <section id="screen-hud" class="screen hud-layer hidden">
+        <!-- Top-Center Stage & Timer Pill -->
+        <div class="hud-top-bar">
+            <div class="hud-center-pill">
+                <span id="hud-stage-label">Pantalla 1/5 · Pradera Clásica</span>
+                <span class="hud-sep">|</span>
+                <span id="hud-timer">02:00</span>
+                <span class="hud-sep">|</span>
+                <button id="hud-btn-cam" class="hud-icon-btn" title="Cambiar cámara (C)">📷</button>
+                <button class="hud-icon-btn" data-audio="sfx" title="Sonido">🔊</button>
+                <button class="hud-icon-btn" data-audio="bgm" title="Música (M)">🎵</button>
+                <button id="hud-btn-pause" class="hud-icon-btn" title="Pausa (Esc)">⏸</button>
+            </div>
+        </div>
+
+        <!-- 4 Corner Fighter HUD Cards -->
+        <div id="hud-p0" class="hud-player corner-tl"></div>
+        <div id="hud-p1" class="hud-player corner-tr"></div>
+        <div id="hud-p2" class="hud-player corner-bl"></div>
+        <div id="hud-p3" class="hud-player corner-br"></div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 4: PAUSE OVERLAY
+         ============================================================ -->
+    <section id="screen-pause" class="screen overlay-screen hidden">
+        <div class="modal-card glass-panel">
+            <h2>⏸ Juego en Pausa</h2>
+            <p class="modal-sub">Pulsa Esc, P o Start en el mando para continuar</p>
+            <div class="modal-btn-stack">
+                <button id="btn-pause-resume" class="btn-primary">▶ Continuar</button>
+                <button id="btn-pause-cam" class="btn-secondary">📷 Cambiar Cámara (Arena / Dividida)</button>
+                <button id="btn-pause-restart" class="btn-chip">🔄 Reiniciar Ronda</button>
+                <button id="btn-pause-setup" class="btn-chip">⚙️ Configurar Partida</button>
+                <button id="btn-pause-menu" class="btn-ghost">🏠 Menú Principal</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 5: ROUND OVER / STAGE CLEAR / VICTORY PODIUM
+         ============================================================ -->
+    <section id="screen-result" class="screen overlay-screen hidden">
+        <div class="result-card glass-panel">
+            <h2 id="result-title">🏆 ¡RAYO GANA!</h2>
+            <p id="result-subtitle" class="modal-sub">Resumen de la ronda</p>
+
+            <table class="scoreboard-table">
+                <thead>
+                    <tr>
+                        <th>Luchador</th>
+                        <th>Rondas</th>
+                        <th>Eliminaciones</th>
+                        <th>Bloques</th>
+                        <th>Puntos</th>
+                    </tr>
+                </thead>
+                <tbody id="result-scoreboard"></tbody>
+            </table>
+
+            <div class="result-actions">
+                <button id="btn-result-primary" class="btn-primary btn-launch">➡ Siguiente Ronda</button>
+                <div class="result-sub-actions">
+                    <button id="btn-result-setup" class="btn-chip">⚙️ Cambiar Arena / Jugadores</button>
+                    <button id="btn-result-menu" class="btn-ghost">🏠 Menú Principal</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+         MODAL: CONTROLS & POWER-UPS GUIDE
+         ============================================================ -->
+    <div id="modal-help" class="overlay-screen hidden">
+        <div class="help-card glass-panel">
+            <header class="help-header">
+                <h2>📖 Cómo Jugar a Bomber3D</h2>
+                <button id="btn-help-close" class="icon-pill">✕</button>
+            </header>
+
+            <div class="help-grid">
+                <div class="help-box">
+                    <h3>🎮 Controles (1 a 4 Jugadores)</h3>
+                    <ul>
+                        <li><strong>1 Jugador:</strong> <kbd>W A S D</kbd> o <kbd>Flechas</kbd> + <kbd>Espacio</kbd> / <kbd>Enter</kbd>, o <strong>Mando 1</strong>.</li>
+                        <li><strong>2 Jugadores (Teclado):</strong> J1 usa <kbd>W A S D</kbd> + <kbd>Espacio</kbd> · J2 usa <kbd>Flechas</kbd> + <kbd>Enter</kbd>.</li>
+                        <li><strong>3 y 4 Jugadores:</strong> Conecta <strong>1 a 4 mandos</strong> USB/Bluetooth (Stick/Cruceta + <kbd>A</kbd>/<kbd>X</kbd>/<kbd>B</kbd> bomba, <kbd>Start</kbd> pausa).</li>
+                        <li><strong>Atajos:</strong> <kbd>C</kbd> cambia Vista Arena 3D / Pantalla Dividida · <kbd>Esc</kbd> Pausa · <kbd>M</kbd> Música.</li>
+                    </ul>
+                </div>
+
+                <div class="help-box">
+                    <h3>✨ Power-Ups y Trucos</h3>
+                    <ul class="powerup-list">
+                        <li><span class="pu-tag pu-bomb">💣 +Bomba</span> Permite colocar una bomba extra a la vez.</li>
+                        <li><span class="pu-tag pu-fire">🔥 +Fuego</span> Aumenta el alcance de tus explosiones.</li>
+                        <li><span class="pu-tag pu-speed">⚡ +Velocidad</span> Corre mucho más rápido por el tablero.</li>
+                        <li><span class="pu-tag pu-kick">👟 Patada</span> Camina contra una bomba para patearla por el pasillo.</li>
+                        <li><span class="pu-tag pu-shield">🛡️ Escudo</span> Absorbe 1 explosión mortal sin caer eliminado.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="help-footer-note">
+                ⚠️ Cuando quedan <strong>35 segundos</strong> comienza la <strong>Muerte Súbita</strong>: bloques indestructibles caen en espiral hacia el centro. ¡No te quedes en los bordes!
+            </div>
         </div>
     </div>
 
-    <!-- Incluir Three.js (Usando Import Map para Módulos) -->
+    <!-- Three.js Import Map -->
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
             }
         }
     </script>
-
-    <!-- Incluir tu script del juego como módulo -->
     <script type="module" src="game.js"></script>
 </body>
 </html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>RC Lab MR · Coche y Avión Teledirigido en Realidad Mixta & VR</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Live 3D Three.js / WebXR Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Toast notifications (Touchdown quality, Mode changes, Props, XR status) -->
+  <div id="toast-box" class="toast-box" role="status" aria-live="polite"></div>
+
+  <!-- =========================================================
+       LOBBY / LAUNCHER OVERLAY (Works cleanly on Quest Browser & PC)
+       ========================================================= -->
+  <div id="lobby-overlay" class="lobby-overlay">
+    <div class="top-bar">
+      <a href="../" class="pill-btn" title="Volver al inicio">← Inicio</a>
+      <div id="xr-status-badge" class="status-pill">Comprobando WebXR…</div>
+      <button id="btn-mute" class="pill-btn" title="Activar/Silenciar audio">🔊</button>
+    </div>
+
+    <div class="lobby-card">
+      <header class="brand-header">
+        <div class="eyebrow">SIMULADOR RC REALISTA · WEBXR MR / VR / PCVR LINK · THREE.JS</div>
+        <h1><span class="accent-red">RC</span> LAB <span class="accent-cyan">MR</span></h1>
+        <p class="subtitle">
+          Conduce coches RC y pilota aviones teledirigidos con física realista en <strong>Realidad Mixta</strong> por tu casa
+          (con colisiones de paredes, suelo y muebles) o con la potencia de tu PC por <strong>Link / Air Link</strong>.
+        </p>
+      </header>
+
+      <!-- Primary Launch Buttons -->
+      <div class="launch-row">
+        <button id="btn-enter-mr" class="launch-btn btn-mr">
+          <span class="l-icon">🥽</span>
+          <span class="l-text">
+            <strong>Realidad Mixta (Tu Casa)</strong>
+            <small>Passthrough · Suelo, paredes y muebles reales</small>
+          </span>
+        </button>
+        <button id="btn-enter-vr" class="launch-btn btn-vr">
+          <span class="l-icon">🕶️</span>
+          <span class="l-text">
+            <strong>VR / PCVR por Link</strong>
+            <small>Gafas solas o GPU del PC (Salón / Campo RC)</small>
+          </span>
+        </button>
+        <button id="btn-enter-desktop" class="launch-btn btn-desk">
+          <span class="l-icon">🖥️</span>
+          <span class="l-text">
+            <strong>Probar en Escritorio</strong>
+            <small>Teclado, mando o Emisora USB RC real</small>
+          </span>
+        </button>
+      </div>
+
+      <!-- Configuration Grid -->
+      <div class="config-grid">
+        <!-- Vehicle Selection -->
+        <div class="cfg-block">
+          <span class="cfg-label">Vehículo RC</span>
+          <div class="seg-row">
+            <button class="seg-btn active" data-vehicle="car">🚗 Coche RC 1:10</button>
+            <button class="seg-btn" data-vehicle="plane">✈️ Avión RC</button>
+          </div>
+
+          <div id="car-opts" class="sub-opts">
+            <span class="cfg-sublabel">Chasis y transmisión</span>
+            <div class="seg-row">
+              <button class="seg-btn active" data-car-preset="buggy">Buggy 4WD</button>
+              <button class="seg-btn" data-car-preset="drift">Drift RWD</button>
+              <button class="seg-btn" data-car-preset="crawler">Crawler 4x4</button>
+            </div>
+          </div>
+
+          <div id="plane-opts" class="sub-opts hidden">
+            <span class="cfg-sublabel">Modelo y estabilización (práctica RC real)</span>
+            <div class="seg-row">
+              <button class="seg-btn active" data-plane-preset="trainer">Trainer Ala Alta</button>
+              <button class="seg-btn" data-plane-preset="acro">Acrobático 3D</button>
+            </div>
+            <div class="seg-row mt-xs">
+              <button class="seg-btn active" data-flight-mode="SAFE">SAFE (Fácil)</button>
+              <button class="seg-btn" data-flight-mode="AS3X">AS3X (Medio)</button>
+              <button class="seg-btn" data-flight-mode="ACRO">ACRO (Real)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hardware Quality & Virtual Arena -->
+        <div class="cfg-block">
+          <span class="cfg-label">Rendimiento (Gafas Standalone vs PC Link)</span>
+          <div class="seg-row">
+            <button class="seg-btn" data-quality="standalone">Gafas (90Hz)</button>
+            <button class="seg-btn active" data-quality="pcvr_high">PCVR Alto</button>
+            <button class="seg-btn" data-quality="pcvr_ultra">PCVR Ultra</button>
+          </div>
+
+          <span class="cfg-sublabel">Escenario en VR / Escritorio</span>
+          <div class="seg-row">
+            <button class="seg-btn active" data-vr-env="room">🏠 Salón de Casa</button>
+            <button class="seg-btn" data-vr-env="airfield">🌤️ Campo de Vuelo RC</button>
+          </div>
+
+          <div class="mt-xs">
+            <button id="btn-usb-rc" class="chip-toggle">🎮 Mando Xbox/PS estándar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Controls Reference -->
+      <div class="controls-strip">
+        <div>
+          <strong>Mandos VR (Quest / Link):</strong>
+          <b>Coche:</b> Gatillo Der. Gas · Gatillo Izq. Freno/Marcha atrás · Stick Giro · Grip Freno mano.
+          <b>Avión (Modo 2):</b> Stick Izq. Gas (con retención) y Timón/Rueda · Stick Der. Alerones y Profundidad · Grips Flaps/SAFE.
+          <b>Atajos:</b> <kbd>A</kbd> Reset delante · <kbd>X</kbd> Cambiar Coche/Avión · <kbd>B/Y</kbd> Menú 3D VR (malla casa, rampas, pista).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DESKTOP TELEMETRY & QUICK CONTROLS HUD
+       ========================================================= -->
+  <div id="hud-desktop" class="hud-desktop hidden">
+    <div class="hud-top">
+      <div class="hud-telemetry">
+        <div class="tel-item"><span>VELOCIDAD</span><strong id="hud-speed">0.0 km/h</strong></div>
+        <div class="tel-item"><span>ALTITUD / APOYO</span><strong id="hud-alt">0.00 m</strong></div>
+        <div class="tel-item"><span>GAS / FLAPS</span><strong id="hud-thr">0%</strong></div>
+        <div class="tel-item"><span>MODO</span><strong id="hud-mode">Buggy 4WD</strong></div>
+        <div class="tel-item tel-fps"><span id="hud-fps">60 FPS</span></div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="hud-btn-switch" class="hud-pill">🔄 Coche/Avión</button>
+        <button id="hud-btn-mode" class="hud-pill">⚡ Modo/Gyro</button>
+        <button id="hud-btn-cam" class="hud-pill">👁️ Piloto RC</button>
+        <button id="hud-btn-prop" class="hud-pill">➕ Pista/Rampa</button>
+        <button id="hud-btn-reset" class="hud-pill">↺ Reset [R]</button>
+        <button id="hud-btn-menu" class="hud-pill hud-pill-accent">⚙️ Menú</button>
+      </div>
+    </div>
+
+    <div id="hud-warn" class="hud-warn hidden">⚠️ ALERTA</div>
+
+    <div id="hud-keys-hint" class="hud-bottom-hint"></div>
+  </div>
+
+  <!-- Lightweight CDN Three.js Import Map (0 MB stored in repository!) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
